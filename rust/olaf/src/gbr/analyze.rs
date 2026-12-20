@@ -57,12 +57,20 @@ impl BandCoefs {
         } else {
             hi += spare;
         }
-        let mut data = vec![0f32; 2 * (hi - lo) as usize];
+        // Reuse the storage: growth upwards extends it in place, growth
+        // downwards moves the old coefficients up.
+        let len = 2 * (hi - lo) as usize;
         if has {
-            let at = 2 * (self.lo - lo) as usize;
-            data[at..at + self.data.len()].copy_from_slice(&self.data);
+            let (at, old) = (2 * (self.lo - lo) as usize, self.data.len());
+            self.data.resize(len, 0.0);
+            if at > 0 {
+                self.data.copy_within(..old, at);
+                self.data[..at].fill(0.0);
+            }
+        } else {
+            self.data.clear();
+            self.data.resize(len, 0.0);
         }
-        self.data = data;
         self.lo = lo;
         self.hi = hi;
     }
@@ -73,6 +81,15 @@ impl Coefs {
     pub(crate) fn new(a: &Analyzer) -> Coefs {
         Coefs {
             bands: (0..a.n_bands_total).map(|_| BandCoefs::default()).collect(),
+        }
+    }
+
+    /// Empties every band, as [`Coefs::new`] would, but keeps the storage
+    /// for the next block.
+    pub(crate) fn clear(&mut self) {
+        for b in &mut self.bands {
+            b.data.clear();
+            (b.lo, b.hi) = (0, 0);
         }
     }
 
@@ -217,9 +234,13 @@ impl Analyzer {
             let tmp = &mut bufs.tmp[..2 * sftsize];
             if start >= 0 && up_to_nyquist(end, fftsize) {
                 let s = &bufs.spectrum[2 * start as usize..];
-                for (i, &k) in bpl.kernel.iter().enumerate() {
-                    tmp[2 * i] = s[2 * i] * k;
-                    tmp[2 * i + 1] = s[2 * i + 1] * k;
+                for ((t, c), &k) in tmp
+                    .chunks_exact_mut(2)
+                    .zip(s.chunks_exact(2))
+                    .zip(&bpl.kernel)
+                {
+                    t[0] = c[0] * k;
+                    t[1] = c[1] * k;
                 }
             } else {
                 for (i, &k) in bpl.kernel.iter().enumerate() {
@@ -233,11 +254,14 @@ impl Analyzer {
             fft.transform_ordered(tmp, &mut bufs.band[..2 * sftsize], Direction::Backward);
             let bp = &self.zones[zone].bandparams[obno];
             let bpl = &bp.plans[pno];
-            for i in 0..sftsize {
-                let (ar, ai) = (bufs.band[2 * i], bufs.band[2 * i + 1]);
-                let (br, bi) = (bpl.shift_kernel[2 * i], bpl.shift_kernel[2 * i + 1]);
-                bufs.coefbuf[2 * i] = ar * br - ai * bi;
-                bufs.coefbuf[2 * i + 1] = ar * bi + ai * br;
+            for ((o, a), b) in bufs.coefbuf[..2 * sftsize]
+                .chunks_exact_mut(2)
+                .zip(bufs.band[..2 * sftsize].chunks_exact(2))
+                .zip(bpl.shift_kernel[..2 * sftsize].chunks_exact(2))
+            {
+                let (ar, ai, br, bi) = (a[0], a[1], b[0], b[1]);
+                o[0] = ar * br - ai * bi;
+                o[1] = ar * bi + ai * br;
             }
             let ii = buf_t0 >> step;
             let support = m::ceil(time_support) as i64;

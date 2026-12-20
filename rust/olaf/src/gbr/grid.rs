@@ -195,7 +195,13 @@ impl Grid {
         // C also fails when the window is empty or not buffered. Neither
         // happens: `next` asks only for blocks that hold a fed sample and
         // keeps everything from the window start on.
-        let mut coefs = Coefs::new(&self.analyzer);
+        let mut coefs = match self.coefs.take() {
+            Some(mut old) => {
+                old.clear();
+                old
+            }
+            None => Coefs::new(&self.analyzer),
+        };
         let window = &self.buf[(w0 - self.buf_base) as usize..(w1 - self.buf_base) as usize];
         if !self.analyzer.analyze(window, w0, w1, &mut coefs) {
             return false;
