@@ -23,7 +23,7 @@
 
 use alloc::{vec, vec::Vec};
 
-use crate::pffft::Pffft;
+use crate::pffft::{Pffft, V4};
 use crate::window::HAMMING_1024;
 
 const FFT_SIZE: usize = 1024;
@@ -34,7 +34,11 @@ pub struct Spectral {
     amplitude: bool,
     flushed: bool,
     fft: Pffft,
-    window: [f32; FFT_SIZE],
+    /// The last `FFT_SIZE` samples are `history[start..start + FFT_SIZE]`.
+    /// The slack behind them lets the window slide without moving samples
+    /// on every hop.
+    history: Vec<f32>,
+    start: usize,
     input: Vec<f32>,
     output: Vec<f32>,
     power: [f32; FFT_SIZE / 2],
@@ -58,7 +62,8 @@ impl Spectral {
             amplitude: sqrt_magnitude,
             flushed: false,
             fft,
-            window: [0.0; FFT_SIZE],
+            history: vec![0.0; 2 * FFT_SIZE],
+            start: 0,
             input: vec![0.0; FFT_SIZE],
             output: vec![0.0; FFT_SIZE],
             power: [0.0; FFT_SIZE / 2],
@@ -96,10 +101,17 @@ impl Spectral {
         let hop = self.hop;
         let overlap = FFT_SIZE - hop;
         let take = self.count.min(hop);
-        self.window.copy_within(hop.., 0);
-        self.window[overlap..overlap + take]
+        if self.start + hop + FFT_SIZE > self.history.len() {
+            self.history
+                .copy_within(self.start + hop..self.start + FFT_SIZE, 0);
+            self.start = 0;
+        } else {
+            self.start += hop;
+        }
+        let window = &mut self.history[self.start..self.start + FFT_SIZE];
+        window[overlap..overlap + take]
             .copy_from_slice(&self.pending[self.offset..self.offset + take]);
-        self.window[overlap + take..].fill(0.0);
+        window[overlap + take..].fill(0.0);
         self.offset += take;
         self.count -= take;
     }
@@ -129,14 +141,25 @@ impl Spectral {
             self.finished = true;
         }
         self.shift();
-        for ((x, s), w) in self.input.iter_mut().zip(&self.window).zip(&HAMMING_1024) {
+        for ((x, s), w) in self
+            .input
+            .iter_mut()
+            .zip(&self.history[self.start..self.start + FFT_SIZE])
+            .zip(&HAMMING_1024)
+        {
             *x = s * w;
         }
         self.fft.forward(&self.input, &mut self.output);
         // The ordered output packs the Nyquist real part next to DC, so bin 0
         // holds DC² + Nyquist². Bins below 9 are never used for peaks.
-        for (p, c) in self.power.iter_mut().zip(self.output.chunks_exact(2)) {
-            *p = c[0] * c[0] + c[1] * c[1];
+        // Four bins at a time: the same per-lane products and sums.
+        for (p, c) in self
+            .power
+            .chunks_exact_mut(4)
+            .zip(self.output.chunks_exact(8))
+        {
+            let (re, im) = V4::uninterleave2(V4::load(&c[..4]), V4::load(&c[4..]));
+            (re * re + im * im).store(p);
         }
         if self.amplitude {
             for p in self.power.iter_mut() {
@@ -180,6 +203,38 @@ mod tests {
             assert!(out.len() <= limit, "too many frames");
         }
         out
+    }
+
+    /// The window slides through its buffer and only moves samples when
+    /// the next hop would run past the end, for hops that divide the FFT
+    /// size and hops that don't.
+    #[test]
+    fn window_slides_like_a_shifted_array() {
+        crate::test_util::time_limited(|| {
+            for hop in [128, 300, 1000, 1024] {
+                let mut s = Spectral::new(hop, false).unwrap();
+                let samples: Vec<f32> = (0..hop * 40).map(|i| i as f32).collect();
+                assert!(s.feed(&samples));
+                let mut window = [0f32; FFT_SIZE];
+                let mut start = 0;
+                let mut fed = 0;
+                for _ in 0..45 {
+                    s.shift();
+                    window.copy_within(hop.., 0);
+                    for w in &mut window[FFT_SIZE - hop..] {
+                        *w = samples.get(fed).copied().unwrap_or(0.0);
+                        fed += 1;
+                    }
+                    start = if start + hop + FFT_SIZE > 2 * FFT_SIZE {
+                        0
+                    } else {
+                        start + hop
+                    };
+                    assert_eq!(s.start, start, "hop {hop}");
+                    assert_eq!(s.history[s.start..s.start + FFT_SIZE], window, "hop {hop}");
+                }
+            }
+        });
     }
 
     #[test]

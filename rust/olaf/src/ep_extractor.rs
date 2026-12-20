@@ -49,12 +49,44 @@ impl core::fmt::Display for EventPoint {
     }
 }
 
+/// Bit `k` is set when `values[k]` is at least `min` and equals `maxes[k]`
+/// (8 bins). With SSE four bins per instruction; elsewhere one at a time,
+/// which compiles better without vector registers.
+#[inline]
+fn peak_bits(values: &[f32], maxes: &[f32], min: f32) -> u8 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use crate::pffft::V4;
+        let min = V4::splat(min);
+        // The halves don't overlap: adding them sets both.
+        let bits = V4::load(&values[..4]).peak_bits(V4::load(&maxes[..4]), min)
+            + (V4::load(&values[4..8]).peak_bits(V4::load(&maxes[4..8]), min) << 4);
+        bits.to_le_bytes()[0] // the eight lanes
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        peak_bits_scalar(values, maxes, min)
+    }
+}
+
+/// [`peak_bits`] one bin at a time.
+#[cfg_attr(
+    target_arch = "x86_64",
+    allow(dead_code, reason = "tested against SSE")
+)]
+fn peak_bits_scalar(values: &[f32], maxes: &[f32], min: f32) -> u8 {
+    let mut bits = 0u8;
+    for k in 0..8 {
+        bits |= u8::from(values[k] >= min && values[k] == maxes[k]) << k;
+    }
+    bits
+}
+
 /// Per-stream peak detector with a rolling history of filtered spectra.
 pub struct EpExtractor {
     rows: usize,
     maxes: Vec<f32>,
     masks: Vec<u8>,
-    time_slice: Vec<f32>,
     latest: [f32; BINS],
     filter: MaxFilter,
     /// Active peaks, oldest first. Shared with the fingerprint extractor.
@@ -78,7 +110,6 @@ impl EpExtractor {
             rows,
             maxes: vec![0.0; rows * BINS],
             masks: vec![0; rows * MASK_BYTES],
-            time_slice: vec![0.0; rows],
             latest: [0.0; BINS],
             filter: MaxFilter::new(),
             event_points: Vec::with_capacity(c.max_event_points as usize),
@@ -110,38 +141,37 @@ impl EpExtractor {
         {
             let row = &mut self.maxes[self.head * BINS..(self.head + 1) * BINS];
             let mask = &mut self.masks[self.head * MASK_BYTES..(self.head + 1) * MASK_BYTES];
-            mask.fill(0);
-            row[..9].fill(0.0);
-            row[max_bin + 1..].fill(0.0);
+            // Only bins first..=max_bin of the row and their mask bytes are
+            // read, and the filter and the loop below write all of them; the
+            // rest stays zero from the start.
             self.filter.apply(&self.latest, max_bin + 1, row);
             // A bin is a peak when it is loud enough and equals its
             // neighbourhood maximum. Built 8 bins at a time without branches.
             let (first, min) = (self.first, self.min_magnitude);
-            #[expect(
-                clippy::needless_range_loop,
-                reason = "byte indexes mask, latest and row together"
-            )]
-            for byte in first / 8..=max_bin / 8 {
-                let base = byte * 8;
-                let values: &[f32; 8] = self.latest[base..base + 8].try_into().expect("8 bins"); // INFALLIBLE: max_bin < BINS
-                let maxes: &mut [f32; 8] = (&mut row[base..base + 8]).try_into().expect("8 bins"); // INFALLIBLE: max_bin < BINS
-                let mut bits = 0u32;
-                for k in 0..8 {
-                    bits |= (((values[k] >= min) & (values[k] == maxes[k])) as u32) << k;
-                }
-                // Only bins first..=max_bin take part.
-                if base < first {
-                    bits &= !0u32 << (first - base);
-                }
-                if base + 7 > max_bin {
-                    bits &= (1u32 << (max_bin + 1 - base)) - 1;
-                }
-                mask[byte] = bits as u8;
-                for k in 0..8 {
-                    // Preserve the input sign for tied zeros.
-                    if bits >> k & 1 != 0 {
-                        maxes[k] = values[k];
-                    }
+            let (lo, hi) = (first / 8, max_bin / 8 + 1);
+            let bins = lo * 8..hi * 8;
+            for ((m, values), maxes) in mask[lo..hi]
+                .iter_mut()
+                .zip(self.latest[bins.clone()].chunks_exact(8))
+                .zip(row[bins.clone()].chunks_exact(8))
+            {
+                *m = peak_bits(values, maxes, min);
+            }
+            // Only bins first..=max_bin take part.
+            mask[lo] &= 0xff << (first - lo * 8);
+            mask[hi - 1] &= 0xff >> (7 - (max_bin - (hi - 1) * 8));
+            // Peaks keep the input's own value: a maximum that only equals
+            // it (0.0 for an input of -0.0) loses its sign. Peaks are few.
+            for ((&peaks, values), maxes) in mask[lo..hi]
+                .iter()
+                .zip(self.latest[bins.clone()].chunks_exact(8))
+                .zip(row[bins].chunks_exact_mut(8))
+            {
+                let mut left = peaks;
+                while left != 0 {
+                    let k = left.trailing_zeros() as usize;
+                    maxes[k] = values[k];
+                    left &= left - 1;
                 }
             }
         }
@@ -162,42 +192,227 @@ impl EpExtractor {
         let center = (self.head + self.half_time as usize) % rows;
         let mask_at = center * MASK_BYTES;
         let row_at = center * BINS;
-        for byte in self.first / 8..=max_bin / 8 {
-            let mut bits = self.masks[mask_at + byte] as u32;
-            let mut j = byte * 8;
+        for byte in 0..MASK_BYTES {
+            let mut bits = u32::from(self.masks[mask_at + byte]);
             while bits != 0 {
-                if bits & 1 != 0 {
-                    let mut slot = self.head;
-                    for t in 0..rows {
-                        self.time_slice[t] = self.maxes[slot * BINS + j];
-                        slot += 1;
-                        if slot == rows {
-                            slot = 0;
-                        }
-                    }
-                    let mut max = -10000000.0f32;
-                    for &v in &self.time_slice {
-                        if v > max {
-                            max = v;
-                        }
-                    }
-                    let value = self.maxes[row_at + j];
-                    if value == max {
-                        if self.event_points.len() == self.max_event_points {
-                            self.overflows += 1;
-                        } else {
-                            self.event_points.push(EventPoint {
-                                frequency_bin: j as i32,
-                                time_index: frame - self.half_time,
-                                magnitude: value,
-                                usages: 0,
-                            });
-                        }
+                let j = byte * 8 + bits.trailing_zeros() as usize;
+                bits &= bits - 1;
+                // C takes the column's maximum over time, starting from
+                // -10000000, and compares it with this value. The column
+                // holds this value, so the two are equal exactly when no
+                // entry is larger and the value is at least the start
+                // (NaN fails both tests, as it fails C's).
+                let value = self.maxes[row_at + j];
+                if value >= -10000000.0 && !self.maxes.chunks_exact(BINS).any(|row| row[j] > value)
+                {
+                    if self.event_points.len() == self.max_event_points {
+                        self.overflows += 1;
+                    } else {
+                        self.event_points.push(EventPoint {
+                            frequency_bin: j as i32,
+                            time_index: frame - self.half_time,
+                            magnitude: value,
+                            usages: 0,
+                        });
                     }
                 }
-                j += 1;
-                bits >>= 1;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::similar_names,
+    clippy::unreadable_literal,
+    reason = "small test data, C's exact comparisons and constants"
+)]
+mod tests {
+    use super::*;
+    use crate::max_filter::max_filter_ordered;
+
+    /// The detector as C writes it: every bin tested one by one, the column
+    /// over time copied out and scanned in full.
+    struct Reference {
+        rows: Vec<Vec<f32>>,
+        masks: Vec<Vec<bool>>,
+        points: Vec<EventPoint>,
+        overflows: usize,
+    }
+
+    impl Reference {
+        fn extract(&mut self, c: &Config, spectrum: &[f32; BINS], frame: i32) {
+            let (first, max_bin) = (
+                c.min_frequency_bin.max(9) as usize,
+                c.max_frequency_bin as usize,
+            );
+            let mut row = vec![0f32; BINS];
+            max_filter_ordered(spectrum, max_bin + 1, &mut row);
+            let mut mask = vec![false; BINS];
+            for j in first..=max_bin {
+                let v = spectrum[j];
+                if v >= c.min_event_point_magnitude && v == row[j] {
+                    mask[j] = true;
+                    row[j] = v;
+                }
+            }
+            self.rows.push(row);
+            self.masks.push(mask);
+            let n = c.filter_size_time as usize;
+            if self.rows.len() > n {
+                self.rows.remove(0);
+                self.masks.remove(0);
+            }
+            if self.rows.len() < n {
+                return;
+            }
+            let center = c.half_filter_size_time as usize;
+            for j in first..=max_bin {
+                if !self.masks[center][j] {
+                    continue;
+                }
+                let column: Vec<f32> = self.rows.iter().map(|r| r[j]).collect();
+                let mut max = -10000000.0f32;
+                for &v in &column {
+                    if v > max {
+                        max = v;
+                    }
+                }
+                let value = self.rows[center][j];
+                if value == max {
+                    if self.points.len() == c.max_event_points as usize {
+                        self.overflows += 1;
+                    } else {
+                        self.points.push(EventPoint {
+                            frequency_bin: j as i32,
+                            time_index: frame - c.half_filter_size_time,
+                            magnitude: value,
+                            usages: 0,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    fn lcg(seed: &mut u64) -> u32 {
+        *seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (*seed >> 33) as u32
+    }
+
+    #[test]
+    fn matches_the_bin_by_bin_detector() {
+        crate::test_util::time_limited(|| {
+            let mut seed = 5;
+            for (round, (low, high, keep, min)) in [
+                (9, 470, 60, 0.001),
+                (20, 255, 60, 0.001),
+                (37, 100, 4, 0.001),
+                (16, 511, 1000, 0.0),
+                (0, 63, 2, -1.0),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let mut c = Config::default_desktop();
+                c.min_frequency_bin = low;
+                c.max_frequency_bin = high;
+                c.max_event_points = keep;
+                c.min_event_point_magnitude = min;
+                let mut ep = EpExtractor::new(&c);
+                let mut reference = Reference {
+                    rows: Vec::new(),
+                    masks: Vec::new(),
+                    points: Vec::new(),
+                    overflows: 0,
+                };
+                for frame in 0..120i32 {
+                    let mut spectrum = [0f32; BINS];
+                    for v in &mut spectrum {
+                        // Coarse values give ties, some below the threshold,
+                        // and zeros of both signs.
+                        let r = lcg(&mut seed) % 48;
+                        *v = match r {
+                            40..44 => 0.0,
+                            44.. => -0.0,
+                            _ => r as f32 / 8.0 * 0.001,
+                        };
+                    }
+                    if frame as usize % 7 == round % 3 {
+                        spectrum[(lcg(&mut seed) as usize) % BINS] = -0.0;
+                    }
+                    if frame % 11 == 3 {
+                        spectrum[(lcg(&mut seed) as usize) % BINS] = f32::NAN;
+                    }
+                    ep.set_input(&spectrum);
+                    ep.extract(frame);
+                    reference.extract(&c, &spectrum, frame);
+                    let bits = |p: &[EventPoint]| {
+                        p.iter()
+                            .map(|e| (e.frequency_bin, e.time_index, e.magnitude.to_bits()))
+                            .collect::<Vec<_>>()
+                    };
+                    assert_eq!(
+                        bits(&ep.event_points),
+                        bits(&reference.points),
+                        "round {round} frame {frame}"
+                    );
+                    assert_eq!(
+                        ep.overflows, reference.overflows,
+                        "round {round} frame {frame}"
+                    );
+                    // Let the list drain sometimes, as the fingerprinter does.
+                    if frame % 9 == 0 {
+                        ep.event_points.clear();
+                        reference.points.clear();
+                    }
+                }
+                assert!(
+                    reference.overflows > 0 || keep >= 60,
+                    "round {round} overflows"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn peak_bits_match_scalar_comparisons() {
+        let specials = [0.0f32, -0.0, 0.5, 1.0, 2.0, f32::NAN, f32::INFINITY, -1.0];
+        let mut seed = 3u32;
+        for _ in 0..2000 {
+            let mut values = [0f32; 8];
+            let mut maxes = [0f32; 8];
+            for k in 0..8 {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                values[k] = specials[(seed >> 8) as usize % specials.len()];
+                maxes[k] = if seed >> 20 & 1 == 0 {
+                    values[k]
+                } else {
+                    specials[(seed >> 12) as usize % specials.len()]
+                };
+            }
+            let min = specials[(seed >> 24) as usize % specials.len()];
+            let mut want = 0u8;
+            for k in 0..8 {
+                want |= u8::from(values[k] >= min && values[k] == maxes[k]) << k;
+            }
+            assert_eq!(
+                peak_bits(&values, &maxes, min),
+                want,
+                "{values:?} {maxes:?} {min}"
+            );
+            assert_eq!(
+                peak_bits_scalar(&values, &maxes, min),
+                want,
+                "{values:?} {maxes:?} {min}"
+            );
         }
     }
 }
