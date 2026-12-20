@@ -1,22 +1,119 @@
-# What we tried, and what it did
+# An ESP32 can now recognise 12 hours of music, not one song
 
-A plain log of the experiments behind olaf-rs's speed and embedded work
-(December 2026), kept so the next attempt starts from what is known. Each
-line says what was tried, what it measured, and whether it stayed.
+Olaf was made to be *overly lightweight*: the same fingerprinting on a
+desktop, in a browser and on a microcontroller such as the ESP32. Upstream's
+ESP32 build holds one recording of at most 17.5 minutes. This page tells
+what we tried in December 2026 to push that goal further, what worked, what
+didn't, and what each attempt measured.
 
-Two rules decided "kept":
+**In one sentence:** on an ESP32-sized budget, the Rust port now finds 92%
+of noisy 10-second clips in 12 hours of music, where upstream's settings
+find 73%, and it got there mostly by spending bits where a small
+microphone can hear them.
 
-- **Exact mode** (everything upstream has): output must stay byte for byte
-  the same as C. Only speed or size can change.
-- **Library mode** (`Config::esp_32_library`, opt-in, not in upstream): recall
-  may change, but a change stays only if recall rises without false alarms
-  and within the RAM and flash budget, on `rust/bench/embedded`.
+How it was measured: [`rust/bench/embedded`](bench/embedded/README.md)
+plays 360 clips of 10 seconds (clean, with noise, with speech, through a
+small speaker in a room) against an index of 12 recordings padded to the
+size shown, and 192 clips of 4 recordings that are not in the index, which
+must not match. Recall is the share of clips named correctly; a false alarm
+is an unknown clip that matched anything. The figures are drawn by
+[`make_figures.py`](bench/experiments/make_figures.py). Orange always means
+what we kept, grey means upstream or not kept.
 
-Numbers: CPU time is measured on one x86-64 core (valgrind instruction
-counts where wall time was too noisy). Recall is the share of 360 noisy
-10-second clips that the 12-hour library index names correctly.
+## 1. Upstream's ESP32 settings can't hold a library
 
-## Speed, same output (PRs 23 and 25)
+![Pairs lose recall and outgrow the RAM as the index grows; the library settings stay flat](bench/experiments/figures/2-pairs-vs-library.svg)
+
+Upstream fingerprints pairs of spectral peaks. A pair hash has about 20
+useful bits, so in a large index every lookup drowns in look-alikes:
+recall falls from 92% to 58%, and the matcher's table of candidates grows
+past any ESP32's RAM. Fingerprinting three peaks at a time (triplets, as
+Olaf's desktop mode does) gives 34 bits, and recall stays near 92% up to 16
+hours. At 24 hours the library needs 237 KiB, more than the 192 KiB heap,
+and more flash than a 4 MB board has, so 16 hours is the practical limit.
+
+To store many recordings at all, the port got a packed index: sorted keys,
+Rice-coded, 3 to 4.5 bytes per fingerprint instead of 8, for one recording
+exactly what upstream's index returns.
+
+## 2. How recall got from 73% to 92%
+
+![Recall climbed from 73% to 92%; each dip bought fewer false alarms, RAM or flash](bench/experiments/figures/1-the-climb.svg)
+
+A greedy climb: one change at a time, kept if recall rose without false
+alarms and the result still fit the device. Three moves did most of the work:
+
+- **Triplets instead of pairs** (+9 points): more bits per fingerprint,
+  fewer false candidates.
+- **Peaks only up to 3.5 kHz**, then spend the flash it frees. On its own
+  it cost 7 points, but it halved the index, and the freed flash bought
+  twice as many fingerprints in the band that small speakers and MEMS
+  microphones share. Net: +3 points and less flash.
+- **Dense queries against a leaner index.** The microphone side can afford
+  90 fingerprints per frame; the index keeps 40. That got 92%, and a
+  candidate table with fewer empty buckets brought the RAM back from 209 to
+  152 KiB.
+
+## 3. What didn't work: more matches came with false alarms
+
+![Most ideas that found more clips also matched music that is not in the index](bench/experiments/figures/3-what-did-not-work.svg)
+
+From the final settings, 14 more changes were measured. The ones that
+found more clips did it by accepting weaker evidence (fewer matching
+fingerprints, coarser hashes), and that also lets unknown music through.
+The rest lost recall. The closest call was a search range of 2: half a
+point of recall for 13% less CPU. The climb stops here: in this format,
+the settings are at a plateau.
+
+## 4. The index format has one free bit
+
+![Only one bit of the index was free: storing time in steps of two hops](bench/experiments/figures/4-index-format.svg)
+
+Changing how the index stores fingerprints is a step away from Olaf's
+format, so it lives in a separate pre-release (olaf-next, `olaf-rs-v0.2.0-next.1`),
+not in the exact releases. Storing each fingerprint's time in steps of two
+hops (32 ms) saves 3% of flash at the same recall. Coarser time costs
+recall. Dropping hash bits saves as much flash, but every bit dropped
+multiplies the false alarms: the index is already close to what its bits
+can say.
+
+## 5. Speed: removing work beat compiler tricks
+
+![Removing work made the engine faster than C; compiler tricks gave a few percent and cost portability](bench/experiments/figures/5-speed.svg)
+
+The rule here was stricter: the output must stay byte for byte the same as
+C's. The big win was doing less: no copies of columns, stopping a scan at
+the first larger value, caching lookups, no allocation per FFT. That took
+the engine from 0.68x to 0.54x of C's time. Compiling the same code for
+AVX2 and choosing it at run time gave 8% more. Every other trick gave a
+few percent at best and either broke older CPUs, needed a nightly
+compiler, or changed the output.
+
+## What we learned
+
+1. **Bits per fingerprint decide whether a library fits.** Pairs work for
+   one song; triplets for hours.
+2. **Put the budget where the microphone hears.** Cutting the band lost
+   7 points alone and won back 10 once the flash it freed was spent.
+3. **The query and the index don't have to match.** A dense query against
+   a lean index gets most of the recall of a dense index.
+4. **The false alarm is the wall.** Almost every rejected idea found more
+   clips by trusting weaker evidence.
+5. **Check the device, not just the benchmark.** The bench measured RAM,
+   but only comparing it with the firmware's 128 KiB heap showed the
+   12-hour library didn't fit (fixed: 192 KiB).
+6. **For speed, remove work first.** Compiler flags are the last few
+   percent, and they cost portability.
+
+## Every experiment
+
+The full list, for looking something up. "Kept" follows two rules: in
+exact mode (everything upstream has) the output must stay byte for byte
+the same as C; in library mode (`Config::esp_32_library`, not in upstream)
+recall must rise with no false alarms and within the device's RAM and
+flash.
+
+### Speed, same output (PRs 23 and 25)
 
 | Tried | Result | Kept |
 |---|---|---|
@@ -42,14 +139,7 @@ counts where wall time was too noisy). Recall is the share of 360 noisy
 | `build-std` with `panic=immediate-abort` | engine 636 to 327 KB, but needs nightly | no (stable builds only) |
 | A faster PFFFT `radf4` | already matches C's instruction count | nothing to gain |
 
-Lesson: the big wins were removing work (allocations, copies, scans of
-values that cannot matter). Compiler tricks gave a few percent at most, and
-mostly cost portability or exactness.
-
-## Embedded: many recordings on an ESP32 (PR 24)
-
-Upstream's ESP32 build holds one recording of at most 17.5 minutes, at
-8 bytes per fingerprint.
+### Embedded: many recordings on an ESP32 (PR 24)
 
 | Tried | Result | Kept |
 |---|---|---|
@@ -62,7 +152,7 @@ Upstream's ESP32 build holds one recording of at most 17.5 minutes, at
 | Candidates kept 4 s instead of 9, search range 3 | 89.2%, RAM down to 159 KiB | yes |
 | Index keeps 20 fingerprints per frame, queries 60 | 85.3%, 109 KiB, 3.1 MB | yes |
 
-## Library mode tuning (PR 26)
+### Library mode tuning (PR 26)
 
 | Tried | Result | Kept |
 |---|---|---|
@@ -90,24 +180,15 @@ Upstream's ESP32 build holds one recording of at most 17.5 minutes, at
 | Lower peak magnitude floor, more event points, more uses per peak | no real change | no |
 | More database collisions per lookup | no change | no |
 
-Lessons:
-
-- **Pairs do not scale.** A pair hash has about 20 useful bits, so a big
   index drowns each lookup in collisions. Triplets (34 bits) fix that.
-- **Spend flash where the microphone hears.** Dropping peaks above 3.5 kHz
-  lost recall on its own, but the flash it saved bought more fingerprints
-  in the band that small speakers and MEMS microphones share.
-- **The query and the index can differ.** A dense query against a leaner
-  index gives most of the recall of a dense index, at a fraction of the flash.
-- **RAM is the candidate table.** Every RAM win came from holding fewer or
-  smaller candidates, not from the signal path.
-- **The false alarm is the wall.** Most rejected changes found more clips,
-  but they also matched music that is not in the index.
-- **Check the device budget, not only the benchmark.** The bench measured
-  RAM, but only comparing it with the firmware's heap showed the 12-hour
-  library did not fit.
 
-## Format changes (experimental, branch `olaf-next`)
+### Index format (olaf-next pre-release)
 
-Changes to how the index stores fingerprints are kept out of the exact
-release. See the `olaf-next` pre-release notes for what they measured.
+| Tried | Flash (12 h) | Recall | False alarms | Kept |
+|---|---:|---:|---:|---|
+| Lossless (exact releases) | 2.85 MB | 92.2% (held-out 89.7%) | 0 | baseline |
+| Time in steps of 2 hops | 2.77 MB | 92.2% (held-out 89.7%) | 0 | yes, in olaf-next |
+| Steps of 4 hops | 2.69 MB | 91.4% (held-out 89.4%) | 0 | no |
+| Steps of 8 hops | 2.60 MB | 89.7% | 0 | no |
+| Drop 1, 2, 3 or 4 low hash bits | 2.77 to 2.52 MB | 92.2 to 92.5% | 1, 3, 6, 19 | no |
+| Steps of 2, spending the saved flash on more index fingerprints | 2.89 to 3.05 MB | 91.9 to 92.2% | 0 | no gain |
