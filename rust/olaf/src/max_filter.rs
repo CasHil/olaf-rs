@@ -152,6 +152,10 @@ pub struct MaxFilter {
     /// Sparse table for the perceptual band: `levels[k][i]` is the maximum of
     /// `array[i..i + 2^k]`.
     levels: [[f32; TABLE_END]; LEVELS],
+    /// For `lookup_count`: output bin `f` (9..82) is the maximum of the
+    /// flattened `levels` at `lookups[f - 9].0` and `.1`.
+    lookups: [(u16, u16); TRANSITION - 9],
+    lookup_count: usize,
     /// Running maxima over 64 bins for the fixed-width band, padded with -inf.
     run: Vec<f32>,
     tmp: Vec<f32>,
@@ -164,34 +168,54 @@ impl Default for MaxFilter {
 }
 
 /// NaN and -0.0 make the result depend on comparison order.
+#[cfg(test)]
 fn order_dependent(v: f32) -> bool {
     v.is_nan() || v.to_bits() == 0x8000_0000
+}
+
+/// Whether any value is [`order_dependent`]. Integer tests without an early
+/// exit, so the compiler vectorizes the scan.
+fn any_order_dependent(values: &[f32]) -> bool {
+    let found = values.iter().fold(0u32, |found, &v| {
+        let bits = v.to_bits();
+        found | u32::from((bits & 0x7fff_ffff) > 0x7f80_0000) | u32::from(bits == 0x8000_0000)
+    });
+    found != 0
 }
 
 impl MaxFilter {
     pub fn new() -> MaxFilter {
         MaxFilter {
             levels: [[0.0; TABLE_END]; LEVELS],
+            lookups: [(0, 0); TRANSITION - 9],
+            lookup_count: 0,
             run: vec![0.0; 512 + 64],
             tmp: vec![0.0; 512 + 64],
         }
     }
 
-    /// Same contract as [`max_filter_ordered`].
-    pub fn apply(&mut self, array: &[f32], count: usize, maxvalues: &mut [f32]) {
+    /// Same contract as [`max_filter_ordered`]. Returns true only when the
+    /// input held no NaN and no negative zero: then a maximum that compares
+    /// equal to an input value also has its bits.
+    pub fn apply(&mut self, array: &[f32], count: usize, maxvalues: &mut [f32]) -> bool {
         assert!((10..=512).contains(&count));
         let input = &array[..count];
         // Without SIMD (wasm32 has none unless built with simd128) the
-        // doubling tables cost more than the ordered single pass.
-        let scalar = cfg!(all(target_arch = "wasm32", not(target_feature = "simd128")));
-        if scalar || input.iter().copied().any(order_dependent) {
+        // doubling tables cost more than the ordered single pass. It skips
+        // the scan for NaN and negative zero, so report them as possible.
+        if cfg!(all(target_arch = "wasm32", not(target_feature = "simd128"))) {
             max_filter_ordered(array, count, maxvalues);
-            return;
+            return false;
+        }
+        if any_order_dependent(input) {
+            max_filter_ordered(array, count, maxvalues);
+            return false;
         }
         self.perceptual(input, maxvalues);
         if count > TRANSITION {
             self.fixed(input, maxvalues);
         }
+        true
     }
 
     /// Bins 9..min(count, 82): windows `MIN_IDX[f]..min(count, MAX_IDX[f])`.
@@ -213,13 +237,24 @@ impl MaxFilter {
                 .for_each(|(t, (&a, &b))| *t = fmax(a, b));
             width *= 2;
         }
-        for f in 9..count.min(TRANSITION) {
-            let lo = MIN_IDX[f] as usize;
-            let hi = count.min(MAX_IDX[f] as usize);
-            let len = hi - lo;
-            let k = (usize::BITS - 1 - len.leading_zeros()) as usize;
-            let level = &self.levels[k];
-            maxvalues[f] = fmax(level[lo], level[hi - (1 << k)]);
+        let stop = count.min(TRANSITION);
+        if self.lookup_count != count {
+            // Two overlapping power-of-two windows cover lo..hi.
+            for f in 9..stop {
+                let lo = MIN_IDX[f] as usize;
+                let hi = count.min(MAX_IDX[f] as usize);
+                let len = hi - lo;
+                let k = (usize::BITS - 1 - len.leading_zeros()) as usize;
+                let at = k * TABLE_END;
+                // INFALLIBLE: indexes into LEVELS * TABLE_END = 1008 floats.
+                let index = |i: usize| u16::try_from(at + i).expect("index fits u16");
+                self.lookups[f - 9] = (index(lo), index(hi - (1 << k)));
+            }
+            self.lookup_count = count;
+        }
+        let flat = self.levels.as_flattened();
+        for (out, &(a, b)) in maxvalues[9..stop].iter_mut().zip(&self.lookups) {
+            *out = fmax(flat[a as usize], flat[b as usize]);
         }
     }
 
@@ -229,11 +264,19 @@ impl MaxFilter {
         let start = TRANSITION - RADIUS;
         let len = count - start + 64;
         let (mut run, mut tmp) = (&mut self.run[..len], &mut self.tmp[..len]);
-        run[..count - start].copy_from_slice(&input[start..]);
-        run[count - start..].fill(f32::NEG_INFINITY);
-        // After the pass with step s, run[i] is the maximum of 2s inputs.
-        // Each pass only needs the entries the next one reads.
-        let mut step = 1;
+        // After the pass with step s, run[i] is the maximum of 2s inputs,
+        // with -inf past the end. Each pass only needs the entries the next
+        // one reads. The first pass reads the input directly.
+        let band = &input[start..];
+        let n = band.len();
+        tmp[..n - 1]
+            .iter_mut()
+            .zip(band.iter().zip(&band[1..]))
+            .for_each(|(t, (&a, &b))| *t = fmax(a, b));
+        tmp[n - 1] = band[n - 1];
+        tmp[n..len - 1].fill(f32::NEG_INFINITY);
+        core::mem::swap(&mut run, &mut tmp);
+        let mut step = 2;
         while step < 64 {
             let m = len - 2 * step + 1;
             tmp[..m]
@@ -313,6 +356,32 @@ mod tests {
             let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
             assert_eq!(bits(&want), bits(&got), "round {round}");
         }
+    }
+
+    #[test]
+    fn order_dependent_scan() {
+        let mut values = [1.0f32, f32::INFINITY, f32::NEG_INFINITY, 0.0, -2.0];
+        assert!(!any_order_dependent(&values));
+        for special in [f32::NAN, -f32::NAN, -0.0] {
+            for i in 0..values.len() {
+                let kept = values[i];
+                values[i] = special;
+                assert!(any_order_dependent(&values));
+                values[i] = kept;
+            }
+        }
+        let mut filter = MaxFilter::new();
+        let mut out = [0f32; 512];
+        let mut array = [1.0f32; 512];
+        assert!(filter.apply(&array, 100, &mut out));
+        array[99] = -0.0;
+        assert!(!filter.apply(&array, 100, &mut out));
+        array[99] = 1.0;
+        array[100] = f32::NAN;
+        assert!(
+            filter.apply(&array, 100, &mut out),
+            "only the first count bins count"
+        );
     }
 
     #[test]

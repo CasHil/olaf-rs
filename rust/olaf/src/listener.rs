@@ -146,12 +146,12 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
     /// order of `olaf_wasm.c`).
     pub fn push_observed(&mut self, samples: &[f32], mut on_block: impl FnMut(&Block<'_>)) {
         let hop = self.hop;
-        for &s in samples {
-            if self.failed {
-                return;
-            }
-            self.block[self.index] = s;
-            self.index += 1;
+        let mut rest = samples;
+        while !rest.is_empty() && !self.failed {
+            let take = rest.len().min(BLOCK - self.index);
+            self.block[self.index..self.index + take].copy_from_slice(&rest[..take]);
+            self.index += take;
+            rest = &rest[take..];
             if self.index == BLOCK {
                 self.process_block(&mut on_block);
                 self.block.copy_within(hop.., 0);
@@ -171,14 +171,14 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
         }
         self.fft.forward(&self.fft_in, &mut self.fft_out);
         for (p, c) in self.power.iter_mut().zip(self.fft_out.chunks_exact(2)) {
-            let power = c[0] * c[0] + c[1] * c[1];
-            *p = if self.config.sqrt_magnitude {
+            *p = c[0] * c[0] + c[1] * c[1];
+        }
+        if self.config.sqrt_magnitude {
+            for p in &mut self.power {
                 #[expect(clippy::cast_possible_truncation, reason = "C's (float) sqrt(power)")]
-                let root = crate::math::sqrt(f64::from(power)) as f32;
-                root
-            } else {
-                power
-            };
+                let root = crate::math::sqrt(f64::from(*p)) as f32;
+                *p = root;
+            }
         }
         self.features.push(&self.power);
         let mut status = self.features.next();
