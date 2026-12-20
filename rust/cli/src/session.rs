@@ -154,6 +154,7 @@ pub fn core_config(cfg: &Config) -> Result<olaf::config::Config> {
         keep_matches_for: cfg.keep_matches_for,
         print_result_every: cfg.print_result_every,
         max_db_collisions: cfg.max_db_collisions as usize,
+        ext: olaf::config::Extensions::default(),
     })
 }
 

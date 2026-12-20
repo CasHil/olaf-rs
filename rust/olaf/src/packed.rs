@@ -102,15 +102,18 @@ impl Settings {
         }
     }
 
-    /// The settings for making the index. For triplets the index keeps
-    /// at most 20 fingerprints per frame where queries make 60: that cuts
-    /// flash by a third and costs little recall (`rust/bench/embedded`:
-    /// 12 hours in 3.1 MB, 85% recall, against 6 MB and 89%).
+    /// The settings for making the index. For triplets the index keeps at
+    /// most 40 fingerprints per frame where queries make 60, and picks peaks
+    /// with upstream's wider time filter where queries use a narrower one:
+    /// queries then find more of the index's peaks, and the index stays
+    /// small (`rust/bench/embedded`: 12 hours in 2.9 MB).
     #[must_use]
     pub fn store_config(self) -> Config {
         let mut c = self.config();
         if self == Settings::Esp32Library {
-            c.max_fingerprints = 20;
+            c.max_fingerprints = 40;
+            c.filter_size_time = 12;
+            c.half_filter_size_time = 6;
         }
         c
     }
@@ -937,8 +940,11 @@ mod tests {
     #[test]
     fn library_indexes_keep_fewer_fingerprints() {
         let library = Settings::Esp32Library;
-        assert_eq!(library.store_config().max_fingerprints, 20);
-        assert_eq!(library.config().max_fingerprints, 60);
+        assert_eq!(library.store_config().max_fingerprints, 40);
+        assert_eq!(library.store_config().filter_size_time, 12);
+        assert_eq!(library.store_config().half_filter_size_time, 6);
+        assert_eq!(library.config().filter_size_time, 10);
+        assert_eq!(library.config().max_fingerprints, 90);
         assert_eq!(
             Settings::Esp32.store_config().max_fingerprints,
             Config::esp_32().max_fingerprints

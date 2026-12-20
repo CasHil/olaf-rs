@@ -122,6 +122,8 @@ pub struct HashTable<V> {
     free: u32,
     entries: u32,
     prime_index: usize,
+    /// Buckets per entry the table keeps at least (3 in c-algorithms).
+    spread: u32,
 }
 
 /// Buckets after the `prime_index`-th enlargement: the next prime, and ten
@@ -153,6 +155,15 @@ impl<V> Default for HashTable<V> {
 impl<V> HashTable<V> {
     /// An empty table of 193 buckets.
     pub fn new() -> HashTable<V> {
+        Self::with_spread(3)
+    }
+
+    /// An empty table that grows once it has fewer than `spread` buckets
+    /// per entry. c-algorithms (and [`Self::new`]) keep three; one needs a
+    /// third of the bucket memory at the cost of longer chains. The order
+    /// of [`Self::iter`] depends on it.
+    #[must_use]
+    pub fn with_spread(spread: u32) -> HashTable<V> {
         HashTable {
             heads: vec![NIL; PRIMES[0] as usize],
             nodes: Slab {
@@ -162,6 +173,7 @@ impl<V> HashTable<V> {
             free: NIL,
             entries: 0,
             prime_index: 0,
+            spread,
         }
     }
 
@@ -187,6 +199,19 @@ impl<V> HashTable<V> {
         }
     }
 
+    /// The value for `key`, read-only.
+    #[must_use]
+    pub fn get(&self, key: u64) -> Option<&V> {
+        let mut n = self.heads[self.index(key)];
+        while n != NIL {
+            if self.nodes[n as usize].key() == key {
+                return Some(&self.nodes[n as usize].value);
+            }
+            n = self.nodes[n as usize].next;
+        }
+        None
+    }
+
     /// The value for `key`.
     pub fn get_mut(&mut self, key: u64) -> Option<&mut V> {
         let mut n = self.heads[self.index(key)];
@@ -201,7 +226,7 @@ impl<V> HashTable<V> {
 
     /// Inserts a key that is not in the table yet.
     pub fn insert_new(&mut self, key: u64, value: V) {
-        if (self.entries as u64 * 3) / self.heads.len() as u64 > 0 {
+        if u64::from(self.entries) * u64::from(self.spread) >= self.heads.len() as u64 {
             self.enlarge();
         }
         let i = self.index(key);
@@ -264,6 +289,12 @@ impl<V> HashTable<V> {
         self.entries as usize
     }
 
+    /// Buckets per entry the table keeps at least.
+    #[cfg(test)]
+    pub(crate) fn spread(&self) -> u32 {
+        self.spread
+    }
+
     /// Whether the table is empty.
     pub fn is_empty(&self) -> bool {
         self.entries == 0
@@ -287,6 +318,8 @@ mod tests {
             assert_eq!(t.get_mut(5 + 193).copied(), Some(1));
             assert_eq!(t.get_mut(5 + 2 * 193).copied(), Some(2));
             assert_eq!(t.get_mut(6), None);
+            assert_eq!(t.get(5 + 193).copied(), Some(1));
+            assert_eq!(t.get(6), None);
             t.remove_where(|&v| v == 1);
             assert_eq!(t.len(), 2);
             assert_eq!(t.get_mut(5 + 193), None);
@@ -309,6 +342,21 @@ mod tests {
             assert_eq!(t.len(), 5000);
             for key in 0..5000u64 {
                 assert_eq!(t.get_mut(key * 7919).copied(), Some(key));
+            }
+        });
+    }
+
+    #[test]
+    fn spread_sets_when_the_table_grows() {
+        crate::test_util::time_limited(|| {
+            for (spread, grows_at) in [(3u32, 65usize), (1, 193)] {
+                let mut t = HashTable::with_spread(spread);
+                for key in 0..grows_at as u64 {
+                    t.insert_new(key, key);
+                }
+                assert_eq!(t.heads.len(), 193, "spread {spread}");
+                t.insert_new(1000, 0);
+                assert_eq!(t.heads.len(), 389, "spread {spread}");
             }
         });
     }

@@ -26,7 +26,6 @@
  "src/fp_extractor.rs clippy::cast_lossless": 5,
  "src/fp_extractor.rs clippy::cast_sign_loss": 5,
  "src/fp_extractor.rs clippy::must_use_candidate": 2,
- "src/hash_table.rs clippy::cast_lossless": 1,
  "src/hash_table.rs clippy::cast_possible_truncation": 2,
  "src/hash_table.rs clippy::must_use_candidate": 3,
  "src/hash_table.rs clippy::unreadable_literal": 14,
