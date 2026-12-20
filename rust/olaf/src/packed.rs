@@ -776,6 +776,10 @@ mod tests {
 
     #[test]
     fn extracts_bits() {
+        crate::test_util::time_limited(extracts_bits_body);
+    }
+
+    fn extracts_bits_body() {
         assert_eq!(extract_bits(0b1011_0110, 0b1111_0000), 0b1011);
         assert_eq!(extract_bits(0b1011_0110, 0b0101_0101), 0b0110);
         assert_eq!(extract_bits(u64::MAX, 0), 0);
@@ -932,6 +936,10 @@ mod tests {
 
     #[test]
     fn picks_the_cheapest_rice_parameter() {
+        crate::test_util::time_limited(picks_the_cheapest_rice_parameter_body);
+    }
+
+    fn picks_the_cheapest_rice_parameter_body() {
         // Gaps of about 1000: 10 bits of remainder, a short unary part.
         let block: Vec<u64> = (0..64).map(|i| i * 1000 + (i * 37) % 11).collect();
         assert_eq!(best_rice_parameter(&block), 9);
@@ -940,6 +948,10 @@ mod tests {
 
     #[test]
     fn keys_use_all_64_bits_and_no_more() {
+        crate::test_util::time_limited(keys_use_all_64_bits_and_no_more_body);
+    }
+
+    fn keys_use_all_64_bits_and_no_more_body() {
         let full = |hop: u32| {
             // 48 hash bits vary, the 16 above them are always set.
             let fps = [(0xFFFF_0000_0000_0000, 0), (u64::MAX, hop)];
@@ -966,6 +978,10 @@ mod tests {
 
     #[test]
     fn stops_at_48_bit_hashes_like_mem() {
+        crate::test_util::time_limited(stops_at_48_bit_hashes_like_mem_body);
+    }
+
+    fn stops_at_48_bit_hashes_like_mem_body() {
         let fps = [(3u64, 1u32), ((1 << 48) + 2, 2)];
         let bytes = pack(
             &[Recording {
@@ -986,7 +1002,19 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_last_key_of_a_full_block() {
+        crate::test_util::time_limited(|| {
+            let fps: Vec<(u64, u32)> = (0..128u32).map(|i| (u64::from(i) * 3, i)).collect();
+            same_as_mem(&fps, 8);
+        });
+    }
+
+    #[test]
     fn empty_index() {
+        crate::test_util::time_limited(empty_index_body);
+    }
+
+    fn empty_index_body() {
         let bytes = pack(
             &[Recording {
                 id: 1,
@@ -1006,6 +1034,10 @@ mod tests {
 
     #[test]
     fn rejects_other_bytes() {
+        crate::test_util::time_limited(rejects_other_bytes_body);
+    }
+
+    fn rejects_other_bytes_body() {
         assert_eq!(PackedDb::new(b"short").err(), Some(Error::Truncated));
         assert_eq!(PackedDb::new(&[0u8; 64]).err(), Some(Error::Magic));
         let bytes = pack(
