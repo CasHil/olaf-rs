@@ -3,7 +3,25 @@
 Releases of the Rust port. Tags are `olaf-rs-v<version>`; upstream Olaf's
 own `v*` tags and CHANGELOG.md are left alone.
 
-## Unreleased
+## 0.2.0-next.1
+
+**Experimental pre-release (olaf-next).** It changes the packed index
+format, so it is kept apart from the exact releases. Everything else is the
+same as the next exact release: upstream settings still match C byte for
+byte.
+
+- `olaf_pack store` now stores a library index's hops in units of two hops
+  (`olaf::packed::Lossy::hop_shift` 1), read back at the middle of the unit:
+  3% less flash (2.85 to 2.77 MB for 12 hours of music) with the same recall
+  on `rust/bench/embedded` (92.2%, and 89.7% on the held-out clips), no
+  false alarms. `--exact` packs losslessly as before; `--pairs` indexes stay
+  exact.
+- Such an index starts with `OLAFPK2`. This release reads both versions;
+  earlier releases and firmware read only `OLAFPK1`.
+- Also measured, and not used: units of four hops (6% less flash, 0.3 to
+  0.8 points less recall), and dropping 1 to 4 low hash bits (3 to 12% less
+  flash, but 1 to 19 false alarms in 192 clips of unknown music). The full
+  log is [EXPERIMENTS.md](https://github.com/CasHil/olaf-rs/blob/olaf-rs-v0.2.0-next.1/rust/EXPERIMENTS.md).
 
 Faster, with the same output byte for byte (every comparison suite against
 the C and Zig builds passes unchanged):

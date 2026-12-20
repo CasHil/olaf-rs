@@ -68,6 +68,19 @@ use crate::meta::Metadata;
 pub const BLOCK: usize = 64;
 
 const MAGIC: &[u8; 8] = b"OLAFPK1\0";
+/// An index made with [`Lossy`] settings (experimental, olaf-next).
+const MAGIC_LOSSY: &[u8; 8] = b"OLAFPK2\0";
+
+/// Lossy packing (experimental, olaf-next): fewer bits per fingerprint.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Lossy {
+    /// Low bits of the compressed hash dropped. For triplets these are the
+    /// low bits of the time span, which lookups search with a range anyway.
+    pub hash_drop: u8,
+    /// Hops stored in units of `2^hop_shift`, read back at the middle of
+    /// the unit.
+    pub hop_shift: u8,
+}
 const HEADER: usize = 40;
 const RECORDING: usize = 24;
 
@@ -172,6 +185,21 @@ pub struct Recording<'a> {
 /// does not fit its field.
 #[must_use]
 pub fn pack(recordings: &[Recording<'_>], settings: Settings) -> Option<Vec<u8>> {
+    pack_lossy(recordings, settings, Lossy::default())
+}
+
+/// [`pack`], dropping bits as `lossy` says. With [`Lossy::default`] the
+/// bytes are [`pack`]'s.
+#[must_use]
+pub fn pack_lossy(
+    recordings: &[Recording<'_>],
+    settings: Settings,
+    lossy: Lossy,
+) -> Option<Vec<u8>> {
+    let (drop, shift) = (u32::from(lossy.hash_drop), u32::from(lossy.hop_shift));
+    if drop >= 64 || shift >= 32 {
+        return None;
+    }
     // The timeline and which hash bits vary.
     let mut starts = Vec::with_capacity(recordings.len());
     let mut next_start = 0u64;
@@ -184,30 +212,43 @@ pub fn pack(recordings: &[Recording<'_>], settings: Settings) -> Option<Vec<u8>>
             zeros |= !h;
             len = len.max(u64::from(t) + 1);
         }
-        next_start += len;
+        // Each recording starts on a whole unit of hops.
+        next_start = (next_start + len).next_multiple_of(1 << shift);
     }
     let mask = ones & zeros;
     let fixed = ones & !mask;
-    let hop_bits = bits_for(next_start.saturating_sub(1));
-    if mask.count_ones() + hop_bits > 64 {
+    let hop_bits = bits_for(next_start.saturating_sub(1) >> shift);
+    if mask.count_ones().saturating_sub(drop) + hop_bits > 64 {
         return None;
     }
     let mut keys = Vec::new();
     for (r, &start) in recordings.iter().zip(&starts) {
         for &(h, t) in r.fingerprints {
             // Disjoint bit fields.
-            keys.push((extract_bits(h, mask) << hop_bits) + u64::from(start) + u64::from(t));
+            keys.push(
+                ((extract_bits(h, mask) >> drop) << hop_bits)
+                    + ((u64::from(start) + u64::from(t)) >> shift),
+            );
         }
     }
     keys.sort_unstable();
 
     let mut out = Vec::new();
-    out.extend_from_slice(MAGIC);
+    out.extend_from_slice(if lossy == Lossy::default() {
+        MAGIC
+    } else {
+        MAGIC_LOSSY
+    });
     out.extend_from_slice(&u32::try_from(keys.len()).ok()?.to_le_bytes());
     out.extend_from_slice(&u32::try_from(recordings.len()).ok()?.to_le_bytes());
     out.extend_from_slice(&mask.to_le_bytes());
     out.extend_from_slice(&fixed.to_le_bytes());
-    out.extend_from_slice(&[u8::try_from(hop_bits).ok()?, settings as u8, 0, 0]);
+    out.extend_from_slice(&[
+        u8::try_from(hop_bits).ok()?,
+        settings as u8,
+        lossy.hash_drop,
+        lossy.hop_shift,
+    ]);
     let paths: usize = recordings.iter().map(|r| r.path.len()).sum();
     out.extend_from_slice(&u32::try_from(paths).ok()?.to_le_bytes());
     let mut path_start = 0usize;
@@ -362,6 +403,9 @@ pub struct PackedDb<'a> {
     mask: u64,
     fixed: u64,
     hop_bits: u32,
+    /// [`Lossy::hash_drop`] and [`Lossy::hop_shift`].
+    drop: u32,
+    shift: u32,
     settings: Settings,
     paths: usize,
     firsts: usize,
@@ -395,7 +439,8 @@ impl<'a> PackedDb<'a> {
         if bytes.len() < HEADER {
             return Err(Error::Truncated);
         }
-        if &bytes[..8] != MAGIC {
+        let lossy = &bytes[..8] == MAGIC_LOSSY;
+        if &bytes[..8] != MAGIC && !lossy {
             return Err(Error::Magic);
         }
         let n = u32_at(bytes, 8) as usize;
@@ -403,13 +448,22 @@ impl<'a> PackedDb<'a> {
         let mask = u64_at(bytes, 16);
         let fixed = u64_at(bytes, 24);
         let hop_bits = u32::from(bytes[32]);
+        let (drop, shift) = if lossy {
+            (u32::from(bytes[34]), u32::from(bytes[35]))
+        } else {
+            (0, 0)
+        };
         let path_bytes = u32_at(bytes, 36) as usize;
         let settings = match bytes[33] {
             0 => Settings::Esp32,
             1 => Settings::Esp32Library,
             _ => return Err(Error::Invalid),
         };
-        if hop_bits + mask.count_ones() > 64 || fixed & mask != 0 {
+        if drop >= 64
+            || shift >= 32
+            || hop_bits + mask.count_ones().saturating_sub(drop) > 64
+            || fixed & mask != 0
+        {
             return Err(Error::Invalid);
         }
         let blocks = n.div_ceil(BLOCK);
@@ -428,6 +482,8 @@ impl<'a> PackedDb<'a> {
             mask,
             fixed,
             hop_bits,
+            drop,
+            shift,
             settings,
             paths,
             firsts,
@@ -574,7 +630,7 @@ impl<'a> PackedDb<'a> {
 
     /// The compressed form of hash `h`, if a stored hash can equal it.
     fn compress(&self, h: u64) -> Option<u64> {
-        (h & !self.mask == self.fixed).then(|| extract_bits(h, self.mask))
+        (h & !self.mask == self.fixed).then(|| extract_bits(h, self.mask) >> self.drop)
     }
 
     /// The compressed hashes of the stored-looking hashes in `start..=stop`,
@@ -614,7 +670,7 @@ impl<'a> PackedDb<'a> {
                 lo = mid;
             }
         }
-        (first <= lo).then_some((first, lo))
+        (first <= lo).then_some((first >> self.drop, lo >> self.drop))
     }
 
     /// Whether any fingerprint hash lies in `start..=stop`.
@@ -634,7 +690,9 @@ impl<'a> PackedDb<'a> {
     }
 
     fn value(&self, key: u64) -> u64 {
-        let hop = key & ((1u64 << self.hop_bits) - 1);
+        let unit = key & ((1u64 << self.hop_bits) - 1);
+        // The middle of the unit of hops.
+        let hop = (unit << self.shift) + ((1u64 << self.shift) >> 1);
         let r = self.recording_at(hop);
         ((hop - u64::from(r.start)) << 32) + u64::from(r.id)
     }
@@ -1047,6 +1105,94 @@ mod tests {
         let mut out = [0u64; 4];
         assert_eq!(db.find(0, 100, &mut out), 0);
         assert!(!db.find_single(0, u64::MAX));
+    }
+
+    #[test]
+    fn lossy_indexes_keep_hops_near_and_hashes_coarse() {
+        crate::test_util::time_limited(|| {
+            let a = fingerprints(5, 700, 901, false);
+            let b = fingerprints(6, 900, 70001, false);
+            let recordings = [
+                Recording {
+                    id: 10,
+                    path: b"a",
+                    duration: 1.0,
+                    fingerprints: &a,
+                },
+                Recording {
+                    id: 20,
+                    path: b"b",
+                    duration: 2.0,
+                    fingerprints: &b,
+                },
+            ];
+            let exact = pack(&recordings, Settings::Esp32Library).expect("fits");
+            assert_eq!(
+                pack_lossy(&recordings, Settings::Esp32Library, Lossy::default()),
+                Some(exact.clone())
+            );
+            let lossy = Lossy {
+                hash_drop: 2,
+                hop_shift: 1,
+            };
+            let bytes = pack_lossy(&recordings, Settings::Esp32Library, lossy).expect("fits");
+            assert_eq!(&bytes[..8], MAGIC_LOSSY);
+            assert_eq!((bytes[34], bytes[35]), (2, 1));
+            assert!(
+                bytes.len() + 400 < exact.len(),
+                "{} {}",
+                bytes.len(),
+                exact.len()
+            );
+            let mut db = PackedDb::new(&bytes).expect("valid");
+            assert_eq!(db.len(), 1600);
+            // The second recording starts on a whole unit of two hops.
+            assert_eq!(db.recording(1).start % 2, 0);
+            let mut out = vec![0u64; 4096];
+            for r in &recordings {
+                for &(h, t) in r.fingerprints {
+                    assert!(db.find_single(h, h));
+                    let n = db.find(h, h, &mut out);
+                    // The middle of the unit of two hops holding t.
+                    let want = (u64::from((t & !1) + 1) << 32) + u64::from(r.id);
+                    assert!(out[..n].contains(&want), "{h} {t} {}", r.id);
+                    // Every result's hash differs only in the dropped bits.
+                    for &v in &out[..n] {
+                        let (id, hop) = (v as u32, (v >> 32) as u32);
+                        let src = if id == 10 { &a } else { &b };
+                        assert!(
+                            src.iter().any(|&(g, u)| (u | 1) == hop
+                                && extract_bits(g, db.mask) >> 2 == extract_bits(h, db.mask) >> 2),
+                            "{v}"
+                        );
+                    }
+                }
+            }
+            // An exact index ignores the bytes a lossy one uses.
+            let mut v1 = exact.clone();
+            (v1[34], v1[35]) = (2, 1);
+            assert_eq!(PackedDb::new(&v1).expect("valid").shift, 0);
+            assert_eq!(PackedDb::new(&v1).expect("valid").drop, 0);
+            let too_much = |hash_drop, hop_shift| Lossy {
+                hash_drop,
+                hop_shift,
+            };
+            assert_eq!(
+                pack_lossy(&recordings, Settings::Esp32, too_much(64, 0)),
+                None
+            );
+            assert_eq!(
+                pack_lossy(&recordings, Settings::Esp32, too_much(0, 32)),
+                None
+            );
+            assert!(pack_lossy(&recordings, Settings::Esp32, too_much(63, 31)).is_some());
+            let mut bad = bytes.clone();
+            bad[34] = 64;
+            assert_eq!(PackedDb::new(&bad).err(), Some(Error::Invalid));
+            bad[34] = 0;
+            bad[35] = 32;
+            assert_eq!(PackedDb::new(&bad).err(), Some(Error::Invalid));
+        });
     }
 
     #[test]

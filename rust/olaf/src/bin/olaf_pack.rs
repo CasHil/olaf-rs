@@ -20,7 +20,7 @@
 //! the firmware's code path. Not in upstream Olaf.
 //!
 //! ```text
-//! olaf_pack store [--pairs] index.olafpk audio.raw name [audio.raw name]...
+//! olaf_pack store [--pairs] [--exact] index.olafpk audio.raw name [audio.raw name]...
 //! olaf_pack query index.olafpk clip.raw
 //! olaf_pack stats index.olafpk
 //! ```
@@ -29,6 +29,11 @@
 //! [`Config::esp_32_library`] (triplets, see [`Settings::store_config`])
 //! unless `--pairs` asks for upstream's ESP32 settings. `query` reads the
 //! settings from the index.
+//!
+//! olaf-next (experimental): library indexes store hops in units of two
+//! ([`Lossy::hop_shift`] 1), 3% smaller for the same recall on
+//! `rust/bench/embedded`. Their header says `OLAFPK2`, which earlier
+//! releases do not read. `--exact` packs losslessly, as earlier releases do.
 
 use std::process::exit;
 
@@ -36,11 +41,13 @@ use olaf::config::Config;
 use olaf::listener::Listener;
 use olaf::matcher::{print_result, Match};
 use olaf::meta::identifier_id;
-use olaf::packed::{pack, PackedDb, Recording, Settings};
+use olaf::packed::{pack_lossy, Lossy, PackedDb, Recording, Settings};
 use olaf::processor::fingerprint_file;
 
 fn usage() -> ! {
-    eprintln!("olaf_pack store [--pairs] index.olafpk audio.raw name [audio.raw name]...");
+    eprintln!(
+        "olaf_pack store [--pairs] [--exact] index.olafpk audio.raw name [audio.raw name]..."
+    );
     eprintln!("olaf_pack query index.olafpk clip.raw");
     eprintln!("olaf_pack stats index.olafpk");
     exit(-10)
@@ -64,6 +71,18 @@ fn store(args: &[String]) {
     let (settings, args) = match args.first().map(String::as_str) {
         Some("--pairs") => (Settings::Esp32, &args[1..]),
         _ => (Settings::Esp32Library, args),
+    };
+    let (exact, args) = match args.first().map(String::as_str) {
+        Some("--exact") => (true, &args[1..]),
+        _ => (false, args),
+    };
+    let lossy = if exact || settings == Settings::Esp32 {
+        Lossy::default()
+    } else {
+        Lossy {
+            hash_drop: 0,
+            hop_shift: 1,
+        }
     };
     if args.len() < 3 || args.len() % 2 == 0 {
         usage();
@@ -95,7 +114,7 @@ fn store(args: &[String]) {
             fingerprints: fps,
         })
         .collect();
-    let Some(bytes) = pack(&recordings, settings) else {
+    let Some(bytes) = pack_lossy(&recordings, settings, lossy) else {
         eprintln!("The recordings do not fit a packed index");
         exit(1)
     };

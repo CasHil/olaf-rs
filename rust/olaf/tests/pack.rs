@@ -93,9 +93,11 @@ fn stores_and_finds_recordings() {
     let index = d.join("lib.olafpk");
     let p = |f: &str| d.join(f).to_string_lossy().into_owned();
 
-    for (flag, settings) in [
-        (None, Settings::Esp32Library),
-        (Some("--pairs"), Settings::Esp32),
+    // Library indexes store hops in units of two unless `--exact`.
+    for (flag, settings, magic) in [
+        (None, Settings::Esp32Library, b"OLAFPK2\0"),
+        (Some("--exact"), Settings::Esp32Library, b"OLAFPK1\0"),
+        (Some("--pairs"), Settings::Esp32, b"OLAFPK1\0"),
     ] {
         let mut args = vec!["store"];
         args.extend(flag);
@@ -106,6 +108,7 @@ fn stores_and_finds_recordings() {
 
         // The index holds what the library makes of each file.
         let bytes = std::fs::read(&index).expect("index");
+        assert_eq!(&bytes[..8], magic, "{flag:?}");
         let db = PackedDb::new(&bytes).expect("valid");
         assert_eq!(db.settings(), settings);
         assert_eq!(db.recordings(), 2);

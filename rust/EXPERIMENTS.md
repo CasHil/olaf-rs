@@ -110,4 +110,21 @@ Lessons:
 ## Format changes (experimental, branch `olaf-next`)
 
 Changes to how the index stores fingerprints are kept out of the exact
-release. See the `olaf-next` pre-release notes for what they measured.
+releases, in the `olaf-rs-v0.2.0-next.1` pre-release. Measured on the
+12-hour library index (lossless: 2.85 MB, 92.2%, no false alarms):
+
+| Tried | Flash | Recall | False alarms | Kept |
+|---|---:|---:|---:|---|
+| Hops stored in units of 2 | 2.77 MB (-3%) | 92.2% (held-out 89.7%) | 0 | yes, in next |
+| Hops in units of 4 | 2.69 MB (-6%) | 91.4% (held-out 89.4%) | 0 | no |
+| Hops in units of 8 | 2.60 MB (-9%) | 89.7% | 0 | no |
+| Drop 1 low hash bit | 2.77 MB | 92.2% | 1 | no |
+| Drop 2 | 2.69 MB | 92.5% | 3 | no |
+| Drop 3 | 2.60 MB | 92.2% | 6 | no |
+| Drop 4 | 2.52 MB | 92.2% | 19 | no |
+| Units of 2, flash saved spent on more index fingerprints | 2.89 to 3.05 MB | 91.9 to 92.2% | 0 | no gain |
+
+Lesson: the index is already near what its bits can say. The time of each
+fingerprint is close to random, so it compresses no further than its
+precision; dropping hash bits turns straight into collisions, and those
+become false alarms. One bit of time precision was the only free bit.

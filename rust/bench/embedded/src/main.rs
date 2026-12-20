@@ -42,7 +42,7 @@ use std::time::Instant;
 use olaf::config::Config;
 use olaf::listener::Listener;
 use olaf::matcher::Match;
-use olaf::packed::{pack, PackedDb, Recording, Settings};
+use olaf::packed::{pack_lossy, Lossy, PackedDb, Recording, Settings};
 
 /// Counts live heap bytes and the peak, for the matcher's RAM.
 struct Counting;
@@ -329,6 +329,8 @@ fn main() {
     let mut store_fps = None;
     let mut library_store = false;
     let mut store_only = Vec::new();
+    // `hash_drop=N`, `hop_shift=N`: lossy packing (olaf-next).
+    let mut lossy = Lossy::default();
     for kv in args.iter().skip(3) {
         if let Some(rest) = kv.strip_prefix("store:") {
             store_only.push(rest.to_string());
@@ -337,6 +339,10 @@ fn main() {
         if kv == "library" {
             config = Settings::Esp32Library.config();
             library_store = true;
+        } else if let Some(n) = kv.strip_prefix("hash_drop=") {
+            lossy.hash_drop = n.parse().expect("hash_drop");
+        } else if let Some(n) = kv.strip_prefix("hop_shift=") {
+            lossy.hop_shift = n.parse().expect("hop_shift");
         } else if let Some(n) = kv.strip_prefix("store_fps=") {
             store_fps = Some(n.parse::<usize>().expect("store_fps"));
         } else {
@@ -441,7 +447,7 @@ fn main() {
         .map(|r| Recording { id: r.0, path: r.1.as_bytes(), duration: r.2, fingerprints: &r.3 })
         .collect();
     let fps: usize = refs.iter().map(|r| r.3.len()).sum();
-    let bytes = pack(&recordings, Settings::Esp32).expect("index fits");
+    let bytes = pack_lossy(&recordings, Settings::Esp32, lossy).expect("index fits");
     let build_time = t0.elapsed().as_secs_f64();
 
     // Clips: 6 per indexed recording and condition, 12 per held-out one.
