@@ -935,6 +935,17 @@ mod tests {
     }
 
     #[test]
+    fn library_indexes_keep_fewer_fingerprints() {
+        let library = Settings::Esp32Library;
+        assert_eq!(library.store_config().max_fingerprints, 20);
+        assert_eq!(library.config().max_fingerprints, 60);
+        assert_eq!(
+            Settings::Esp32.store_config().max_fingerprints,
+            Config::esp_32().max_fingerprints
+        );
+    }
+
+    #[test]
     fn picks_the_cheapest_rice_parameter() {
         crate::test_util::time_limited(picks_the_cheapest_rice_parameter_body);
     }

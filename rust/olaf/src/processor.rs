@@ -446,16 +446,17 @@ fn fingerprint_reader(
 #[must_use]
 pub fn fingerprint_samples(config: &Config, samples: &[f32]) -> Option<Fingerprinted> {
     let hop = usize::try_from(config.audio_step_size).ok()?;
-    let audio = samples.to_vec();
-    let mut at = 0usize;
+    let mut rest: std::collections::VecDeque<f32> = samples.iter().copied().collect();
     let reader = Reader::from_pcm(
         hop,
         Box::new(move |out: &mut [f32]| {
-            let n = out.len().min(audio.len() - at);
-            out[..n].copy_from_slice(&audio[at..at + n]);
-            at += n;
-            // At most one hop, which is far below i32::MAX.
-            i32::try_from(n).unwrap_or(-1)
+            let n = out.len().min(rest.len());
+            for (o, s) in out.iter_mut().zip(rest.drain(..n)) {
+                *o = s;
+            }
+            // At most one hop, and hops came from an i32. A larger count would
+            // make the reader fail.
+            i32::try_from(n).unwrap_or(i32::MAX)
         }),
     );
     fingerprint_reader(config, reader).ok().flatten()

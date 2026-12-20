@@ -73,7 +73,7 @@ impl<V> Node<V> {
     }
 
     fn key(&self) -> u64 {
-        (u64::from(self.key_high) << 32) | u64::from(self.key_low)
+        (u64::from(self.key_high) << 32) + u64::from(self.key_low)
     }
 }
 
