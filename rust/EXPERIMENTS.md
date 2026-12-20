@@ -77,7 +77,33 @@ recall. Dropping hash bits saves as much flash, but every bit dropped
 multiplies the false alarms: the index is already close to what its bits
 can say.
 
-## 5. Speed: removing work beat compiler tricks
+## 5. olaf-next: a day of music on a 4 MB board
+
+![24 hours of music fit a 4 MB ESP32 with a leaner index; leaving out hashes stored too often saves a third of the RAM](bench/experiments/figures/6-a-day-on-a-board.svg)
+
+Once the fingerprint method could change too (olaf-next only), three ideas
+were measured:
+
+- **Leave out hashes the index stores more than 3 times** (kept). A hash
+  that many recordings share matches all of them at once, so it fills the
+  matcher's table and says little. At 12 hours: 13% less flash (with time
+  in steps of two), 103 instead of 152 KiB of RAM, half a point of recall
+  on the tuning clips and none on the held-out ones. At 24 hours it is
+  what keeps the matcher well inside the heap.
+- **Keep only fingerprints that survive noise** (not kept). The packer
+  fingerprints two damaged copies of each recording (noise, a narrow band)
+  and keeps the fingerprints that come out again. At the same flash it
+  gained 3 points on the tuning clips but lost 2 on the held-out ones: the
+  gain does not generalise well enough to justify a slower packer.
+- **Even out the spectrum before picking peaks** (not kept). Dividing each
+  frequency by its running average helps the small-speaker clips (83% to
+  87%), but it lifts noise in quiet bands too: overall recall fell to
+  89-91% at the same flash, and to 65% with full whitening.
+
+Lesson: a 4 MB board holds a day of music only by storing less; what to
+leave out is the hashes that are common, not the ones that look fragile.
+
+## 6. Speed: removing work beat compiler tricks
 
 ![Removing work made the engine faster than C; compiler tricks gave a few percent and cost portability](bench/experiments/figures/5-speed.svg)
 
@@ -102,7 +128,10 @@ compiler, or changed the output.
 5. **Check the device, not just the benchmark.** The bench measured RAM,
    but only comparing it with the firmware's 128 KiB heap showed the
    12-hour library didn't fit (fixed: 192 KiB).
-6. **For speed, remove work first.** Compiler flags are the last few
+6. **To store less, leave out what is common.** Hashes many recordings
+   share cost RAM and say little; fingerprints that merely look fragile
+   were not worth predicting.
+7. **For speed, remove work first.** Compiler flags are the last few
    percent, and they cost portability.
 
 ## Every experiment
@@ -192,3 +221,8 @@ flash.
 | Steps of 8 hops | 2.60 MB | 89.7% | 0 | no |
 | Drop 1, 2, 3 or 4 low hash bits | 2.77 to 2.52 MB | 92.2 to 92.5% | 1, 3, 6, 19 | no |
 | Steps of 2, spending the saved flash on more index fingerprints | 2.89 to 3.05 MB | 91.9 to 92.2% | 0 | no gain |
+| Steps of 2, and hashes stored over 3 times left out | 2.48 MB | 91.7% (held-out 89.7%), 103 KiB RAM | 0 | yes, in olaf-next |
+| The same, hashes stored over 1, 2, 4, 6 or 10 times left out | 1.70 to 2.75 MB | 88.6 to 92.2%, 75 to 146 KiB | 0 | 3 is the knee |
+| Only noise-proof fingerprints (2 damaged copies), 12 h | 1.30 to 2.91 MB | 87.8 to 91.7% | 0 to 1 | no: +3 points at equal flash on tuning clips, -2 held-out |
+| Whitened spectrum (running average, power 0.3 to 1) | 2.81 to 4.56 MB | 54.7 to 90.8%, speaker case up to 86.7% | 0 | no |
+| 24 h: lossless / 20 per frame / over-3 left out / plus noise-proof | 5.65 / 2.98 / 2.99 / 2.50 MB | 90.0 / 82.5 / 83.1 / 85.3% (held-out 88.1 / 81.4 / 81.9 / 79.7%) | 0 | over-3 left out |

@@ -303,4 +303,42 @@ s.text(X0 + BW, y + 16, "1× = no gain", size=11.5, fill=INK2, anchor="middle")
 s.h = y + 22
 s.save("5-speed", "; ".join(f"{l}: {r}x" for l, r in kept) + "; not kept: " +
        "; ".join(f"{l}: {r}x {w}" for l, r, w in not_kept))
+# --- 6. olaf-next: 24 hours on a 4 MB board ----------------------------------------
+# (variant, flash MB, RAM KiB, recall seed 42, recall seed 7, kept)
+day = [
+    ("Lossless library index", 5.65, 237, 90.0, 88.1, False),
+    ("Fewer fingerprints (20 per frame)", 2.98, 155, 82.5, 81.4, False),
+    ("Drop hashes stored over 3 times", 2.99, 100, 83.1, 81.9, True),
+    ("Also keep only noise-proof ones", 2.50, 95, 85.3, 79.7, False),
+]
+LW, X0, FW, X1, RW = 250, 262, 200, 262 + 200 + 70, 150
+X2 = X1 + RW + 70
+s = Svg(X2 + 170, "24 hours of music fit a 4 MB ESP32 with a leaner index; leaving out hashes stored too often saves a third of the RAM",
+        "Index of 24 hours of music (olaf-next). Flash against what a 4 MB board leaves for the index "
+        "(about 3.8 MB), matcher RAM against the 192 KiB heap, and recall on two sets of clips.")
+y = s.top + 22
+s.text(X0, y - 8, "Flash (MB)", size=13, weight=600, fill=INK2)
+s.text(X1, y - 8, "RAM (KiB)", size=13, weight=600, fill=INK2)
+s.text(X2, y - 8, "Recall (two clip sets)", size=13, weight=600, fill=INK2)
+first = y
+for label, mb, kib, r1, r2, kept in day:
+    col = ACCENT if kept else GREY
+    s.text(LW, y + 14, label, anchor="end", weight=600 if kept else 400)
+    w = FW * mb / 6.0
+    s.rect(X0, y + 3, w, 15, col, f"{label}: {mb} MB")
+    s.text(X0 + w + 6, y + 15, f"{mb:.2f}", size=12.5)
+    w = RW * kib / 250
+    s.rect(X1, y + 3, w, 15, col, f"{label}: {kib} KiB")
+    s.text(X1 + w + 6, y + 15, f"{kib}", size=12.5)
+    s.text(X2, y + 15, f"{r1}% and {r2}%", size=12.5, fill=INK if kept else INK2)
+    y += 26
+for x, v, top_v, scale, lab in ((X0, 3.8, 6.0, FW, "4 MB board"), (X1, 192, 250, RW, "heap")):
+    xx = x + scale * v / top_v
+    s.line(xx, first - 2, xx, y, stroke=INK2, dash="4 3")
+    s.text(xx, y + 14, lab, size=11.5, fill=INK2, anchor="middle")
+s.line(X0, first, X0, y)
+s.line(X1, first, X1, y)
+s.h = y + 20
+s.save("6-a-day-on-a-board", "; ".join(f"{l}: {m} MB, {k} KiB, recall {a}% and {b}%" for l, m, k, a, b, _ in day))
+
 print("wrote", sorted(p.name for p in OUT.glob("*.svg")))
