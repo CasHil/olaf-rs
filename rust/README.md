@@ -194,6 +194,9 @@ to four hours of audio, the desktop CLI, the Gabor presets and the browser
 module) and draws the results as figures with a short write-up:
 [`rust/bench/results-full/report`](bench/results-full/report/README.md).
 
+[EXPERIMENTS.md](EXPERIMENTS.md) lists every speed and embedded experiment,
+including the ones that did not work, and what each one measured.
+
 ## Guardrails
 
 The `Rust port` workflow (`.github/workflows/rust.yml`) runs on every pull
