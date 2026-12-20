@@ -221,6 +221,21 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
         }
     }
 
+    /// `m` with the votes of the offsets one bin before and after it, for
+    /// the same recording ([`crate::config::Extensions`]).
+    fn with_neighbours(&self, key: u64, m: &MatchResult) -> MatchResult {
+        let bin = (key >> 32) as u32;
+        let id = key & 0xFFFF_FFFF;
+        let mut merged = *m;
+        for next in [bin.wrapping_sub(1), bin.wrapping_add(1)] {
+            if let Some(n) = self.results.get((u64::from(next) << 32) + id) {
+                merged.match_count += n.match_count;
+                merged.frame_runs = merged.frame_runs.max(n.frame_runs);
+            }
+        }
+        merged
+    }
+
     /// Reports the best matches, or one empty result.
     pub fn print_results<I: Index + ?Sized>(&mut self, db: &mut I) {
         let c = self.config;
@@ -231,7 +246,12 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
         };
         let max = c.max_results;
         let mut best: Vec<MatchResult> = Vec::with_capacity(max);
-        for (_, m) in self.results.iter() {
+        for (key, m) in self.results.iter() {
+            let m = &if c.ext.merge_adjacent_offsets {
+                self.with_neighbours(key, m)
+            } else {
+                *m
+            };
             if m.frame_runs < required_runs as u32 || m.match_count < c.min_match_count {
                 continue;
             }
@@ -354,6 +374,50 @@ mod tests {
         fn find_meta_data(&mut self, _id: u32) -> Option<Metadata> {
             None
         }
+    }
+
+    /// (id, count) of every reported match, with votes split over offset
+    /// bins, with and without merging adjacent bins.
+    fn reported(merge: bool) -> alloc::vec::Vec<(u32, i32)> {
+        let mut config = Config::esp_32_library();
+        config.ext.merge_adjacent_offsets = merge;
+        let mut out = alloc::vec::Vec::new();
+        let mut matcher = Matcher::new(&config, |m: &Match<'_>| {
+            out.push((m.match_identifier, m.match_count));
+        });
+        // Recording 9: offset 8 (bin 2) four times, offset 12 (bin 3) three.
+        for q in [10, 40, 80, 120] {
+            matcher.tally(q, q - 8, 9, true);
+        }
+        for q in [200, 230, 270] {
+            matcher.tally(q, q - 12, 9, true);
+        }
+        // Recording 5: bins 2 and 4, not adjacent.
+        for q in [10, 40, 80, 120] {
+            matcher.tally(q, q - 8, 5, true);
+        }
+        for q in [200, 230, 270] {
+            matcher.tally(q, q - 16, 5, true);
+        }
+        // Recording 6: offsets -4 (bin -1) and 0 (bin 0), across the wrap.
+        for q in [300, 340, 380] {
+            matcher.tally(q, q + 4, 6, true);
+        }
+        for q in [400, 470] {
+            matcher.tally(q, q, 6, true);
+        }
+        matcher.print_results(&mut OneHit);
+        drop(matcher);
+        out.sort_unstable();
+        out
+    }
+
+    #[test]
+    fn adjacent_offsets_vote_together_when_asked() {
+        crate::test_util::time_limited(|| {
+            assert_eq!(reported(false), [(0, 0)]);
+            assert_eq!(reported(true), [(6, 5), (6, 5), (9, 7), (9, 7)]);
+        });
     }
 
     #[cfg(feature = "std")]

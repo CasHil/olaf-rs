@@ -59,8 +59,8 @@ OLAF_FP_REF_PACK=$PWD/library.olafpk cargo +esp build --release --features packe
 ```
 
 By default `olaf_pack` uses triplets (`Config::esp_32_library`), which keep
-recall and RAM steady as the index grows: 12 hours of music take 3.1 MB of
-flash and the matcher about 110 KiB of RAM. `--pairs` keeps upstream's
+recall and RAM steady as the index grows: 12 hours of music take 2.9 MB of
+flash and the matcher about 140 KiB of RAM. `--pairs` keeps upstream's
 settings, better for a few minutes of reference. The index records which
 settings it was made with and the firmware uses the same.
 [`rust/bench/embedded`](../bench/embedded/README.md) has the measurements.

@@ -100,6 +100,7 @@ impl OlafConfig {
             keep_matches_for: self.keep_matches_for,
             print_result_every: self.print_result_every,
             max_db_collisions: self.max_db_collisions,
+            ext: olaf_core::config::Extensions::default(),
         }
     }
 

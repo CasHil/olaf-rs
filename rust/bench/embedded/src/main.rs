@@ -260,6 +260,7 @@ fn apply(c: &mut Config, kv: &str) {
         "max_bin" => c.max_frequency_bin = i(),
         "keep" => c.keep_matches_for = f(),
         "min_diff" => c.min_match_time_diff = f(),
+        "merge" => c.ext.merge_adjacent_offsets = i() != 0,
         _ => panic!("unknown setting {k}"),
     }
 }
@@ -326,10 +327,16 @@ fn main() {
     // `store_fps=N` limits fingerprints per frame for the index only.
     let mut config = Config::esp_32();
     let mut store_fps = None;
+    let mut library_store = false;
+    let mut store_only = Vec::new();
     for kv in args.iter().skip(3) {
+        if let Some(rest) = kv.strip_prefix("store:") {
+            store_only.push(rest.to_string());
+            continue;
+        }
         if kv == "library" {
             config = Settings::Esp32Library.config();
-            store_fps = Some(Settings::Esp32Library.store_config().max_fingerprints);
+            library_store = true;
         } else if let Some(n) = kv.strip_prefix("store_fps=") {
             store_fps = Some(n.parse::<usize>().expect("store_fps"));
         } else {
@@ -358,10 +365,24 @@ fn main() {
 
     // The index: the 12 recordings, then distractors until `hours`.
     let t0 = Instant::now();
-    let mut store_config = config.clone();
+    let mut store_config = if library_store {
+        let mut c = Settings::Esp32Library.store_config();
+        // Overrides of the query settings apply to the index too, except
+        // the ones the index sets itself.
+        let (fps, ft, hft) = (c.max_fingerprints, c.filter_size_time, c.half_filter_size_time);
+        c = config.clone();
+        (c.max_fingerprints, c.filter_size_time, c.half_filter_size_time) = (fps, ft, hft);
+        c
+    } else {
+        config.clone()
+    };
     store_config.max_results = 10;
     if let Some(n) = store_fps {
         store_config.max_fingerprints = n;
+    }
+    // `store:key=value` changes the settings of the index only.
+    for kv in &store_only {
+        apply(&mut store_config, kv);
     }
     let mut refs: Vec<(u32, String, f64, Vec<(u64, u32)>)> = Vec::new();
     for (k, &i) in indexed.iter().enumerate() {
@@ -425,7 +446,9 @@ fn main() {
 
     // Clips: 6 per indexed recording and condition, 12 per held-out one.
     let clip = (clip_seconds * RATE) as usize;
-    let mut rng = Rng(42);
+    // SEED picks another set of clips, to check a setting on clips it was
+    // not chosen with.
+    let mut rng = Rng(std::env::var("SEED").map_or(42, |v| v.parse().expect("SEED")));
     let mut jobs = Vec::new();
     for (k, &i) in indexed.iter().enumerate() {
         if audio[i].len() < clip + 16000 {
@@ -465,6 +488,14 @@ fn main() {
         .map(|(&(truth, ..), x)| listen(&config, db, x, truth))
         .collect();
     let query_time = t1.elapsed().as_secs_f64();
+    if std::env::var("MISSES").is_ok() {
+        for ((truth, i, start, d, _), (o, x)) in jobs.iter().zip(outcomes.iter().zip(&clips)).take(positives) {
+            if !o.correct {
+                let _ = truth;
+                eprintln!("miss {} at {:.1}s {} rms {:.4}", names[*i], *start as f64 / RATE, d.name(), rms(x));
+            }
+        }
+    }
     let heap = outcomes.iter().map(|o| o.heap).max().unwrap_or(0);
 
     // Report.

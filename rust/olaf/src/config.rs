@@ -58,6 +58,19 @@ pub struct Config {
     pub keep_matches_for: f32,
     pub print_result_every: f32,
     pub max_db_collisions: usize,
+    /// Matching changes that upstream Olaf does not have. All off by
+    /// default, which keeps results byte-identical to upstream.
+    pub ext: Extensions,
+}
+
+/// Opt-in changes to matching that are not in upstream Olaf (see
+/// `rust/bench/embedded`). [`Extensions::default`] turns them all off.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Extensions {
+    /// Count a candidate's votes together with those of the neighbouring
+    /// time offsets of the same recording. Upstream bins offsets by four
+    /// hops, so a match whose offset sits on a bin edge splits its votes.
+    pub merge_adjacent_offsets: bool,
 }
 
 impl Config {
@@ -114,6 +127,7 @@ impl Config {
             keep_matches_for: 0.0,
             print_result_every: 0.0,
             max_db_collisions: 2500,
+            ext: Extensions::default(),
         }
     }
 
@@ -151,10 +165,14 @@ impl Config {
     /// collide often: recall drops and the matcher's candidate table outgrows
     /// a microcontroller's RAM. These settings use triplets, as the desktop
     /// does, with more fingerprints per frame, a stricter match count, a
-    /// narrower search and a shorter memory. Chosen with
-    /// `rust/bench/embedded`: on a 12-hour index they find 85% of 10-second
+    /// narrower search and a shorter memory. Peaks are taken up to 3.5 kHz
+    /// only (bin 224), the band a small speaker and a MEMS microphone share,
+    /// a little denser in time than the index's (see
+    /// [`crate::packed::Settings::store_config`]), and votes of adjacent
+    /// offsets count together ([`Extensions`]). Chosen with
+    /// `rust/bench/embedded`: on a 12-hour index they find 90% of 10-second
     /// noisy clips against 73% for the upstream settings, with no false
-    /// alarms, 15% of the RAM and 30% of the CPU time.
+    /// alarms, a fifth of the RAM and a sixth of the CPU time.
     #[must_use]
     pub fn esp_32_library() -> Config {
         let mut c = Config::esp_32();
@@ -164,6 +182,10 @@ impl Config {
         c.min_match_count = 5;
         c.search_range = 3;
         c.keep_matches_for = 4.0;
+        c.max_frequency_bin = 224;
+        c.filter_size_time = 10;
+        c.half_filter_size_time = 5;
+        c.ext.merge_adjacent_offsets = true;
         c
     }
 

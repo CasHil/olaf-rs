@@ -34,9 +34,12 @@ Beyond upstream, toward Olaf's embedded goal
   microcontrollers, 3 to 4.5 bytes per fingerprint instead of 8. For one
   recording it returns exactly what upstream's in-memory index returns. The
   ESP32 firmware uses it with the `packed` feature.
-- `Config::esp_32_library`: triplet settings for big indexes. On 12 hours
-  of music: 85% of noisy 10-second clips found against 73% with upstream's
-  ESP32 settings, no false alarms, 15% of the RAM.
+- `Config::esp_32_library`: triplet settings for big indexes, with peaks up
+  to 3.5 kHz, a denser index than query, and one matching extension
+  (`Config::ext.merge_adjacent_offsets`, off by default: votes of adjacent
+  time offsets count together). On 12 hours of music: 90% of noisy
+  10-second clips found against 73% with upstream's ESP32 settings, no false
+  alarms, a fifth of the RAM and a sixth of the CPU time, 2.9 MB of flash.
 - The matcher's candidate table needs about half the RAM, with the same
   output.
 - `rust/bench/embedded`: the recognition benchmark behind these numbers.

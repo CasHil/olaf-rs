@@ -187,6 +187,19 @@ impl<V> HashTable<V> {
         }
     }
 
+    /// The value for `key`, read-only.
+    #[must_use]
+    pub fn get(&self, key: u64) -> Option<&V> {
+        let mut n = self.heads[self.index(key)];
+        while n != NIL {
+            if self.nodes[n as usize].key() == key {
+                return Some(&self.nodes[n as usize].value);
+            }
+            n = self.nodes[n as usize].next;
+        }
+        None
+    }
+
     /// The value for `key`.
     pub fn get_mut(&mut self, key: u64) -> Option<&mut V> {
         let mut n = self.heads[self.index(key)];
@@ -287,6 +300,8 @@ mod tests {
             assert_eq!(t.get_mut(5 + 193).copied(), Some(1));
             assert_eq!(t.get_mut(5 + 2 * 193).copied(), Some(2));
             assert_eq!(t.get_mut(6), None);
+            assert_eq!(t.get(5 + 193).copied(), Some(1));
+            assert_eq!(t.get(6), None);
             t.remove_where(|&v| v == 1);
             assert_eq!(t.len(), 2);
             assert_eq!(t.get_mut(5 + 193), None);
