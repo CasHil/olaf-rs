@@ -44,4 +44,9 @@ jobs:
           version=${GITHUB_REF_NAME#olaf-rs-v}
           awk -v v="$version" '$0 ~ "^## " {p = ($2 == v)} p' rust/CHANGELOG.md | tail -n +2 > notes.md
           test -s notes.md
-          gh release create "$GITHUB_REF_NAME" --title "olaf-rs $version" --notes-file notes.md assets/*
+          # A version with a suffix (0.2.0-next.1) is an experiment: a pre-release.
+          case "$version" in
+            *-*) pre=--prerelease ;;
+            *) pre= ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" $pre --title "olaf-rs $version" --notes-file notes.md assets/*
