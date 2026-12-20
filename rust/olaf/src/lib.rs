@@ -54,6 +54,7 @@ pub mod matcher;
 pub mod max_filter;
 pub mod mem;
 pub mod meta;
+pub mod packed;
 pub mod pffft;
 pub mod spectral;
 pub mod window;

@@ -33,7 +33,9 @@ struct MatchResult {
     last_reference_t1: i32,
     match_count: i32,
     frame_runs: u32,
-    key: u64,
+    /// The recording (the low half of the table key). The table holds the
+    /// whole key, so keeping only the id here saves RAM per candidate.
+    id: u32,
 }
 
 /// Lookup radius for a key. Equal quantised gaps produce crowded triplet
@@ -148,7 +150,7 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
                     last_reference_t1: reference_t1,
                     match_count: 1,
                     frame_runs: 1,
-                    key,
+                    id,
                 },
             );
         }
@@ -253,7 +255,7 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
             if reference_stop - reference_start >= c.min_match_time_diff {
                 let query_start = m.first_reference_t1 as f32 * seconds_per_block + time_delta;
                 let query_stop = m.last_reference_t1 as f32 * seconds_per_block + time_delta;
-                let id = m.key as u32;
+                let id = m.id;
                 let path = db
                     .find_meta_data(id)
                     .map(|row| row.path)
@@ -307,7 +309,7 @@ mod tests {
     use super::*;
     use crate::meta::Metadata;
 
-    fn result(match_count: i32, key: u64) -> MatchResult {
+    fn result(match_count: i32, id: u32) -> MatchResult {
         MatchResult {
             reference_t1: 0,
             query_t1: 0,
@@ -315,14 +317,14 @@ mod tests {
             last_reference_t1: 0,
             match_count,
             frame_runs: 5,
-            key,
+            id,
         }
     }
 
     #[test]
     fn zig_order_sorts_by_count_and_orders_ties_like_zig() {
         let counts = [4, 9, 4, 7, 9, 4, 12, 7];
-        let keys = |r: &[MatchResult]| r.iter().map(|m| m.key).collect::<alloc::vec::Vec<_>>();
+        let keys = |r: &[MatchResult]| r.iter().map(|m| m.id).collect::<alloc::vec::Vec<_>>();
         // Up to 24 results Zig's sort is an insertion sort, so ties keep
         // their order.
         let mut few: alloc::vec::Vec<MatchResult> =
@@ -331,8 +333,9 @@ mod tests {
         assert_eq!(keys(&few), [6, 1, 4, 3, 7, 0, 2, 5]);
         // More than 24: pattern-defeating quicksort, ties in an order of its
         // own (recorded from Zig 0.17.1).
-        let mut many: alloc::vec::Vec<MatchResult> =
-            (0..40).map(|k| result((k * 7 % 5) as i32, k)).collect();
+        let mut many: alloc::vec::Vec<MatchResult> = (0..40u32)
+            .map(|k| result((k * 7 % 5).cast_signed(), k))
+            .collect();
         sort_by_count_zig(&mut many);
         assert!(many
             .windows(2)

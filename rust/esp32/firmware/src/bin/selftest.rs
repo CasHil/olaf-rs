@@ -35,9 +35,16 @@ use esp_println::{print, println};
 use olaf::config::Config;
 use olaf::listener::{i16_sample, Listener};
 use olaf::matcher::Match;
+#[cfg(not(feature = "packed"))]
 use olaf::mem::{reference, MemDb};
+#[cfg(feature = "packed")]
+use olaf::packed::PackedDb;
 
 esp_bootloader_esp_idf::esp_app_desc!();
+
+/// A packed index of many recordings (`olaf_pack store`), in flash.
+#[cfg(feature = "packed")]
+static INDEX: &[u8] = include_bytes!(env!("OLAF_FP_REF_PACK"));
 
 static AUDIO: &[u8] = include_bytes!(env!("OLAF_SELFTEST_AUDIO"));
 
@@ -59,8 +66,14 @@ fn main() -> ! {
     esp_alloc::heap_allocator!(size: 128 * 1024);
     println!("[OLAF] selftest start");
     olaf::diag::set_sink(diag);
-    let config: &'static Config = alloc::boxed::Box::leak(alloc::boxed::Box::new(Config::esp_32()));
-    let mut listener = Listener::new(config, MemDb::new(reference()), on_result).expect("settings");
+    #[cfg(not(feature = "packed"))]
+    let (config, db) = (Config::esp_32(), MemDb::new(reference()));
+    #[cfg(feature = "packed")]
+    let db = PackedDb::new(INDEX).expect("packed index");
+    #[cfg(feature = "packed")]
+    let config = db.settings().config();
+    let config: &'static Config = alloc::boxed::Box::leak(alloc::boxed::Box::new(config));
+    let mut listener = Listener::new(config, db, on_result).expect("settings");
     let mut samples = [0f32; 32];
     for chunk in AUDIO.chunks(64) {
         let n = chunk.len() / 2;

@@ -60,6 +60,9 @@ esp32 = ["esp-hal/esp32", "esp-alloc/esp32", "esp-println/esp32", "esp-backtrace
 esp32c3 = ["esp-hal/esp32c3", "esp-alloc/esp32c3", "esp-println/esp32c3", "esp-backtrace/esp32c3", "esp-bootloader-esp-idf/esp32c3", "esp-radio?/esp32c3", "esp-rtos?/esp32c3"]
 
 selftest = []
+# Match against a packed index of many recordings (`olaf_pack store`) instead
+# of the one-recording header: OLAF_FP_REF_PACK=/path/index.olafpk
+packed = []
 wifi = ["dep:esp-radio", "dep:esp-rtos", "dep:embassy-executor", "dep:embassy-net", "dep:embassy-time", "dep:static_cell"]
 
 [profile.release]

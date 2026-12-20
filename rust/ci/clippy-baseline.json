@@ -37,7 +37,7 @@
  "src/main.rs clippy::map_unwrap_or": 1,
  "src/main.rs clippy::redundant_closure_for_method_calls": 2,
  "src/matcher.rs clippy::cast_lossless": 5,
- "src/matcher.rs clippy::cast_possible_truncation": 2,
+ "src/matcher.rs clippy::cast_possible_truncation": 1,
  "src/matcher.rs clippy::cast_possible_wrap": 4,
  "src/matcher.rs clippy::cast_precision_loss": 7,
  "src/matcher.rs clippy::cast_sign_loss": 5,

@@ -3,6 +3,22 @@
 Releases of the Rust port. Tags are `olaf-rs-v<version>`; upstream Olaf's
 own `v*` tags and CHANGELOG.md are left alone.
 
+## Unreleased
+
+Beyond upstream, toward Olaf's embedded goal
+([measurements](https://github.com/CasHil/olaf-rs/blob/master/rust/bench/embedded/README.md)):
+
+- `olaf::packed` and `olaf_pack`: an index of many recordings for
+  microcontrollers, 3 to 4.5 bytes per fingerprint instead of 8. For one
+  recording it returns exactly what upstream's in-memory index returns. The
+  ESP32 firmware uses it with the `packed` feature.
+- `Config::esp_32_library`: triplet settings for big indexes. On 12 hours
+  of music: 85% of noisy 10-second clips found against 73% with upstream's
+  ESP32 settings, no false alarms, 15% of the RAM.
+- The matcher's candidate table needs about half the RAM, with the same
+  output.
+- `rust/bench/embedded`: the recognition benchmark behind these numbers.
+
 ## 0.1.0
 
 First release. A Rust port of all of upstream Olaf as of commit `a2238e7`

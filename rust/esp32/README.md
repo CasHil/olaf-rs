@@ -46,6 +46,27 @@ OLAF_FP_REF_MEM=$PWD/song.h cargo +esp build --release --bin matcher
 
 Without it, the firmware uses `src/olaf_fp_ref_mem.h` from this repository.
 
+### Many recordings: the packed index
+
+Upstream's reference holds one recording of at most 17.5 minutes. The
+`packed` feature matches against a packed index of any number of
+recordings instead (not in upstream Olaf), made by `olaf_pack`:
+
+```
+rust/olaf/target/release/olaf_pack store library.olafpk a.raw "Artist - A" b.raw "Artist - B" ...
+rust/olaf/target/release/olaf_pack query library.olafpk clip.raw   # the firmware's code path, on the desktop
+OLAF_FP_REF_PACK=$PWD/library.olafpk cargo +esp build --release --features packed --bin matcher
+```
+
+By default `olaf_pack` uses triplets (`Config::esp_32_library`), which keep
+recall and RAM steady as the index grows: 12 hours of music take 3.1 MB of
+flash and the matcher about 110 KiB of RAM. `--pairs` keeps upstream's
+settings, better for a few minutes of reference. The index records which
+settings it was made with and the firmware uses the same.
+[`rust/bench/embedded`](../bench/embedded/README.md) has the measurements.
+Large indexes need a partition table with a bigger app partition (for
+example `espflash flash --partition-table`).
+
 ### The Wi-Fi microphone
 
 The sketch has the network in its source; here it is set at build time:
