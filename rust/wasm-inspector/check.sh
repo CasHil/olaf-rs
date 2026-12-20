@@ -16,8 +16,8 @@ corpus=${1:-$root/rust/bench/corpus/raw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 "$here/build_c_wasm.sh" "$work/c.wasm"
-(cd "$here" && cargo build -q --release --target wasm32-unknown-unknown)
-rust="$here/target/wasm32-unknown-unknown/release/olaf_wasm_inspector.wasm"
+rust="$work/rust.wasm"
+"$root/rust/wasm/build.sh" "$rust" "$here"  # as released: cargo, then wasm-opt
 for wasm in "$work/c.wasm" "$rust"; do node "$root/support/test/olaf_inspector_wasm_test.mjs" "$wasm" >/dev/null; done
 echo "upstream inspector test: passes on both"
 files=("$corpus"/*.raw)

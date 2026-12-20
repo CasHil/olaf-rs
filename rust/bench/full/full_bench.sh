@@ -261,8 +261,7 @@ fi
 if has wasm; then
 	echo "== wasm"
 	"$root/rust/wasm/build_c_wasm.sh" "$work/c.wasm"
-	(cd "$root/rust/wasm" && CARGO_TARGET_DIR="$work/wasm-target" cargo build -q --release --target wasm32-unknown-unknown)
-	cp "$work/wasm-target/wasm32-unknown-unknown/release/olaf_wasm.wasm" "$work/rust.wasm"
+	CARGO_TARGET_DIR="$work/wasm-target" "$root/rust/wasm/build.sh" "$work/rust.wasm"
 	node "$here/wasm_bench.mjs" "$work/c.wasm" "$work/rust.wasm" "$runs" "$raw"/*.raw > "$out/wasm.json"
 	# WASM_BEFORE=<olaf.wasm> times an older Rust build too, for figure 4.
 	if [ -n "${WASM_BEFORE:-}" ]; then

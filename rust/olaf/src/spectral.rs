@@ -122,6 +122,28 @@ impl Spectral {
         reason = "lends a borrow of self, which Iterator can't"
     )]
     pub fn next(&mut self) -> Option<&[f32; FFT_SIZE / 2]> {
+        #[cfg(all(feature = "std", target_arch = "x86_64"))]
+        if crate::cpu::avx2() {
+            // SAFETY: the CPU has AVX2.
+            return unsafe { self.next_avx2() };
+        }
+        self.next_body()
+    }
+
+    /// [`Self::next`] compiled for AVX2 (VEX encodings, eight-lane loops);
+    /// the same IEEE operations, so the same results.
+    #[cfg(all(feature = "std", target_arch = "x86_64"))]
+    #[target_feature(enable = "avx2")]
+    unsafe fn next_avx2(&mut self) -> Option<&[f32; FFT_SIZE / 2]> {
+        self.next_body()
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
+    fn next_body(&mut self) -> Option<&[f32; FFT_SIZE / 2]> {
         if self.finished {
             return None;
         }
@@ -233,6 +255,34 @@ mod tests {
                     assert_eq!(s.start, start, "hop {hop}");
                     assert_eq!(s.history[s.start..s.start + FFT_SIZE], window, "hop {hop}");
                 }
+            }
+        });
+    }
+
+    /// `next` (the AVX2 copy on CPUs that have it) and the baseline copy
+    /// give the same bits.
+    #[test]
+    fn dispatched_and_baseline_frames_agree() {
+        crate::test_util::time_limited(|| {
+            for sqrt_magnitude in [false, true] {
+                let samples: Vec<f32> = (0..4000)
+                    .map(|i| ((i * 7919 % 1013) as f32 - 506.0) / 300.0)
+                    .collect();
+                let mut fast = Spectral::new(300, sqrt_magnitude).unwrap();
+                let mut plain = Spectral::new(300, sqrt_magnitude).unwrap();
+                assert!(fast.feed(&samples) && plain.feed(&samples));
+                fast.flush();
+                plain.flush();
+                let mut n = 0;
+                while let Some(a) = fast.next() {
+                    let a = a.map(f32::to_bits);
+                    let b = plain.next_body().expect("same frame count");
+                    assert_eq!(a, b.map(f32::to_bits), "frame {n}");
+                    n += 1;
+                    assert!(n < 30, "too many frames");
+                }
+                assert!(plain.next_body().is_none());
+                assert!(n > 10);
             }
         });
     }

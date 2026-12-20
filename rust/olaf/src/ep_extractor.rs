@@ -136,6 +136,30 @@ impl EpExtractor {
 
     /// Processes the spectrum loaded with [`Self::set_input`] at hop `frame`.
     pub fn extract(&mut self, frame: i32) {
+        #[cfg(all(feature = "std", target_arch = "x86_64"))]
+        if crate::cpu::avx2() {
+            // SAFETY: the CPU has AVX2.
+            unsafe { self.extract_avx2(frame) };
+            return;
+        }
+        self.extract_body(frame);
+    }
+
+    /// [`Self::extract`] compiled for AVX2: the max filter's passes and
+    /// comparisons run on eight lanes. The same IEEE operations, so the
+    /// same results.
+    #[cfg(all(feature = "std", target_arch = "x86_64"))]
+    #[target_feature(enable = "avx2")]
+    unsafe fn extract_avx2(&mut self, frame: i32) {
+        self.extract_body(frame);
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
+    fn extract_body(&mut self, frame: i32) {
         let rows = self.rows;
         let max_bin = self.max_bin;
         {
@@ -327,6 +351,8 @@ mod tests {
                 c.max_event_points = keep;
                 c.min_event_point_magnitude = min;
                 let mut ep = EpExtractor::new(&c);
+                // The baseline copy, which `extract` skips on AVX2 CPUs.
+                let mut plain = EpExtractor::new(&c);
                 let mut reference = Reference {
                     rows: Vec::new(),
                     masks: Vec::new(),
@@ -353,6 +379,8 @@ mod tests {
                     }
                     ep.set_input(&spectrum);
                     ep.extract(frame);
+                    plain.set_input(&spectrum);
+                    plain.extract_body(frame);
                     reference.extract(&c, &spectrum, frame);
                     let bits = |p: &[EventPoint]| {
                         p.iter()
@@ -365,12 +393,19 @@ mod tests {
                         "round {round} frame {frame}"
                     );
                     assert_eq!(
+                        bits(&plain.event_points),
+                        bits(&reference.points),
+                        "baseline, round {round} frame {frame}"
+                    );
+                    assert_eq!(
                         ep.overflows, reference.overflows,
                         "round {round} frame {frame}"
                     );
+                    assert_eq!(plain.overflows, reference.overflows);
                     // Let the list drain sometimes, as the fingerprinter does.
                     if frame % 9 == 0 {
                         ep.event_points.clear();
+                        plain.event_points.clear();
                         reference.points.clear();
                     }
                 }

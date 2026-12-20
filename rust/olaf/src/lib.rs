@@ -40,6 +40,8 @@ pub mod diag;
 
 pub mod cfmt;
 pub mod config;
+#[cfg(all(feature = "std", target_arch = "x86_64"))]
+pub(crate) mod cpu;
 pub mod ep_extractor;
 pub mod features;
 pub mod fp_extractor;

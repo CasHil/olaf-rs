@@ -26,13 +26,17 @@ jobs:
         with:
           name: olaf-rs-cosmopolitan
           path: assets
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
       - name: Browser modules
         run: |
           for crate in wasm wasm-inspector; do
-            (cd "rust/$crate" && rustup toolchain install && cargo build --release --locked --target wasm32-unknown-unknown)
+            (cd "rust/$crate" && rustup toolchain install)
           done
-          cp rust/wasm/target/wasm32-unknown-unknown/release/olaf_wasm.wasm assets/olaf.wasm
-          cp rust/wasm-inspector/target/wasm32-unknown-unknown/release/olaf_wasm_inspector.wasm assets/olaf_inspector.wasm
+          # cargo, then wasm-opt (the modules the comparison jobs check)
+          rust/wasm/build.sh assets/olaf.wasm
+          rust/wasm/build.sh assets/olaf_inspector.wasm rust/wasm-inspector
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
