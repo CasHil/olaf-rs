@@ -80,6 +80,10 @@ On the receiving computer: `nc -l -u 3000 | ffplay -f f32le -ar 16000 -ac 1 -`.
 
 ## Wiring
 
+For a first test on real boards, and why the SPH0645 microphone does not
+work with this firmware, see [BOARD_TEST.md](BOARD_TEST.md).
+
+
 | INMP441 | ESP32 | ESP32-C3 |
 |---|---|---|
 | WS | GPIO25 | GPIO4 |
