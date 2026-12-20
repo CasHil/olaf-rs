@@ -207,11 +207,9 @@ pub fn pack_lossy(
         return None;
     }
     let mut repeats: BTreeMap<u64, u32> = BTreeMap::new();
-    if lossy.max_repeats > 0 {
-        for r in recordings {
-            for &(h, _) in r.fingerprints {
-                *repeats.entry(h).or_default() += 1;
-            }
+    for r in recordings {
+        for &(h, _) in r.fingerprints {
+            *repeats.entry(h).or_default() += 1;
         }
     }
     let kept = |f: &&(u64, u32)| lossy.max_repeats == 0 || repeats[&f.0] <= lossy.max_repeats;
