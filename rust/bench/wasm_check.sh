@@ -50,11 +50,10 @@ for ref in "" drese-midi Kevin_MacLeod_-_Vibe_Ace; do
 		(cd "$work" && HOME="$work" "$root/bin/olaf_mem" store "$corpus/$ref.raw" "$ref" > "$work/ref$i.h" 2> /dev/null)
 	fi
 	"$root/rust/wasm/build_c_wasm.sh" "$work/c$i.wasm" "$work/ref$i.h" || { echo "C build failed"; exit 2; }
-	# from rust/wasm, for its pinned toolchain
-	(cd "$root/rust/wasm" && OLAF_FP_REF_MEM="$work/ref$i.h" CARGO_TARGET_DIR="$work/rust-target" \
-		cargo build -q --release --target wasm32-unknown-unknown) ||
+	# as released: cargo, then wasm-opt
+	OLAF_FP_REF_MEM="$work/ref$i.h" CARGO_TARGET_DIR="$work/rust-target" \
+		"$root/rust/wasm/build.sh" "$work/rust$i.wasm" ||
 		{ echo "Rust build failed"; exit 2; }
-	cp "$work/rust-target/wasm32-unknown-unknown/release/olaf_wasm.wasm" "$work/rust$i.wasm"
 	echo "reference ${ref:-upstream}:"
 	node "$root/rust/wasm/compare.mjs" "$work/c$i.wasm" "$work/rust$i.wasm" "$work"/in/*.raw || fail=1
 done

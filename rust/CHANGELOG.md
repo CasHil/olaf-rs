@@ -18,6 +18,14 @@ the C and Zig builds passes unchanged):
   coefficient storage reused between blocks.
 - `olaf.wasm` is built with `opt-level = 3`, which with LTO is both smaller
   (152 KB, was 177 KB) and faster: 0.91× the C module's time (was 1.10×).
+- On x86-64 CPUs with AVX2, the peak picker and the spectrum switch at run
+  time to a copy compiled for AVX2 (eight-lane loops, the same IEEE
+  operations): about 8% less CPU time, same bits. Other CPUs keep the
+  baseline code.
+- The browser modules are shrunk with Binaryen's `wasm-opt -Oz`
+  (`rust/wasm/build.sh`): `olaf.wasm` 116 KB (was 152 KB), and slightly
+  faster; the inspector 221 KB (was 244 KB). The comparison jobs check the
+  shrunk modules.
 
 ## 0.1.0
 

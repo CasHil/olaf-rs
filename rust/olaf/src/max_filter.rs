@@ -196,6 +196,11 @@ impl MaxFilter {
     }
 
     /// Same contract as [`max_filter_ordered`].
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
     pub fn apply(&mut self, array: &[f32], count: usize, maxvalues: &mut [f32]) {
         assert!((10..=512).contains(&count));
         let input = &array[..count];
@@ -213,6 +218,11 @@ impl MaxFilter {
     }
 
     /// Bins 9..min(count, 82): windows `MIN_IDX[f]..min(count, MAX_IDX[f])`.
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
     fn perceptual(&mut self, input: &[f32], maxvalues: &mut [f32]) {
         let count = input.len();
         let n = count.min(TABLE_END);
@@ -253,6 +263,11 @@ impl MaxFilter {
     }
 
     /// Bins 82..count: the window `f - 51 ..= f + 51`, cut off at `count`.
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
     fn fixed(&mut self, input: &[f32], maxvalues: &mut [f32]) {
         let count = input.len();
         let start = TRANSITION - RADIUS;

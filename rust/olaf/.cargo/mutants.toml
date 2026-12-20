@@ -6,6 +6,11 @@
 exclude_globs = ["src/*_tests.rs"]
 
 exclude_re = [
+    # cpu::avx2 picks the AVX2 or the baseline copy of the same code; both
+    # give the same bits (the dispatch_tests in ep_extractor.rs and
+    # spectral.rs compare them), so its mutants change nothing but speed.
+    "replace avx2 -> bool with (true|false)$",
+    "in avx2$",
     # Diagnostics routing that is compiled only without `std` (ESP32 and
     # other microcontrollers). rust/bench/mem_check.sh and esp32_check.sh run
     # the no_std build (rust/nostd-check) against C in CI, diagnostics included.
