@@ -186,7 +186,8 @@ fp = eng["Fingerprint 12 min of audio"][1]
 cli1 = dict((r[0], r) for r in rows_by_group[1][1])["Decode and index 16 tracks"][1]
 rest = [r[1] for _, rows in rows_by_group[2:] for r in rows]
 title1 = (f"On one core, the Rust engine takes {fp:.2f}× C's time and the CLI {cli1:.2f}× upstream's; "
-          f"Gabor and the browser module take up to {max(rest):.2f}×")
+          + (f"Gabor and the browser module take up to {max(rest):.2f}×" if max(rest) > 1 else
+             f"Gabor and the browser module take {min(rest):.2f}–{max(rest):.2f}×"))
 sub1 = (f"Rust's time as a multiple of the original's, same machine, same inputs, same output. "
         f"Shorter is faster. Rust is faster in {faster} of {len(all_rows)} workloads, slower in {slower}.")
 LW, X0, BW = 250, 262, 430
@@ -329,7 +330,7 @@ if explain:
     title4 = "The two big gaps were not Rust: a C compiler and a missing SIMD unit"
     sub4 = ("The CLI decodes audio with the same FFmpeg C code, which gcc compiles slower than Zig's clang; the build "
             "now uses Zig like upstream. The browser module ran a max filter made for SIMD without SIMD; it now uses "
-            "C's single pass.")
+            "C's single pass, and is built for speed (opt-level 3), which with LTO also made it smaller.")
     s = Svg(X0 + BW + 110, 0, title4, sub4)
     y = s.top - 6
     for name, bars in explain:
@@ -394,20 +395,25 @@ save("5-price", s, "Sizes after strip; the CLI sizes include the same statically
 eng4 = wall("store", "C") / wall("store-parallel", "Rust")
 cli_t1 = wall("cli-olaf-store-t1", "Rust") / wall("cli-olaf-store-t1", "Zig")
 cli_t4 = wall("cli-olaf-store-t4", "Zig") / wall("cli-olaf-store-t4", "Rust")
+gabor_x = [r[1] for g, rows in rows_by_group if g.startswith("Gabor") for r in rows]
+gabor_lo, gabor_hi = min(gabor_x), max(gabor_x)
+wasm_x = median(wasm["times"]["Rust"]) / median(wasm["times"]["C"]) if wasm else None
 intro = [
     "Olaf in Rust against the original",
     f"The Rust port of Olaf gives the same answers as upstream's C and Zig, byte for byte. Its fingerprinting engine "
     f"needs {1 - fp:.0%} less time than C on one core and indexes {eng4:.1f}× faster on four. The desktop CLI, "
     f"which spends most of its time in FFmpeg, takes {cli_t1:.2f}× upstream's time on one thread and indexes "
-    f"{cli_t4:.1f}× faster on four. The Gabor presets are a few percent slower.",
+    f"{cli_t4:.1f}× faster on four. "
+    + (f"The Gabor presets take {gabor_lo:.2f}–{gabor_hi:.2f}× C's time and the browser module {wasm_x:.2f}×."
+       if wasm_x else f"The Gabor presets take {gabor_lo:.2f}–{gabor_hi:.2f}× C's time."),
     "Before every timing, both programs ran on the same input and their output was compared: query results, index "
     "statistics, fingerprints and every browser match. No run differed, so every number below compares two programs "
     "that do exactly the same work.",
 ]
 outro = [
     "What to do next",
-    "The Gabor presets' few percent and the bigger small binaries are the open costs of the port. Both fixes in "
-    "figure 4 came from this benchmark, so run it again after changes that touch speed.",
+    "The bigger small binaries are the open cost of the port. The fixes in figure 4 and the later speed work "
+    "(rust/CHANGELOG.md) came from this benchmark, so run it again after changes that touch speed.",
 ]
 secs = int(env["corpus_seconds"])
 setup = (f"{env['cpu']}, {env['cores']} cores. {env['cc']}; {env['rustc']}; zig {env['zig']}; node {env['node']}. "

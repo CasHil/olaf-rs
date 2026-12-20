@@ -3,6 +3,22 @@
 Releases of the Rust port. Tags are `olaf-rs-v<version>`; upstream Olaf's
 own `v*` tags and CHANGELOG.md are left alone.
 
+## Unreleased
+
+Faster, with the same output byte for byte (every comparison suite against
+the C and Zig builds passes unchanged):
+
+- The fingerprinting engine needs about a fifth less time: the peak picker
+  compares eight bins per SSE instruction and stops scanning a column at the
+  first larger value, the max filter's NaN scan vectorizes and its lookups
+  are cached, and the FFT window slides without moving samples. On one core
+  `olaf_rs` now takes 0.54× `olaf_c`'s time (was 0.68×).
+- The Gabor presets went from 4–7% slower than C to 17–25% faster: no
+  allocation per inverse FFT, kernel products that vectorize, and
+  coefficient storage reused between blocks.
+- `olaf.wasm` is built with `opt-level = 3`, which with LTO is both smaller
+  (152 KB, was 177 KB) and faster: 0.91× the C module's time (was 1.10×).
+
 ## 0.1.0
 
 First release. A Rust port of all of upstream Olaf as of commit `a2238e7`

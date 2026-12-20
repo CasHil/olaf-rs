@@ -76,6 +76,8 @@ pub struct Setup {
     twiddle: Vec<f32>,
     v1: Vec<V4>,
     v2: Vec<V4>,
+    /// The input of a backward transform as vectors.
+    v3: Vec<V4>,
     s1: Vec<f32>,
     s2: Vec<f32>,
 }
@@ -161,6 +163,7 @@ impl Setup {
             twiddle,
             v1: vec![V4::default(); vlen],
             v2: vec![V4::default(); vlen],
+            v3: vec![V4::default(); vlen],
             s1: vec![0.0; slen],
             s2: vec![0.0; slen],
         })
@@ -233,7 +236,7 @@ impl Setup {
     fn simd_transform(&mut self, input: &[f32], output: &mut [f32], direction: Direction) {
         let n = self.n;
         let ncvec = self.v1.len() / 2;
-        let (a, b) = (&mut self.v1, &mut self.v2);
+        let (a, b, vin) = (&mut self.v1, &mut self.v2, &mut self.v3);
         match (self.transform, direction) {
             (Transform::Real, Direction::Forward) => {
                 for (v, c) in a.iter_mut().zip(input.chunks_exact(4)) {
@@ -257,7 +260,9 @@ impl Setup {
                 store(fft, output);
             }
             (Transform::Real, Direction::Backward) => {
-                let vin: Vec<V4> = input.chunks_exact(4).map(V4::load).collect();
+                for (v, c) in vin.iter_mut().zip(input.chunks_exact(4)) {
+                    *v = V4::load(c);
+                }
                 // zreorder, backward.
                 let dk = n / 32;
                 for k in 0..dk {
@@ -296,7 +301,9 @@ impl Setup {
                 store(fft, output);
             }
             (Transform::Complex, Direction::Backward) => {
-                let vin: Vec<V4> = input.chunks_exact(4).map(V4::load).collect();
+                for (v, c) in vin.iter_mut().zip(input.chunks_exact(4)) {
+                    *v = V4::load(c);
+                }
                 // zreorder, backward.
                 for k in 0..ncvec {
                     let kk = k / 4 + (k % 4) * (ncvec / 4);

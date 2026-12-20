@@ -172,6 +172,17 @@ mod lanes {
             // SAFETY: SSE is part of the x86-64 baseline.
             V4(unsafe { _mm_shuffle_ps::<0b11_10_01_00>(b.0, a.0) })
         }
+        /// Bit `i` is set when lane `i` of `self` is at least `min` and equals
+        /// lane `i` of `max` (both false for NaN, as in scalar code).
+        #[inline]
+        pub fn peak_bits(self, max: V4, min: V4) -> u32 {
+            // SAFETY: SSE is part of the x86-64 baseline.
+            unsafe {
+                let loud = _mm_cmpge_ps(self.0, min.0);
+                let top = _mm_cmpeq_ps(self.0, max.0);
+                _mm_movemask_ps(_mm_and_ps(loud, top)).cast_unsigned()
+            }
+        }
         /// `VTRANSPOSE4` (`_MM_TRANSPOSE4_PS`).
         #[inline(always)]
         pub fn transpose4(x0: &mut V4, x1: &mut V4, x2: &mut V4, x3: &mut V4) {
