@@ -71,6 +71,10 @@ pub struct Extensions {
     /// time offsets of the same recording. Upstream bins offsets by four
     /// hops, so a match whose offset sits on a bin edge splits its votes.
     pub merge_adjacent_offsets: bool,
+    /// Grow the candidate table at one bucket per candidate instead of
+    /// three: less RAM, and candidates come out in another order when
+    /// counts tie.
+    pub lean_candidate_table: bool,
 }
 
 impl Config {
@@ -169,16 +173,16 @@ impl Config {
     /// only (bin 224), the band a small speaker and a MEMS microphone share,
     /// a little denser in time than the index's (see
     /// [`crate::packed::Settings::store_config`]), and votes of adjacent
-    /// offsets count together ([`Extensions`]). Chosen with
-    /// `rust/bench/embedded`: on a 12-hour index they find 90% of 10-second
-    /// noisy clips against 73% for the upstream settings, with no false
-    /// alarms, a fifth of the RAM and a sixth of the CPU time.
+    /// offsets count together, in a leaner candidate table ([`Extensions`]).
+    /// Chosen with `rust/bench/embedded`: on a 12-hour index they find 92% of
+    /// 10-second noisy clips against 73% for the upstream settings, with no
+    /// false alarms, a fifth of the RAM and a fifth of the CPU time.
     #[must_use]
     pub fn esp_32_library() -> Config {
         let mut c = Config::esp_32();
         c.number_of_eps_per_fp = 3;
         c.max_time_distance = 33;
-        c.max_fingerprints = 60;
+        c.max_fingerprints = 90;
         c.min_match_count = 5;
         c.search_range = 3;
         c.keep_matches_for = 4.0;
@@ -186,6 +190,7 @@ impl Config {
         c.filter_size_time = 10;
         c.half_filter_size_time = 5;
         c.ext.merge_adjacent_offsets = true;
+        c.ext.lean_candidate_table = true;
         c
     }
 

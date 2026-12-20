@@ -944,7 +944,7 @@ mod tests {
         assert_eq!(library.store_config().filter_size_time, 12);
         assert_eq!(library.store_config().half_filter_size_time, 6);
         assert_eq!(library.config().filter_size_time, 10);
-        assert_eq!(library.config().max_fingerprints, 60);
+        assert_eq!(library.config().max_fingerprints, 90);
         assert_eq!(
             Settings::Esp32.store_config().max_fingerprints,
             Config::esp_32().max_fingerprints

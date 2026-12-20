@@ -37,9 +37,12 @@ Beyond upstream, toward Olaf's embedded goal
 - `Config::esp_32_library`: triplet settings for big indexes, with peaks up
   to 3.5 kHz, a denser index than query, and one matching extension
   (`Config::ext.merge_adjacent_offsets`, off by default: votes of adjacent
-  time offsets count together). On 12 hours of music: 90% of noisy
+  time offsets count together) and a leaner candidate table
+  (`Config::ext.lean_candidate_table`). On 12 hours of music: 92% of noisy
   10-second clips found against 73% with upstream's ESP32 settings, no false
-  alarms, a fifth of the RAM and a sixth of the CPU time, 2.9 MB of flash.
+  alarms, a fifth of the RAM and of the CPU time, 2.9 MB of flash.
+- The ESP32 firmware's `packed` build adds the 64 KiB the bootloader leaves
+  to the heap (192 KiB), for a library's candidates.
 - The matcher's candidate table needs about half the RAM, with the same
   output.
 - `rust/bench/embedded`: the recognition benchmark behind these numbers.

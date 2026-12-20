@@ -104,7 +104,11 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
     pub fn new(config: &'a Config, on_result: F) -> Matcher<'a, F> {
         Matcher {
             config,
-            results: HashTable::new(),
+            results: HashTable::with_spread(if config.ext.lean_candidate_table {
+                1
+            } else {
+                3
+            }),
             db_results: vec![0; config.max_db_collisions],
             max_age: config.duration_blocks(config.keep_matches_for),
             print_interval: config.duration_blocks(config.print_result_every),
@@ -374,6 +378,16 @@ mod tests {
         fn find_meta_data(&mut self, _id: u32) -> Option<Metadata> {
             None
         }
+    }
+
+    #[test]
+    fn lean_candidate_table_when_asked() {
+        let mut config = Config::esp_32();
+        let spread = |c: &Config| Matcher::new(c, |_: &Match<'_>| {}).results.spread();
+        assert_eq!(spread(&config), 3);
+        config.ext.lean_candidate_table = true;
+        assert_eq!(spread(&config), 1);
+        assert!(Config::esp_32_library().ext.lean_candidate_table);
     }
 
     /// (id, count) of every reported match, with votes split over offset
