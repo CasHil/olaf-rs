@@ -822,8 +822,10 @@ mod tests {
         keys.sort_unstable();
         keys.dedup();
         let (mut a, mut b) = (vec![0u64; max], vec![0u64; max]);
-        for key in keys {
-            for range in [0u64, 1, 5, 40_000] {
+        for (i, key) in keys.into_iter().enumerate() {
+            // Wide ranges walk many keys in MemDb: check every 50th.
+            let wide = if i % 50 == 0 { 40_000 } else { 5 };
+            for range in [0u64, 1, 5, wide] {
                 let (lo, hi) = (key.saturating_sub(range), key + range);
                 let n = packed.find(lo, hi, &mut a);
                 let m = mem.find(lo, hi, &mut b);
