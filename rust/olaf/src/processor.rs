@@ -21,7 +21,7 @@
 use crate::cfmt::fx;
 use crate::config::Config;
 use crate::features::{Features, Status, Totals};
-use crate::fp_extractor::Fingerprint;
+use crate::fp_extractor::{hash, Fingerprint};
 use crate::index::{Index, Store};
 use crate::matcher::{print_result, Matcher};
 use crate::meta::{identifier_id, Metadata};
@@ -392,6 +392,74 @@ pub fn process<D: Backend>(
         cpu_time,
         fingerprints: totals.fingerprints,
     }))
+}
+
+/// Fingerprints as `(hash, anchor hop)` and the duration in seconds.
+pub type Fingerprinted = (Vec<(u64, u32)>, f64);
+
+/// The fingerprints `store` makes of a raw audio file, as `(hash, anchor
+/// hop)`, and the file's duration in seconds. `None` when extraction fails.
+///
+/// # Errors
+///
+/// When the file cannot be opened.
+pub fn fingerprint_file(
+    config: &Config,
+    raw_path: &str,
+) -> Result<Option<Fingerprinted>, std::io::Error> {
+    let hop = usize::try_from(config.audio_step_size)
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    let reader = Reader::new(hop, Some(raw_path))?;
+    fingerprint_reader(config, reader)
+}
+
+fn fingerprint_reader(
+    config: &Config,
+    mut reader: Reader,
+) -> Result<Option<Fingerprinted>, std::io::Error> {
+    let hop = usize::try_from(config.audio_step_size)
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    let mut features = Features::new(config, false);
+    let mut frontend = Spectral::new(hop, config.sqrt_magnitude)
+        .ok_or_else(|| std::io::Error::from_raw_os_error(libc::ENOMEM))?;
+    let mut out = Vec::new();
+    let status = drive(
+        config,
+        false,
+        &mut reader,
+        &mut frontend,
+        &mut features,
+        |fps| {
+            #[expect(clippy::cast_sign_loss, reason = "anchor hops are not negative")]
+            out.extend(fps.iter().map(|f| (hash(f), f.time_index1 as u32)));
+        },
+    );
+    if status == Status::Error {
+        return Ok(None);
+    }
+    let duration = seconds(reader.total_samples_read(), config.audio_sample_rate);
+    Ok(Some((out, duration)))
+}
+
+/// [`fingerprint_file`] for samples in memory: the same frames, peaks and
+/// fingerprints. `None` when extraction fails.
+#[must_use]
+pub fn fingerprint_samples(config: &Config, samples: &[f32]) -> Option<Fingerprinted> {
+    let hop = usize::try_from(config.audio_step_size).ok()?;
+    let mut rest: std::collections::VecDeque<f32> = samples.iter().copied().collect();
+    let reader = Reader::from_pcm(
+        hop,
+        Box::new(move |out: &mut [f32]| {
+            let n = out.len().min(rest.len());
+            for (o, s) in out.iter_mut().zip(rest.drain(..n)) {
+                *o = s;
+            }
+            // At most one hop, and hops came from an i32. A larger count would
+            // make the reader fail.
+            i32::try_from(n).unwrap_or(i32::MAX)
+        }),
+    );
+    fingerprint_reader(config, reader).ok().flatten()
 }
 
 /// Duration of `samples` at `rate` samples per second.

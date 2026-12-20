@@ -51,9 +51,16 @@ use esp_println::{print, println};
 use olaf::config::Config;
 use olaf::listener::{i16_sample, Listener};
 use olaf::matcher::Match;
+#[cfg(not(feature = "packed"))]
 use olaf::mem::{reference, MemDb};
+#[cfg(feature = "packed")]
+use olaf::packed::PackedDb;
 
 esp_bootloader_esp_idf::esp_app_desc!();
+
+/// A packed index of many recordings (`olaf_pack store`), in flash.
+#[cfg(feature = "packed")]
+static INDEX: &[u8] = include_bytes!(env!("OLAF_FP_REF_PACK"));
 
 /// Amplifies the quiet microphone signal, as the sketch's `gain_factor`.
 const GAIN: u16 = 40;
@@ -114,8 +121,24 @@ fn main() -> ! {
 
     println!("[OLAF] Free memory before init: {} bytes", esp_alloc::HEAP.free());
     // Leaked: the listener borrows the settings for the life of the program.
-    let config: &'static Config = alloc::boxed::Box::leak(alloc::boxed::Box::new(Config::esp_32()));
-    let Some(mut listener) = Listener::new(config, MemDb::new(reference()), on_result) else {
+    #[cfg(not(feature = "packed"))]
+    let (config, db) = (Config::esp_32(), MemDb::new(reference()));
+    // The index says which settings made its fingerprints.
+    #[cfg(feature = "packed")]
+    let (config, db) = match PackedDb::new(INDEX) {
+        Ok(db) => {
+            println!("[OLAF] Packed index: {} recordings, {} fingerprints, {} bytes", db.recordings(), db.len(), db.size());
+            (db.settings().config(), db)
+        }
+        Err(e) => {
+            println!("OLAF index invalid ({e:?}); audio processing disabled");
+            loop {
+                delay.delay_millis(1000);
+            }
+        }
+    };
+    let config: &'static Config = alloc::boxed::Box::leak(alloc::boxed::Box::new(config));
+    let Some(mut listener) = Listener::new(config, db, on_result) else {
         println!("OLAF initialization failed; audio processing disabled");
         loop {
             delay.delay_millis(1000);

@@ -1,0 +1,5 @@
+# Pinned so a new Rust release can't add clippy lints that fail CI or move the
+# pedantic baseline. Bump it in its own PR and fix or re-baseline there.
+[toolchain]
+channel = "1.97.0"
+components = ["clippy", "rustfmt"]

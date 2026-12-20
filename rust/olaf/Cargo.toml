@@ -24,6 +24,11 @@ name = "olaf_mem"
 path = "src/bin/olaf_mem.rs"
 required-features = ["std"]
 
+[[bin]]
+name = "olaf_pack"
+path = "src/bin/olaf_pack.rs"
+required-features = ["std"]
+
 [dependencies]
 libc = { version = "0.2", optional = true }
 libm = "0.2"

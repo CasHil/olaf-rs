@@ -51,10 +51,65 @@ const PRIMES: [u32; 24] = [
 /// No entry: the end of a chain, or an empty bucket.
 const NIL: u32 = u32::MAX;
 
+/// A key split in halves, so a node is aligned to its value, not to eight
+/// bytes: on a 32-bit microcontroller that saves the padding of every node.
 struct Node<V> {
-    key: u64,
+    key_low: u32,
+    key_high: u32,
     value: V,
     next: u32,
+}
+
+impl<V> Node<V> {
+    fn new(key: u64, value: V, next: u32) -> Node<V> {
+        #[expect(clippy::cast_possible_truncation, reason = "the low half")]
+        let key_low = key as u32;
+        Node {
+            key_low,
+            key_high: (key >> 32) as u32,
+            value,
+            next,
+        }
+    }
+
+    fn key(&self) -> u64 {
+        (u64::from(self.key_high) << 32) + u64::from(self.key_low)
+    }
+}
+
+/// Nodes per slab chunk.
+const CHUNK: usize = 64;
+
+/// Node storage in fixed chunks. A growing `Vec` would at times hold twice
+/// the nodes it needs, and for a moment old and new buffers both; chunks
+/// keep the peak at the nodes in use plus one chunk.
+struct Slab<V> {
+    chunks: Vec<Vec<Node<V>>>,
+    len: usize,
+}
+
+impl<V> Slab<V> {
+    fn push(&mut self, node: Node<V>) {
+        if self.len.is_multiple_of(CHUNK) {
+            self.chunks.push(Vec::with_capacity(CHUNK));
+        }
+        let last = self.chunks.len() - 1;
+        self.chunks[last].push(node);
+        self.len += 1;
+    }
+}
+
+impl<V> core::ops::Index<usize> for Slab<V> {
+    type Output = Node<V>;
+    fn index(&self, i: usize) -> &Node<V> {
+        &self.chunks[i / CHUNK][i % CHUNK]
+    }
+}
+
+impl<V> core::ops::IndexMut<usize> for Slab<V> {
+    fn index_mut(&mut self, i: usize) -> &mut Node<V> {
+        &mut self.chunks[i / CHUNK][i % CHUNK]
+    }
 }
 
 /// A `u64`-keyed table. Like the C table, each bucket is a singly linked
@@ -63,7 +118,7 @@ struct Node<V> {
 /// bytes per bucket, which matters on a microcontroller.
 pub struct HashTable<V> {
     heads: Vec<u32>,
-    nodes: Vec<Node<V>>,
+    nodes: Slab<V>,
     free: u32,
     entries: u32,
     prime_index: usize,
@@ -100,7 +155,10 @@ impl<V> HashTable<V> {
     pub fn new() -> HashTable<V> {
         HashTable {
             heads: vec![NIL; PRIMES[0] as usize],
-            nodes: Vec::new(),
+            nodes: Slab {
+                chunks: Vec::new(),
+                len: 0,
+            },
             free: NIL,
             entries: 0,
             prime_index: 0,
@@ -121,7 +179,7 @@ impl<V> HashTable<V> {
             let mut n = head;
             while n != NIL {
                 let next = self.nodes[n as usize].next;
-                let i = self.index(self.nodes[n as usize].key);
+                let i = self.index(self.nodes[n as usize].key());
                 self.nodes[n as usize].next = self.heads[i];
                 self.heads[i] = n;
                 n = next;
@@ -133,7 +191,7 @@ impl<V> HashTable<V> {
     pub fn get_mut(&mut self, key: u64) -> Option<&mut V> {
         let mut n = self.heads[self.index(key)];
         while n != NIL {
-            if self.nodes[n as usize].key == key {
+            if self.nodes[n as usize].key() == key {
                 return Some(&mut self.nodes[n as usize].value);
             }
             n = self.nodes[n as usize].next;
@@ -149,12 +207,12 @@ impl<V> HashTable<V> {
         let i = self.index(key);
         let next = self.heads[i];
         let n = if self.free == NIL {
-            self.nodes.push(Node { key, value, next });
-            node_id(self.nodes.len() - 1)
+            self.nodes.push(Node::new(key, value, next));
+            node_id(self.nodes.len - 1)
         } else {
             let n = self.free;
             self.free = self.nodes[n as usize].next;
-            self.nodes[n as usize] = Node { key, value, next };
+            self.nodes[n as usize] = Node::new(key, value, next);
             n
         };
         self.heads[i] = n;
@@ -172,7 +230,7 @@ impl<V> HashTable<V> {
                 }
                 let node = &self.nodes[n as usize];
                 n = node.next;
-                Some((node.key, &node.value))
+                Some((node.key(), &node.value))
             })
         })
     }

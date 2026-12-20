@@ -143,6 +143,30 @@ impl Config {
         c
     }
 
+    /// Embedded settings for a microcontroller that recognises many
+    /// recordings from a [`crate::packed`] index (not in upstream Olaf).
+    ///
+    /// Upstream's ESP32 settings match pairs of peaks against one short
+    /// reference. Pair hashes carry few bits, so in an index of hours they
+    /// collide often: recall drops and the matcher's candidate table outgrows
+    /// a microcontroller's RAM. These settings use triplets, as the desktop
+    /// does, with more fingerprints per frame, a stricter match count, a
+    /// narrower search and a shorter memory. Chosen with
+    /// `rust/bench/embedded`: on a 12-hour index they find 85% of 10-second
+    /// noisy clips against 73% for the upstream settings, with no false
+    /// alarms, 15% of the RAM and 30% of the CPU time.
+    #[must_use]
+    pub fn esp_32_library() -> Config {
+        let mut c = Config::esp_32();
+        c.number_of_eps_per_fp = 3;
+        c.max_time_distance = 33;
+        c.max_fingerprints = 60;
+        c.min_match_count = 5;
+        c.search_range = 3;
+        c.keep_matches_for = 4.0;
+        c
+    }
+
     /// In-memory index settings (`olaf_config_mem`): the embedded settings,
     /// but more results and no streaming (results after the whole file).
     #[must_use]
