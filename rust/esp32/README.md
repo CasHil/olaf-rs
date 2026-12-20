@@ -118,7 +118,8 @@ SPI flash, so the port uses GPIO2, the LED of most development boards.
 - `rust/bench/esp32_qemu_check.sh` runs the `selftest` firmware for the
   ESP32-C3 in [Espressif's QEMU](https://github.com/espressif/qemu) and
   compares the serial output with the host: identical. The matcher peaks at
-  about 80 KB of heap; the firmware reserves 128 KB.
+  about 80 KB of heap; the firmware reserves 128 KB, plus 64 KB with the
+  `packed` feature for a library's candidates.
 - The classic ESP32 firmware builds, but Espressif's Xtensa QEMU faults in
   in the floating-point code shortly after start, so it has not been run. It needs a test on
   a real board.

@@ -63,7 +63,11 @@ What this says:
 - **The library settings do.** Recall stays at 87 to 90% from 10 minutes
   to 24 hours, with no false alarms, the matcher stays at 56 to 220 KiB of
   RAM and needs a sixth of the CPU time of pairs at 12 hours. 12 hours fit
-  the 4 MB flash of the cheapest ESP32 modules.
+  the 4 MB flash of the cheapest ESP32 modules. With the `packed` feature
+  the firmware's heap grows to 192 KiB (the 64 KiB the bootloader leaves is
+  added), enough for any index that fits 4 MB of flash (16 hours take
+  3.7 MB and 157 KiB); 24 hours needs a bigger flash chip and more RAM than
+  a classic ESP32 has free.
 - **Every kind of damage gains.** At 12 hours (library against pairs):
   clean 96.7% against 90.0%, white noise at 0 dB SNR 91.7% against 60.0%,
   speech at 5 dB 90.0% against 78.3%, the speaker in a reverberant room

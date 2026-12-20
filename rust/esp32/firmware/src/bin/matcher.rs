@@ -98,6 +98,11 @@ fn diag(args: core::fmt::Arguments<'_>) {
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(esp_hal::clock::CpuClock::max()));
     esp_alloc::heap_allocator!(size: 128 * 1024);
+    // A library's matcher holds more candidates: up to about 140 KB for 12
+    // hours of music (rust/bench/embedded). Add the 64 KB the bootloader
+    // leaves behind.
+    #[cfg(feature = "packed")]
+    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
     olaf::diag::set_sink(diag);
     let delay = Delay::new();
 
