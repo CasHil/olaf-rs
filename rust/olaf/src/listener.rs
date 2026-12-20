@@ -148,8 +148,9 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
         let hop = self.hop;
         let mut rest = samples;
         while !rest.is_empty() && !self.failed {
-            let take = rest.len().min(BLOCK - self.index);
-            self.block[self.index..self.index + take].copy_from_slice(&rest[..take]);
+            let room = &mut self.block[self.index..];
+            let take = rest.len().min(room.len());
+            room[..take].copy_from_slice(&rest[..take]);
             self.index += take;
             rest = &rest[take..];
             if self.index == BLOCK {

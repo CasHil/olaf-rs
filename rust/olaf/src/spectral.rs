@@ -205,6 +205,38 @@ mod tests {
         out
     }
 
+    /// The window slides through its buffer and only moves samples when
+    /// the next hop would run past the end, for hops that divide the FFT
+    /// size and hops that don't.
+    #[test]
+    fn window_slides_like_a_shifted_array() {
+        crate::test_util::time_limited(|| {
+            for hop in [128, 300, 1000, 1024] {
+                let mut s = Spectral::new(hop, false).unwrap();
+                let samples: Vec<f32> = (0..hop * 40).map(|i| i as f32).collect();
+                assert!(s.feed(&samples));
+                let mut window = [0f32; FFT_SIZE];
+                let mut start = 0;
+                let mut fed = 0;
+                for _ in 0..45 {
+                    s.shift();
+                    window.copy_within(hop.., 0);
+                    for w in &mut window[FFT_SIZE - hop..] {
+                        *w = samples.get(fed).copied().unwrap_or(0.0);
+                        fed += 1;
+                    }
+                    start = if start + hop + FFT_SIZE > 2 * FFT_SIZE {
+                        0
+                    } else {
+                        start + hop
+                    };
+                    assert_eq!(s.start, start, "hop {hop}");
+                    assert_eq!(s.history[s.start..s.start + FFT_SIZE], window, "hop {hop}");
+                }
+            }
+        });
+    }
+
     #[test]
     fn one_frame_per_hop_and_amplitudes_are_roots() {
         crate::test_util::time_limited(|| {

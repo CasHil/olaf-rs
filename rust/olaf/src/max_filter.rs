@@ -178,7 +178,8 @@ fn order_dependent(v: f32) -> bool {
 fn any_order_dependent(values: &[f32]) -> bool {
     let found = values.iter().fold(0u32, |found, &v| {
         let bits = v.to_bits();
-        found | u32::from((bits & 0x7fff_ffff) > 0x7f80_0000) | u32::from(bits == 0x8000_0000)
+        let special = (bits & 0x7fff_ffff) > 0x7f80_0000 || bits == 0x8000_0000;
+        found | u32::from(special)
     });
     found != 0
 }
@@ -194,28 +195,21 @@ impl MaxFilter {
         }
     }
 
-    /// Same contract as [`max_filter_ordered`]. Returns true only when the
-    /// input held no NaN and no negative zero: then a maximum that compares
-    /// equal to an input value also has its bits.
-    pub fn apply(&mut self, array: &[f32], count: usize, maxvalues: &mut [f32]) -> bool {
+    /// Same contract as [`max_filter_ordered`].
+    pub fn apply(&mut self, array: &[f32], count: usize, maxvalues: &mut [f32]) {
         assert!((10..=512).contains(&count));
         let input = &array[..count];
         // Without SIMD (wasm32 has none unless built with simd128) the
-        // doubling tables cost more than the ordered single pass. It skips
-        // the scan for NaN and negative zero, so report them as possible.
-        if cfg!(all(target_arch = "wasm32", not(target_feature = "simd128"))) {
+        // doubling tables cost more than the ordered single pass.
+        let scalar = cfg!(all(target_arch = "wasm32", not(target_feature = "simd128")));
+        if scalar || any_order_dependent(input) {
             max_filter_ordered(array, count, maxvalues);
-            return false;
-        }
-        if any_order_dependent(input) {
-            max_filter_ordered(array, count, maxvalues);
-            return false;
+            return;
         }
         self.perceptual(input, maxvalues);
         if count > TRANSITION {
             self.fixed(input, maxvalues);
         }
-        true
     }
 
     /// Bins 9..min(count, 82): windows `MIN_IDX[f]..min(count, MAX_IDX[f])`.
@@ -269,12 +263,11 @@ impl MaxFilter {
         // one reads. The first pass reads the input directly.
         let band = &input[start..];
         let n = band.len();
-        tmp[..n - 1]
-            .iter_mut()
-            .zip(band.iter().zip(&band[1..]))
-            .for_each(|(t, (&a, &b))| *t = fmax(a, b));
+        tmp.iter_mut()
+            .zip(band.windows(2))
+            .for_each(|(t, w)| *t = fmax(w[0], w[1]));
         tmp[n - 1] = band[n - 1];
-        tmp[n..len - 1].fill(f32::NEG_INFINITY);
+        tmp[n..].fill(f32::NEG_INFINITY);
         core::mem::swap(&mut run, &mut tmp);
         let mut step = 2;
         while step < 64 {
@@ -367,21 +360,13 @@ mod tests {
                 let kept = values[i];
                 values[i] = special;
                 assert!(any_order_dependent(&values));
+                let other = values[(i + 2) % 5];
+                values[(i + 2) % 5] = -0.0;
+                assert!(any_order_dependent(&values), "two special values");
+                values[(i + 2) % 5] = other;
                 values[i] = kept;
             }
         }
-        let mut filter = MaxFilter::new();
-        let mut out = [0f32; 512];
-        let mut array = [1.0f32; 512];
-        assert!(filter.apply(&array, 100, &mut out));
-        array[99] = -0.0;
-        assert!(!filter.apply(&array, 100, &mut out));
-        array[99] = 1.0;
-        array[100] = f32::NAN;
-        assert!(
-            filter.apply(&array, 100, &mut out),
-            "only the first count bins count"
-        );
     }
 
     #[test]

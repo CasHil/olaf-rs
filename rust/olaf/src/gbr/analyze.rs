@@ -63,10 +63,8 @@ impl BandCoefs {
         if has {
             let (at, old) = (2 * (self.lo - lo) as usize, self.data.len());
             self.data.resize(len, 0.0);
-            if at > 0 {
-                self.data.copy_within(..old, at);
-                self.data[..at].fill(0.0);
-            }
+            self.data.copy_within(..old, at);
+            self.data[..at].fill(0.0);
         } else {
             self.data.clear();
             self.data.resize(len, 0.0);
