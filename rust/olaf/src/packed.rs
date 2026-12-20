@@ -58,6 +58,7 @@
 //! | `b` | Rice parameter of each block |
 //! | rest | gap stream, least significant bit first |
 
+use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::config::Config;
@@ -80,6 +81,11 @@ pub struct Lossy {
     /// Hops stored in units of `2^hop_shift`, read back at the middle of
     /// the unit.
     pub hop_shift: u8,
+    /// Leave out every fingerprint whose hash is stored more than this
+    /// many times in the whole index (0 keeps all). Common hashes match
+    /// many recordings at once, so they cost the matcher RAM and say little.
+    /// The format is the same.
+    pub max_repeats: u32,
 }
 const HEADER: usize = 40;
 const RECORDING: usize = 24;
@@ -200,6 +206,15 @@ pub fn pack_lossy(
     if drop >= 64 || shift >= 32 {
         return None;
     }
+    let mut repeats: BTreeMap<u64, u32> = BTreeMap::new();
+    if lossy.max_repeats > 0 {
+        for r in recordings {
+            for &(h, _) in r.fingerprints {
+                *repeats.entry(h).or_default() += 1;
+            }
+        }
+    }
+    let kept = |f: &&(u64, u32)| lossy.max_repeats == 0 || repeats[&f.0] <= lossy.max_repeats;
     // The timeline and which hash bits vary.
     let mut starts = Vec::with_capacity(recordings.len());
     let mut next_start = 0u64;
@@ -223,7 +238,7 @@ pub fn pack_lossy(
     }
     let mut keys = Vec::new();
     for (r, &start) in recordings.iter().zip(&starts) {
-        for &(h, t) in r.fingerprints {
+        for &(h, t) in r.fingerprints.iter().filter(kept) {
             // Disjoint bit fields.
             keys.push(
                 ((extract_bits(h, mask) >> drop) << hop_bits)
@@ -234,10 +249,10 @@ pub fn pack_lossy(
     keys.sort_unstable();
 
     let mut out = Vec::new();
-    out.extend_from_slice(if lossy == Lossy::default() {
-        MAGIC
-    } else {
+    out.extend_from_slice(if lossy.hash_drop + lossy.hop_shift > 0 {
         MAGIC_LOSSY
+    } else {
+        MAGIC
     });
     out.extend_from_slice(&u32::try_from(keys.len()).ok()?.to_le_bytes());
     out.extend_from_slice(&u32::try_from(recordings.len()).ok()?.to_le_bytes());
@@ -255,7 +270,8 @@ pub fn pack_lossy(
     for (r, &start) in recordings.iter().zip(&starts) {
         out.extend_from_slice(&start.to_le_bytes());
         out.extend_from_slice(&r.id.to_le_bytes());
-        out.extend_from_slice(&u32::try_from(r.fingerprints.len()).ok()?.to_le_bytes());
+        let count = r.fingerprints.iter().filter(kept).count();
+        out.extend_from_slice(&u32::try_from(count).ok()?.to_le_bytes());
         out.extend_from_slice(&r.duration.to_le_bytes());
         out.extend_from_slice(&u32::try_from(path_start).ok()?.to_le_bytes());
         path_start += r.path.len();
@@ -1134,6 +1150,7 @@ mod tests {
             let lossy = Lossy {
                 hash_drop: 2,
                 hop_shift: 1,
+                ..Lossy::default()
             };
             let bytes = pack_lossy(&recordings, Settings::Esp32Library, lossy).expect("fits");
             assert_eq!(&bytes[..8], MAGIC_LOSSY);
@@ -1176,6 +1193,7 @@ mod tests {
             let too_much = |hash_drop, hop_shift| Lossy {
                 hash_drop,
                 hop_shift,
+                ..Lossy::default()
             };
             assert_eq!(
                 pack_lossy(&recordings, Settings::Esp32, too_much(64, 0)),
@@ -1192,6 +1210,59 @@ mod tests {
             bad[34] = 0;
             bad[35] = 32;
             assert_eq!(PackedDb::new(&bad).err(), Some(Error::Invalid));
+        });
+    }
+
+    #[test]
+    fn leaves_out_hashes_stored_too_often() {
+        crate::test_util::time_limited(|| {
+            // Hash 7 three times, hash 8 twice, hash 9 once.
+            let a = [(7u64, 1u32), (8, 2), (9, 3), (7, 4)];
+            let b = [(7u64, 5u32), (8, 6)];
+            let recordings = [
+                Recording {
+                    id: 1,
+                    path: b"a",
+                    duration: 1.0,
+                    fingerprints: &a,
+                },
+                Recording {
+                    id: 2,
+                    path: b"b",
+                    duration: 1.0,
+                    fingerprints: &b,
+                },
+            ];
+            let at_most = |max_repeats| {
+                let lossy = Lossy {
+                    max_repeats,
+                    ..Lossy::default()
+                };
+                pack_lossy(&recordings, Settings::Esp32Library, lossy).expect("fits")
+            };
+            assert_eq!(
+                at_most(0),
+                pack(&recordings, Settings::Esp32Library).expect("fits")
+            );
+            assert_eq!(at_most(3), at_most(0));
+            let bytes = at_most(2);
+            // Same format: only hash 7 is gone.
+            assert_eq!(&bytes[..8], MAGIC);
+            let mut db = PackedDb::new(&bytes).expect("valid");
+            assert_eq!(
+                (
+                    db.len(),
+                    db.recording(0).fingerprints,
+                    db.recording(1).fingerprints
+                ),
+                (3, 2, 1)
+            );
+            let mut out = [0u64; 8];
+            assert_eq!(db.find(7, 7, &mut out), 0);
+            assert_eq!(db.find(8, 8, &mut out), 2);
+            assert_eq!(db.find(9, 9, &mut out), 1);
+            let one = at_most(1);
+            assert_eq!(PackedDb::new(&one).expect("valid").len(), 1);
         });
     }
 

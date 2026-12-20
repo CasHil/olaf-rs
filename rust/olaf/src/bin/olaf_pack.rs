@@ -31,9 +31,11 @@
 //! settings from the index.
 //!
 //! olaf-next (experimental): library indexes store hops in units of two
-//! ([`Lossy::hop_shift`] 1), 3% smaller for the same recall on
-//! `rust/bench/embedded`. Their header says `OLAFPK2`, which earlier
-//! releases do not read. `--exact` packs losslessly, as earlier releases do.
+//! ([`Lossy::hop_shift`] 1) and leave out hashes stored more than three
+//! times ([`Lossy::max_repeats`]): on `rust/bench/embedded` at 12 hours,
+//! 13% less flash and a third less matcher RAM for half a point of recall.
+//! Their header says `OLAFPK2`, which earlier releases do not read.
+//! `--exact` packs losslessly, as earlier releases do.
 
 use std::process::exit;
 
@@ -82,6 +84,7 @@ fn store(args: &[String]) {
         Lossy {
             hash_drop: 0,
             hop_shift: 1,
+            max_repeats: 3,
         }
     };
     if args.len() < 3 || args.len() % 2 == 0 {

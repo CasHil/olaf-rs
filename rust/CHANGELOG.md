@@ -16,6 +16,10 @@ byte.
   on `rust/bench/embedded` (92.2%, and 89.7% on the held-out clips), no
   false alarms. `--exact` packs losslessly as before; `--pairs` indexes stay
   exact.
+- Library indexes also leave out every hash stored more than 3 times
+  (`Lossy::max_repeats`): at 12 hours, 2.48 MB and 103 KiB of matcher RAM
+  (lossless: 2.85 MB, 152 KiB) for half a point of recall (91.7%, held-out
+  89.7% unchanged). 24 hours then fit a 4 MB board.
 - Such an index starts with `OLAFPK2`. This release reads both versions;
   earlier releases and firmware read only `OLAFPK1`.
 - Also measured, and not used: units of four hops (6% less flash, 0.3 to

@@ -119,6 +119,49 @@ fn resample(x: &[f32], speed: f64) -> Vec<f32> {
         .collect()
 }
 
+/// Index-time robustness check (olaf-next experiment): keep only the
+/// fingerprints that also come out of `copies` damaged copies of the
+/// recording (at least `need` of them, within one hop). The damage here is
+/// not the benchmark's: white noise at 5 dB, and a 250 Hz to 3 kHz band with
+/// noise at 10 dB.
+#[derive(Clone, Copy)]
+struct Robust {
+    copies: u32,
+    need: u32,
+}
+
+fn robust_fingerprint(config: &Config, audio: &[f32], r: Option<Robust>) -> Vec<(u64, u32)> {
+    let clean = fingerprint(config, audio);
+    let Some(r) = r else { return clean };
+    let level = rms(audio).max(1e-6);
+    let mut seen: std::collections::HashMap<(u64, u32), u32> = std::collections::HashMap::new();
+    for k in 0..r.copies {
+        let mut x = audio.to_vec();
+        let mut rng = Rng(0x5eed_0000 + u64::from(k));
+        let snr = if k % 2 == 0 {
+            5.0
+        } else {
+            biquad(&mut x, 250.0, true);
+            biquad(&mut x, 3000.0, false);
+            10.0
+        };
+        let sigma = level / 10f64.powf(snr / 20.0);
+        for v in &mut x {
+            *v += (rng.gauss() * sigma) as f32;
+        }
+        let mut here = std::collections::HashSet::new();
+        for (h, t) in fingerprint(config, &x) {
+            for dt in [t.wrapping_sub(1), t, t + 1] {
+                here.insert((h, dt));
+            }
+        }
+        for k in here {
+            *seen.entry(k).or_default() += 1;
+        }
+    }
+    clean.into_iter().filter(|k| seen.get(k).copied().unwrap_or(0) >= r.need).collect()
+}
+
 /// Fingerprints of a whole recording, as `olaf_pack store` makes them.
 fn fingerprint(config: &Config, audio: &[f32]) -> Vec<(u64, u32)> {
     olaf::processor::fingerprint_samples(config, audio)
@@ -331,6 +374,8 @@ fn main() {
     let mut store_only = Vec::new();
     // `hash_drop=N`, `hop_shift=N`: lossy packing (olaf-next).
     let mut lossy = Lossy::default();
+    // `robust=copies/need`: index-time robustness check.
+    let mut robust = None;
     for kv in args.iter().skip(3) {
         if let Some(rest) = kv.strip_prefix("store:") {
             store_only.push(rest.to_string());
@@ -339,6 +384,11 @@ fn main() {
         if kv == "library" {
             config = Settings::Esp32Library.config();
             library_store = true;
+        } else if let Some(n) = kv.strip_prefix("max_repeats=") {
+            lossy.max_repeats = n.parse().expect("max_repeats");
+        } else if let Some(n) = kv.strip_prefix("robust=") {
+            let (c, n) = n.split_once('/').expect("robust=copies/need");
+            robust = Some(Robust { copies: c.parse().expect("copies"), need: n.parse().expect("need") });
         } else if let Some(n) = kv.strip_prefix("hash_drop=") {
             lossy.hash_drop = n.parse().expect("hash_drop");
         } else if let Some(n) = kv.strip_prefix("hop_shift=") {
@@ -393,14 +443,16 @@ fn main() {
     let mut refs: Vec<(u32, String, f64, Vec<(u64, u32)>)> = Vec::new();
     for (k, &i) in indexed.iter().enumerate() {
         let a = &audio[i];
-        refs.push((k as u32 + 1, names[i].clone(), a.len() as f64 / RATE, fingerprint(&store_config, a)));
+        refs.push((k as u32 + 1, names[i].clone(), a.len() as f64 / RATE, robust_fingerprint(&store_config, a, robust)));
     }
     // The in-memory extraction must be what `olaf_pack store` does to a file.
     let first = corpus.join(format!("{}.raw", names[indexed[0]]));
     let from_file = olaf::processor::fingerprint_file(&store_config, first.to_str().expect("path"))
         .expect("readable")
         .expect("extraction");
-    assert_eq!(from_file.0, refs[0].3, "extraction differs from olaf_pack's");
+    if robust.is_none() {
+        assert_eq!(from_file.0, refs[0].3, "extraction differs from olaf_pack's");
+    }
     let base_seconds: f64 = refs.iter().map(|r| r.2).sum();
     let mut seconds = base_seconds;
     let mut variant = 0u32;
@@ -421,7 +473,7 @@ fn main() {
                         if backwards {
                             x.reverse();
                         }
-                        let fps = fingerprint(sc, &x);
+                        let fps = robust_fingerprint(sc, &x, robust);
                         (x.len() as f64 / RATE, fps)
                     })
                 })

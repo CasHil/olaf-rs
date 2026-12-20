@@ -64,7 +64,8 @@ flash and the matcher about 150 KiB of RAM. `--pairs` keeps upstream's
 settings, better for a few minutes of reference. The index records which
 settings it was made with and the firmware uses the same. In the
 experimental olaf-next release, library indexes store hops in units of two
-(header `OLAFPK2`, 3% smaller): build the firmware from the same release,
+and leave out hashes stored more than three times (header `OLAFPK2`, 13%
+smaller, a third less matcher RAM): build the firmware from the same release,
 or pack with `--exact` for firmware from an exact release.
 [`rust/bench/embedded`](../bench/embedded/README.md) has the measurements.
 Large indexes need a partition table with a bigger app partition (for
