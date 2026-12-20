@@ -192,7 +192,8 @@ pub fn pack(recordings: &[Recording<'_>], settings: Settings) -> Option<Vec<u8>>
     let mut keys = Vec::new();
     for (r, &start) in recordings.iter().zip(&starts) {
         for &(h, t) in r.fingerprints {
-            keys.push((extract_bits(h, mask) << hop_bits) | (u64::from(start) + u64::from(t)));
+            // Disjoint bit fields.
+            keys.push((extract_bits(h, mask) << hop_bits) + u64::from(start) + u64::from(t));
         }
     }
     keys.sort_unstable();
@@ -240,11 +241,12 @@ pub fn pack(recordings: &[Recording<'_>], settings: Settings) -> Option<Vec<u8>>
 }
 
 /// The Rice parameter that codes the gaps of `block` in the fewest bits.
+/// (Each gap also takes a stop bit, whatever the parameter.)
 fn best_rice_parameter(block: &[u64]) -> u32 {
     let cost = |k: u32| -> u64 {
         block
             .windows(2)
-            .map(|p| ((p[1] - p[0]) >> k) + 1 + u64::from(k))
+            .map(|p| ((p[1] - p[0]) >> k) + u64::from(k))
             .fold(0u64, u64::saturating_add)
     };
     (0..64).min_by_key(|&k| cost(k)).unwrap_or(0)
@@ -302,8 +304,8 @@ impl BitReader<'_> {
         let i = self.pos / 8;
         let mut word = [0u8; 8];
         let end = self.bytes.len().min(i + 8);
-        if i < end {
-            word[..end - i].copy_from_slice(&self.bytes[i..end]);
+        if let Some(bytes) = self.bytes.get(i..end) {
+            word[..bytes.len()].copy_from_slice(bytes);
         }
         u64::from_le_bytes(word) >> (self.pos % 8)
     }
@@ -322,15 +324,17 @@ impl BitReader<'_> {
             q += 57;
             self.pos += 57;
         }
-        let mut r = 0u64;
-        let mut got = 0u32;
-        while got < k {
-            let take = (k - got).min(56);
-            r |= (self.load() & ((1 << take) - 1)) << got;
-            self.pos += take as usize;
-            got += take;
-        }
-        (q << k) | r
+        // k is below 64: the remainder in two reads of at most 32 bits.
+        let low = self.bits(k.min(32));
+        let high = self.bits(k - k.min(32));
+        (q << k) + (high << 32) + low
+    }
+
+    /// The next `n` bits, `n` at most 32.
+    fn bits(&mut self, n: u32) -> u64 {
+        let v = self.load() & ((1u64 << n) - 1);
+        self.pos += n as usize;
+        v
     }
 }
 
@@ -579,7 +583,8 @@ impl<'a> PackedDb<'a> {
         } else {
             (1u64 << count) - 1
         };
-        let hash = |c: u64| deposit_bits(c, self.mask) | self.fixed;
+        // Disjoint bits.
+        let hash = |c: u64| deposit_bits(c, self.mask) + self.fixed;
         // Smallest c with hash(c) >= start, largest with hash(c) <= stop.
         let (mut lo, mut hi) = (0u64, top);
         if hash(top) < start {
@@ -628,7 +633,7 @@ impl<'a> PackedDb<'a> {
     fn value(&self, key: u64) -> u64 {
         let hop = key & ((1u64 << self.hop_bits) - 1);
         let r = self.recording_at(hop);
-        ((hop - u64::from(r.start)) << 32) | u64::from(r.id)
+        ((hop - u64::from(r.start)) << 32) + u64::from(r.id)
     }
 }
 
@@ -689,7 +694,7 @@ impl Index for PackedDb<'_> {
         // On and before the hit (all the hit's hash), then after it.
         let first_hash = self.compress(key).unwrap_or(0);
         let mut block = hit / BLOCK;
-        let mut len = self.decode(block, &mut buf);
+        self.decode(block, &mut buf);
         let mut i = hit % BLOCK;
         loop {
             if buf[i] >> self.hop_bits != first_hash {
@@ -700,18 +705,20 @@ impl Index for PackedDb<'_> {
                 if block == 0 {
                     break;
                 }
+                // Blocks before the last are full.
                 block -= 1;
-                len = self.decode(block, &mut buf);
-                i = len;
+                self.decode(block, &mut buf);
+                i = BLOCK;
             }
             i -= 1;
         }
         let mut pos = hit + 1;
-        block = usize::MAX;
+        if pos < self.n {
+            self.decode(pos / BLOCK, &mut buf);
+        }
         while pos < self.n {
-            if pos / BLOCK != block {
-                block = pos / BLOCK;
-                len = self.decode(block, &mut buf);
+            if pos % BLOCK == 0 {
+                self.decode(pos / BLOCK, &mut buf);
             }
             let k = buf[pos % BLOCK];
             if k >> self.hop_bits > top {
@@ -720,7 +727,6 @@ impl Index for PackedDb<'_> {
             take(k, &mut n);
             pos += 1;
         }
-        let _ = len;
         n
     }
 
@@ -778,6 +784,10 @@ mod tests {
 
     #[test]
     fn rice_round_trips() {
+        crate::test_util::time_limited(rice_round_trip);
+    }
+
+    fn rice_round_trip() {
         let mut w = BitWriter::default();
         let values = [0u64, 1, 2, 3, 100, 1 << 40, 7, (1 << 20) + 5, 0, 300];
         for (i, &v) in values.iter().enumerate() {
@@ -849,6 +859,11 @@ mod tests {
             same_as_mem(&fingerprints(3, 1, 10, true), 50);
             // Sparse hashes: most keys in a range are not stored.
             same_as_mem(&fingerprints(4, 500, 3000, false), 50);
+            // Runs of equal keys longer than two blocks.
+            let runs: Vec<(u64, u32)> = (0..1500u32)
+                .map(|i| (100 + u64::from(i % 5), i % 2))
+                .collect();
+            same_as_mem(&runs, 400);
         });
     }
 
@@ -883,6 +898,7 @@ mod tests {
             assert_eq!(db.settings(), Settings::Esp32Library);
             assert_eq!(db.len(), 1900);
             assert_eq!(db.recordings(), 3);
+            assert_eq!(db.recording(0).path, b"a");
             assert_eq!(db.recording(1).path, b"bb");
             assert_eq!(db.recording(2).path, b"");
             assert!(bytes.len() < 1900 * 8 / 2, "{} bytes", bytes.len());
@@ -912,6 +928,80 @@ mod tests {
             let meta = db.find_meta_data(20).expect("stored");
             assert_eq!((meta.duration, meta.fingerprints), (2.0, 900));
         });
+    }
+
+    #[test]
+    fn picks_the_cheapest_rice_parameter() {
+        // Gaps of about 1000: 10 bits of remainder, a short unary part.
+        let block: Vec<u64> = (0..64).map(|i| i * 1000 + (i * 37) % 11).collect();
+        assert_eq!(best_rice_parameter(&block), 9);
+        assert_eq!(best_rice_parameter(&[5, 5, 5, 6]), 0);
+    }
+
+    #[test]
+    fn keys_use_all_64_bits_and_no_more() {
+        let full = |hop: u32| {
+            // 48 hash bits vary, the 16 above them are always set.
+            let fps = [(0xFFFF_0000_0000_0000, 0), (u64::MAX, hop)];
+            pack(
+                &[Recording {
+                    id: 1,
+                    path: b"",
+                    duration: 1.0,
+                    fingerprints: &fps,
+                }],
+                Settings::Esp32,
+            )
+        };
+        let bytes = full(65_535).expect("48 + 16 bits fit");
+        let mut db = PackedDb::new(&bytes).expect("valid");
+        let mut out = [0u64; 4];
+        assert_eq!(
+            db.find(0xFFFF_0000_0000_0000, 0xFFFF_0000_0000_0000, &mut out),
+            0
+        );
+        assert!(db.find_single(u64::MAX, u64::MAX));
+        assert!(full(65_536).is_none(), "48 + 17 bits do not");
+    }
+
+    #[test]
+    fn stops_at_48_bit_hashes_like_mem() {
+        let fps = [(3u64, 1u32), ((1 << 48) + 2, 2)];
+        let bytes = pack(
+            &[Recording {
+                id: 1,
+                path: b"",
+                duration: 1.0,
+                fingerprints: &fps,
+            }],
+            Settings::Esp32,
+        )
+        .expect("fits");
+        let mut db = PackedDb::new(&bytes).expect("valid");
+        let mut out = [0u64; 4];
+        // MemDb packs keys in 48 bits and never looks past them.
+        assert_eq!(db.find((1 << 48) - 1, (1 << 48) + 5, &mut out), 0);
+        assert_eq!(db.find(3, 3, &mut out), 1);
+        assert_eq!(out[0], (1 << 32) + 1);
+    }
+
+    #[test]
+    fn empty_index() {
+        let bytes = pack(
+            &[Recording {
+                id: 1,
+                path: b"x",
+                duration: 0.0,
+                fingerprints: &[],
+            }],
+            Settings::Esp32,
+        )
+        .expect("fits");
+        let mut db = PackedDb::new(&bytes).expect("valid");
+        assert!(db.is_empty());
+        let mut out = [0u64; 4];
+        assert_eq!(db.find(0, 100, &mut out), 0);
+        assert!(!db.find_single(0, u64::MAX));
     }
 
     #[test]
