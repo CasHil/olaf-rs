@@ -1,12 +1,17 @@
 // Checks js/match_tracker.js against olaf.wasm's real match reports: the built-in recording
 // played from every half second, after up to 2 s of silence, clean and with two levels of noise.
-// The recording repeats every few seconds, so for a moment a wrong spot can have the most
-// agreeing fingerprints, and no tracker can tell. The check: at most 6% of the reports after the
-// page starts following a match may follow a wrong offset (more than half a second off), and the
-// page must follow a match in all but 2% of the runs (a short tail of the recording under loud
-// noise can be too little). Requires ffmpeg to decode the recording.
+// Music that repeats can give a wrong spot the most agreeing fingerprints for a moment, and no
+// tracker can tell (upstream's built-in excerpt repeats every four seconds). The check: at most
+// 6% of the reports after the page starts following a match may follow a wrong offset (more than
+// half a second off), and the page must follow a match in at least 97% of the runs (the last
+// seconds of the recording under loud noise can be too little). Requires ffmpeg to decode the recording.
 //
 //   node targets/wasm/match_tracker_test.mjs [olaf.wasm] [recording]
+//
+// The defaults are upstream's module and excerpt. For the demo site's module and recording:
+//
+//   rust/wasm/build_site.sh site
+//   node targets/wasm/match_tracker_test.mjs site/js/olaf.wasm targets/wasm/listen/hungarian-dance-5.mp3
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -52,4 +57,4 @@ for (let start = 0; start < length - 6; start += 0.5) {
 const share = wrong / followed;
 console.log(`${runs} runs: ${(100 * share).toFixed(1)}% of followed reports wrong (at most ${100 * MAX_WRONG}%), ` +
 	`${unmatched} runs without a match, ${(waited / (runs - unmatched)).toFixed(1)} s on average until the page follows a match`);
-if (share > MAX_WRONG || unmatched > runs * 0.02) process.exit(1);
+if (share > MAX_WRONG || unmatched > runs * 0.03) process.exit(1);

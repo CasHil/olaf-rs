@@ -16,8 +16,13 @@ web=$root/targets/wasm
 rm -rf "$out"
 mkdir -p "$out"
 # The public pages: the developer checks (test.html, resample.html) stay out.
-cp "$web"/index.html "$web"/basic.html "$web"/spectrogram.html "$web"/*.css "$web"/*.mp3 "$web"/*.webp "$out"/
+cp "$web"/index.html "$web"/basic.html "$web"/spectrogram.html "$web"/*.css "$web"/*.webp "$out"/
 cp -r "$web/js" "$web/inspector" "$web/fonts" "$out"/
+mkdir "$out/listen"
+cp "$web/listen/hungarian-dance-5.mp3" "$web/listen/CREDITS.md" "$out/listen"/
 rm "$out/inspector/examples/make.sh"
-"$here/build.sh" "$out/js/olaf.wasm"
+# The microphone pages match against the site's own recording (targets/wasm/listen), not
+# upstream's built-in excerpt. Its own target dir, so cargo never mixes the two references.
+OLAF_FP_REF_MEM="$web/listen/reference.h" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/target}/site" \
+	"$here/build.sh" "$out/js/olaf.wasm"
 "$here/build.sh" "$out/inspector/olaf-inspector.wasm" "$root/rust/wasm-inspector"

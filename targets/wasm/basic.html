@@ -17,14 +17,15 @@
 <section class="intro-panel">
 <p class="meta">Microphone match</p>
 <h1>Let Olaf listen</h1>
-<p class="lead">Olaf has the fingerprints of one recording built into this page: a 20-second piece of music. Play it near your computer and Olaf recognises it through your microphone, then follows along.</p>
+<p class="lead">Olaf has the fingerprints of one recording built into this page: the opening of Brahms’s Hungarian Dance No. 5. Play it near your computer and Olaf recognises it through your microphone, then follows along.</p>
 </section>
 
 <ol class="steps">
 <li><p>Press <strong>Start listening</strong> below and allow the microphone.</p></li>
-<li><div><p>Play the recording below from your speakers, or open <a href="1051039_34s-54s.mp3">the recording</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
-<audio controls preload="metadata" src="1051039_34s-54s.mp3"></audio></div></li>
-<li><p>After about five seconds Olaf recognises it and shows where in the recording you are. Play it from the start: the music repeats every four seconds, so partway in Olaf can lock onto the wrong repeat for a while.</p></li>
+<li><div><p>Play the recording below from your speakers, or open <a href="listen/hungarian-dance-5.mp3">the recording</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
+<audio controls preload="metadata" src="listen/hungarian-dance-5.mp3"></audio>
+<p class="note">Hungarian Dance No. 5 by Johannes Brahms, played by the US Army Strings, <a href="https://musopen.org/music/43805-hungarian-dance-no-5-in-f-sharp-minor-woo-1-string-orchestra-arr/">from Musopen</a>, public domain. The first 30 seconds.</p></div></li>
+<li><p>After a few seconds Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too.</p></li>
 </ol>
 
 <div class="controls">
@@ -49,8 +50,8 @@
 	import { createOlafNode } from "./js/olaf.js";
 	import { MatchTracker } from "./js/match_tracker.js";
 
-	// Length of the built-in reference, the recording 1051039_34s-54s.mp3, in seconds.
-	const RECORDING_LENGTH = 20.1;
+	// Length of the built-in reference, listen/hungarian-dance-5.mp3 (listen/reference.h), in seconds.
+	const RECORDING_LENGTH = 30;
 
 	var audioContext = null;
 	var microphoneStream = null;

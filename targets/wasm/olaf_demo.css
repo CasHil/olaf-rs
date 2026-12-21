@@ -184,3 +184,4 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
   .actions .button, .controls > button { flex: 1 1 auto; }
 }
 .text-link { font-weight: 600; font-size: 17px; }
+.steps .note { margin-top: 10px; }
