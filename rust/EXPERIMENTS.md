@@ -113,6 +113,11 @@ Then the settings were tuned again on top of that:
   91.9% but 89.2% held-out. Not better than either mode.
 - Search range 4, keeping candidates 5 s, time span 45 and spending the
   freed flash on more fingerprints: no gain.
+- In compact mode, more query fingerprints (120 or 150 a block), peak
+  reuse, the gap between answers and more index fingerprints: no gain.
+  120 answered 0.8 s sooner on the tuning clips, but not on held-out clips
+  or at 24 hours. A match count of 2 found 1 point more and raised 13
+  false alarms in 192 clips.
 
 Lesson: a 4 MB board holds a day of music only by storing less, and what
 to leave out is the hashes that are common, not the ones that look
@@ -243,4 +248,6 @@ flash.
 | Compact: each hash once, match count 3, 12 h | 1.70 MB | 90.3% (held-out 87.5%), 75 KiB RAM | 0 | yes, `--compact` in olaf-next |
 | Compact, 24 h | 2.42 MB | 85.8% (held-out 83.9%), 70 KiB RAM | 0 | yes |
 | Hashes over 2 left out, match count 4, 12 h | 2.26 MB | 91.9% (held-out 89.2%), 87 KiB | 0 | no |
+| Compact plus 120 or 150 query fingerprints, peak reuse 2 or 4, answer gap 0 to 3 s, 60 index fingerprints | 1.70 to 1.90 MB | 87.8 to 90.6% (held-out 87.8%) | 0 to 2 | no |
+| Compact, match count 2 | 1.70 MB | 91.4% | 13 | no |
 | 24 h: lossless / 20 per frame / over-3 left out / plus noise-proof | 5.65 / 2.98 / 2.99 / 2.50 MB | 90.0 / 82.5 / 83.1 / 85.3% (held-out 88.1 / 81.4 / 81.9 / 79.7%) | 0 | over-3 left out |
