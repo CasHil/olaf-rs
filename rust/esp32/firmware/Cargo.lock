@@ -1419,14 +1419,14 @@ dependencies = [
 
 [[package]]
 name = "olaf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "olaf-esp32"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "critical-section",
  "embassy-executor",

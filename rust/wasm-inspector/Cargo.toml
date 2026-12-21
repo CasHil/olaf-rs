@@ -1,6 +1,6 @@
 [package]
 name = "olaf-wasm-inspector"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "The offline inspector module olaf-inspector.wasm in Rust: the exports and imports of upstream's olaf_wasm_inspector.c, on the no_std core"
 license = "AGPL-3.0-or-later AND AGPL-3.0-only"

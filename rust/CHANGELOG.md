@@ -3,7 +3,7 @@
 Releases of the Rust port. Tags are `olaf-rs-v<version>`; upstream Olaf's
 own `v*` tags and CHANGELOG.md are left alone.
 
-## Unreleased
+## 0.2.0
 
 Faster, with the same output byte for byte (every comparison suite against
 the C and Zig builds passes unchanged):
