@@ -1,0 +1,23 @@
+name: No new JavaScript
+
+# TypeScript, not JavaScript: a PR may not add .js/.mjs/.cjs/.jsx files.
+# See .github/scripts/no_new_js.py.
+on:
+  pull_request:
+
+concurrency:
+  group: no-new-js-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  no-new-js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: python3 .github/scripts/no_new_js.py "origin/${{ github.base_ref }}" HEAD
