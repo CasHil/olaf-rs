@@ -1,6 +1,6 @@
 [package]
 name = "olaf-cli"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Rust port of Olaf's desktop CLI (targets/cli): store, query, has, dedup, cache and more on any audio file, decoded by the vendored FFmpeg"
 license = "AGPL-3.0-or-later"

@@ -1,6 +1,6 @@
 [package]
 name = "olaf-embedded-bench"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Recognition benchmark for Olaf's embedded (ESP32) settings: noisy clips, false positives, index size, CPU and RAM"
 license = "AGPL-3.0-or-later"

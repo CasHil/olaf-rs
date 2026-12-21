@@ -1,6 +1,6 @@
 [package]
 name = "olaf-nostd-check"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Runs the no_std build of the olaf crate on the host, to compare it with olaf_mem"
 license = "AGPL-3.0-or-later"

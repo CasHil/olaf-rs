@@ -1,6 +1,6 @@
 [package]
 name = "olaf-wasm"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "The browser module olaf.wasm in Rust: the exports and imports of upstream's olaf_wasm.c, on the no_std core"
 license = "AGPL-3.0-or-later"
