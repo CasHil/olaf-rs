@@ -70,6 +70,10 @@
 <script type="module">
 	import { createOlafNode } from "./js/olaf.js";
 	import { OlafSpectrogram } from "./js/olaf_spectrogram.js";
+	import { MatchTracker } from "./js/match_tracker.js";
+
+	// The built-in reference is the 20 s recording 1051039_34s-54s.mp3.
+	const tracker = new MatchTracker({ length: 20.1 });
 
 	// State an automated check (chrome devtools MCP) reads via evaluate_script
 	window.__olaf_matches = [];
@@ -130,6 +134,7 @@
 		eventPointCount = 0;
 		$("eps").textContent = "0";
 		$("match").textContent = "–";
+		tracker.reset();
 
 		const olafNode = await createOlafNode(context, { visualize: true });
 		olafNode.port.onmessage = (event) => {
@@ -149,7 +154,9 @@
 				}
 			} else if (data.query_time_start > 0) {
 				window.__olaf_matches.push(data);
-				$("match").textContent = data.reference_time_start.toFixed(1) + " s in";
+				// Show the offset most reports agree on (js/match_tracker.js), not the latest one.
+				const followed = tracker.add(data);
+				if (followed) $("match").textContent = (followed.match.reference_time_stop).toFixed(1) + " s in";
 				setBadge("match", "match found");
 				log(`match ${data.match_name}: query ${data.query_time_start.toFixed(2)}-${data.query_time_stop.toFixed(2)}s ` +
 					`= reference ${data.reference_time_start.toFixed(2)}-${data.reference_time_stop.toFixed(2)}s (${data.match_count} fingerprints)`, "ok");

@@ -47,11 +47,15 @@
 
 <script type="module">
 	import { createOlafNode } from "./js/olaf.js";
+	import { MatchTracker } from "./js/match_tracker.js";
+
+	// Length of the built-in reference, the recording 1051039_34s-54s.mp3, in seconds.
+	const RECORDING_LENGTH = 20.1;
 
 	var audioContext = null;
 	var microphoneStream = null;
-	var reference_query_time_delta = 0;
-	let strongest = null; // the match Olaf follows: { count, time }
+	var reference_query_time_delta = null;
+	const tracker = new MatchTracker({ length: RECORDING_LENGTH });
 
 	const toggleButton = document.getElementById("toggle");
 	const badge = document.getElementById("badge");
@@ -77,40 +81,36 @@
 		const found_match = match_info["query_time_start"];
 		const match_time = match_info["time"];
 
-		if (found_match) {
-			// Olaf can report several candidate offsets at once. Follow the one most
-			// fingerprints agree on, and let a weaker one take over only once the
-			// stronger one is more than a second old.
+		// Follow the offset that most reports agree on (js/match_tracker.js), not the latest.
+		const followed = found_match ? tracker.add(match_info) : null;
+		if (followed) {
 			const count = match_info["match_count"];
-			const delta = match_info["reference_time_start"] - match_info["query_time_start"];
-			const estimated = (audioContext.currentTime + delta).toFixed(2);
-			if (strongest === null || count >= strongest.count || match_time - strongest.time > 1) {
-				strongest = { count, time: match_time };
-				reference_query_time_delta = delta;
-				countEl.textContent = count;
-				log(match_time.toFixed(2) + " s  match: " + count + " fingerprints agree, " + estimated + " s into the recording", "ok");
-			}
-		} else {
-			strongest = null;
-			reference_query_time_delta = 0;
+			const estimated = (audioContext.currentTime + followed.delta).toFixed(2);
+			const agrees = Math.abs(followed.delta - (match_info["reference_time_start"] - match_info["query_time_start"])) < 0.5;
+			reference_query_time_delta = followed.delta;
+			countEl.textContent = followed.match["match_count"];
+			if (agrees) log(match_time.toFixed(2) + " s  match: " + count + " fingerprints agree, " + estimated + " s into the recording", "ok");
+		} else if (!found_match) {
+			reference_query_time_delta = null;
 			countEl.textContent = "–";
 			log(match_time.toFixed(2) + " s  no match yet");
 		}
 
-		// state flipped from not matching to matching
-		if (found_match && !badge.classList.contains("match")) {
+		// state flipped from not following to following a match
+		if (reference_query_time_delta !== null && !badge.classList.contains("match")) {
 			setBadge("match", "match found");
 			showEstimatedTime();
 		}
-		// state flipped from matching to not matching
-		if (!found_match && badge.classList.contains("match")) {
+		// state flipped from following to no match
+		if (reference_query_time_delta === null && badge.classList.contains("match")) {
 			setBadge("listening", "listening…");
 			timeEl.textContent = (0).toFixed(2);
 		}
 	}
 
+	// The offset can be exactly 0 (the recording played from its start), so null means no match.
 	function showEstimatedTime() {
-		if (reference_query_time_delta != 0 && audioContext != null) {
+		if (reference_query_time_delta !== null && audioContext != null) {
 			const estimated_playing_time = audioContext.currentTime + reference_query_time_delta;
 			timeEl.textContent = estimated_playing_time.toFixed(2);
 			requestAnimationFrame(showEstimatedTime);
@@ -126,8 +126,8 @@
 		if (audioContext != null) audioContext.close();
 		microphoneStream = null;
 		audioContext = null;
-		reference_query_time_delta = 0;
-		strongest = null;
+		reference_query_time_delta = null;
+		tracker.reset();
 		toggleButton.textContent = "Start listening";
 		setBadge("", "idle");
 		timeEl.textContent = (0).toFixed(2);
