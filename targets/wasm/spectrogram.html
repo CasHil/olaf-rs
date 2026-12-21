@@ -56,7 +56,7 @@
 <div class="panel">
 <div class="stat"><div class="label">Time</div><div class="value"><span id="time">0.00</span><span class="unit">s</span></div></div>
 <div class="stat"><div class="label">Peaks kept</div><div class="value" id="eps">0</div></div>
-<div class="stat"><div class="label">Match</div><div class="value" id="match">&ndash;</div></div>
+<div class="stat"><div class="label">Match in the built-in recording</div><div class="value" id="match">&ndash;</div></div>
 </div>
 
 <p class="log-title">What Olaf hears</p>
@@ -149,7 +149,7 @@
 				}
 			} else if (data.query_time_start > 0) {
 				window.__olaf_matches.push(data);
-				$("match").textContent = data.match_name + " @ " + data.reference_time_start.toFixed(1) + "s";
+				$("match").textContent = data.reference_time_start.toFixed(1) + " s in";
 				setBadge("match", "match found");
 				log(`match ${data.match_name}: query ${data.query_time_start.toFixed(2)}-${data.query_time_stop.toFixed(2)}s ` +
 					`= reference ${data.reference_time_start.toFixed(2)}-${data.reference_time_stop.toFixed(2)}s (${data.match_count} fingerprints)`, "ok");

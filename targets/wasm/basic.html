@@ -17,14 +17,14 @@
 <section class="intro-panel">
 <p class="meta">Microphone match</p>
 <h1>Let Olaf listen</h1>
-<p class="lead">Olaf has the fingerprints of one song built into this page. Play part of that song near your computer and it recognises it through your microphone, then follows along.</p>
+<p class="lead">Olaf has the fingerprints of one recording built into this page: a 20-second piece of music. Play it near your computer and Olaf recognises it through your microphone, then follows along.</p>
 </section>
 
 <ol class="steps">
 <li><p>Press <strong>Start listening</strong> below and allow the microphone.</p></li>
-<li><div><p>Play the clip below from your speakers, or open <a href="1051039_34s-54s.mp3">the clip</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
+<li><div><p>Play the recording below from your speakers, or open <a href="1051039_34s-54s.mp3">the recording</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
 <audio controls preload="metadata" src="1051039_34s-54s.mp3"></audio></div></li>
-<li><p>After a few seconds Olaf names the spot. The clip starts 34 seconds into the song, so the position starts near 34 s and keeps counting while it plays.</p></li>
+<li><p>After a few seconds Olaf recognises it and shows where in the recording you are. Start it halfway and the position starts halfway too.</p></li>
 </ol>
 
 <div class="controls">
@@ -33,7 +33,7 @@
 </div>
 
 <div class="panel">
-<div class="stat"><div class="label">Position in the song</div><div class="value"><span id="time">0.00</span><span class="unit">s</span></div></div>
+<div class="stat"><div class="label">Position in the recording</div><div class="value"><span id="time">0.00</span><span class="unit">s</span></div></div>
 <div class="stat"><div class="label">Fingerprints that agree</div><div class="value" id="count">&ndash;</div></div>
 </div>
 
@@ -51,6 +51,7 @@
 	var audioContext = null;
 	var microphoneStream = null;
 	var reference_query_time_delta = 0;
+	let strongest = null; // the match Olaf follows: { count, time }
 
 	const toggleButton = document.getElementById("toggle");
 	const badge = document.getElementById("badge");
@@ -77,12 +78,20 @@
 		const match_time = match_info["time"];
 
 		if (found_match) {
-			reference_query_time_delta = match_info["reference_time_start"] - match_info["query_time_start"];
-			const estimated_playing_time = audioContext.currentTime + reference_query_time_delta;
-			countEl.textContent = match_info["match_count"];
-			log(match_time.toFixed(2) + " s  match: " + match_info["match_count"] + " fingerprints agree, " +
-				estimated_playing_time.toFixed(2) + " s into the song", "ok");
+			// Olaf can report several candidate offsets at once. Follow the one most
+			// fingerprints agree on, and let a weaker one take over only once the
+			// stronger one is more than a second old.
+			const count = match_info["match_count"];
+			const delta = match_info["reference_time_start"] - match_info["query_time_start"];
+			const estimated = (audioContext.currentTime + delta).toFixed(2);
+			if (strongest === null || count >= strongest.count || match_time - strongest.time > 1) {
+				strongest = { count, time: match_time };
+				reference_query_time_delta = delta;
+				countEl.textContent = count;
+				log(match_time.toFixed(2) + " s  match: " + count + " fingerprints agree, " + estimated + " s into the recording", "ok");
+			}
 		} else {
+			strongest = null;
 			reference_query_time_delta = 0;
 			countEl.textContent = "–";
 			log(match_time.toFixed(2) + " s  no match yet");
@@ -118,6 +127,7 @@
 		microphoneStream = null;
 		audioContext = null;
 		reference_query_time_delta = 0;
+		strongest = null;
 		toggleButton.textContent = "Start listening";
 		setBadge("", "idle");
 		timeEl.textContent = (0).toFixed(2);
