@@ -20,6 +20,10 @@ byte.
   (`Lossy::max_repeats`): at 12 hours, 2.48 MB and 103 KiB of matcher RAM
   (lossless: 2.85 MB, 152 KiB) for half a point of recall (91.7%, held-out
   89.7% unchanged). 24 hours then fit a 4 MB board.
+- `olaf_pack store --compact` keeps every hash at most once and matches on
+  3 fingerprints instead of 5 (`Settings::Esp32Compact`): 12 hours in
+  1.70 MB and 75 KiB for 90.3% recall, 24 hours in 2.42 MB at 85.8%, no
+  false alarms.
 - Such an index starts with `OLAFPK2`. This release reads both versions;
   earlier releases and firmware read only `OLAFPK1`.
 - Also measured, and not used: units of four hops (6% less flash, 0.3 to

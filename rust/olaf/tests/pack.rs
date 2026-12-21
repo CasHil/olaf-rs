@@ -98,6 +98,7 @@ fn stores_and_finds_recordings() {
         (None, Settings::Esp32Library, b"OLAFPK2\0"),
         (Some("--exact"), Settings::Esp32Library, b"OLAFPK1\0"),
         (Some("--pairs"), Settings::Esp32, b"OLAFPK1\0"),
+        (Some("--compact"), Settings::Esp32Compact, b"OLAFPK2\0"),
     ] {
         let mut args = vec!["store"];
         args.extend(flag);

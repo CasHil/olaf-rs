@@ -109,6 +109,10 @@ pub enum Settings {
     Esp32 = 0,
     /// [`Config::esp_32_library`]: triplets, for indexes of many recordings.
     Esp32Library = 1,
+    /// The library settings for an index that keeps each hash at most once
+    /// (olaf-next, `olaf_pack store --compact`): with no look-alikes left,
+    /// three matching fingerprints are enough evidence.
+    Esp32Compact = 2,
 }
 
 impl Settings {
@@ -118,6 +122,11 @@ impl Settings {
         match self {
             Settings::Esp32 => Config::esp_32(),
             Settings::Esp32Library => Config::esp_32_library(),
+            Settings::Esp32Compact => {
+                let mut c = Config::esp_32_library();
+                c.min_match_count = 3;
+                c
+            }
         }
     }
 
@@ -129,7 +138,7 @@ impl Settings {
     #[must_use]
     pub fn store_config(self) -> Config {
         let mut c = self.config();
-        if self == Settings::Esp32Library {
+        if self != Settings::Esp32 {
             c.max_fingerprints = 40;
             c.filter_size_time = 12;
             c.half_filter_size_time = 6;
@@ -471,6 +480,7 @@ impl<'a> PackedDb<'a> {
         let settings = match bytes[33] {
             0 => Settings::Esp32,
             1 => Settings::Esp32Library,
+            2 => Settings::Esp32Compact,
             _ => return Err(Error::Invalid),
         };
         if drop >= 64
@@ -1010,6 +1020,29 @@ mod tests {
     }
 
     #[test]
+    fn compact_indexes_match_on_less_evidence() {
+        let (compact, library) = (Settings::Esp32Compact, Settings::Esp32Library);
+        assert_eq!(compact.config().min_match_count, 3);
+        let mut c = compact.config();
+        c.min_match_count = library.config().min_match_count;
+        assert_eq!(format!("{c:?}"), format!("{:?}", library.config()));
+        let mut c = compact.store_config();
+        c.min_match_count = library.config().min_match_count;
+        assert_eq!(format!("{c:?}"), format!("{:?}", library.store_config()));
+        let bytes = pack(
+            &[Recording {
+                id: 1,
+                path: b"x",
+                duration: 1.0,
+                fingerprints: &[(5, 1)],
+            }],
+            compact,
+        )
+        .expect("fits");
+        assert_eq!(PackedDb::new(&bytes).expect("valid").settings(), compact);
+    }
+
+    #[test]
     fn library_indexes_keep_fewer_fingerprints() {
         let library = Settings::Esp32Library;
         assert_eq!(library.store_config().max_fingerprints, 40);
@@ -1292,7 +1325,7 @@ mod tests {
             (1, false, bytes.len())
         );
         let mut bad = bytes.clone();
-        bad[33] = 2;
+        bad[33] = 3;
         assert_eq!(PackedDb::new(&bad).err(), Some(Error::Invalid));
     }
 }

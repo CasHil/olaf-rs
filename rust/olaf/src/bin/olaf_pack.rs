@@ -20,7 +20,7 @@
 //! the firmware's code path. Not in upstream Olaf.
 //!
 //! ```text
-//! olaf_pack store [--pairs] [--exact] index.olafpk audio.raw name [audio.raw name]...
+//! olaf_pack store [--pairs | --compact] [--exact] index.olafpk audio.raw name [audio.raw name]...
 //! olaf_pack query index.olafpk clip.raw
 //! olaf_pack stats index.olafpk
 //! ```
@@ -35,7 +35,10 @@
 //! times ([`Lossy::max_repeats`]): on `rust/bench/embedded` at 12 hours,
 //! 13% less flash and a third less matcher RAM for half a point of recall.
 //! Their header says `OLAFPK2`, which earlier releases do not read.
-//! `--exact` packs losslessly, as earlier releases do.
+//! `--exact` packs losslessly, as earlier releases do. `--compact` keeps
+//! every hash at most once and matches on 3 fingerprints instead of 5: at 12
+//! hours 1.7 MB and 75 KiB of RAM for 90% recall (default: 2.5 MB, 103 KiB,
+//! 92%), and 24 hours in 2.4 MB.
 
 use std::process::exit;
 
@@ -48,7 +51,7 @@ use olaf::processor::fingerprint_file;
 
 fn usage() -> ! {
     eprintln!(
-        "olaf_pack store [--pairs] [--exact] index.olafpk audio.raw name [audio.raw name]..."
+        "olaf_pack store [--pairs | --compact] [--exact] index.olafpk audio.raw name [audio.raw name]..."
     );
     eprintln!("olaf_pack query index.olafpk clip.raw");
     eprintln!("olaf_pack stats index.olafpk");
@@ -72,6 +75,7 @@ fn open(bytes: &[u8]) -> PackedDb<'_> {
 fn store(args: &[String]) {
     let (settings, args) = match args.first().map(String::as_str) {
         Some("--pairs") => (Settings::Esp32, &args[1..]),
+        Some("--compact") => (Settings::Esp32Compact, &args[1..]),
         _ => (Settings::Esp32Library, args),
     };
     let (exact, args) = match args.first().map(String::as_str) {
@@ -84,7 +88,12 @@ fn store(args: &[String]) {
         Lossy {
             hash_drop: 0,
             hop_shift: 1,
-            max_repeats: 3,
+            // A compact index keeps every hash once.
+            max_repeats: if settings == Settings::Esp32Compact {
+                1
+            } else {
+                3
+            },
         }
     };
     if args.len() < 3 || args.len() % 2 == 0 {
