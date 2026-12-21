@@ -35,6 +35,9 @@ both Rust modules (this one and `rust/wasm-inspector`). `rust/wasm/deploy_site.s
 builds it into `rust/wasm/site` and deploys it with wrangler to the Cloudflare
 Worker in `wrangler.jsonc`, served at https://olaf.cashil.dev/
 (`--dry-run` checks it without deploying).
+`node targets/wasm/match_tracker_test.mjs OUT.wasm` checks how well the Listen and
+spectrogram pages follow the built-in recording (`js/match_tracker.js`) on the
+module's own match reports.
 
 ## Checking it against C
 
