@@ -1,58 +1,71 @@
-<!DOCTYPE HTML>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Olaf spectrogram</title>
-	<link rel="stylesheet" href="olaf_demo.css">
-	<style>
-		main { max-width: 1200px; }
-		.figure { position: relative; height: calc(512px + 26px); margin-bottom: 0.8em; }
-		.figure canvas { position: absolute; top: 0; }
-		#spectrogram { left: 48px; width: calc(100% - 48px); height: 512px; border: none; }
-		#overlay { left: 0; width: 100%; height: 100%; pointer-events: none; }
-		.legend { color: var(--muted); font-size: 0.85em; margin: 0 0 1.5em 48px; line-height: 1.5; }
-		.legend .ep { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e60000; vertical-align: middle; }
-		select { font-size: 0.95em; padding: 0.3em; }
-		.stat .value { font-size: 1.3em; }
-		.log { height: 7em; }
-	</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch the peaks · Olaf demo</title>
+<meta name="description" content="A live spectrogram with the peaks Olaf turns into fingerprints, in your browser.">
+<link rel="icon" href="inspector/olaf.svg">
+<link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="olaf_demo.css">
+<style>
+.figure { position: relative; height: calc(min(512px, 60vh) + 26px); margin-top: 32px; }
+.figure canvas { position: absolute; top: 0; }
+#spectrogram { left: 48px; width: calc(100% - 48px); height: min(512px, 60vh); border: none; }
+#overlay { left: 0; width: 100%; height: 100%; pointer-events: none; }
+.legend { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 8px 0 0 48px; }
+.legend .ep { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--sunflower); border: 1px solid var(--indigo); vertical-align: -1px; margin-right: 4px; }
+.view { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 16px; }
+@media (max-width: 639px) { #spectrogram { left: 40px; width: calc(100% - 40px); } .legend { margin-left: 0; } }
+</style>
 </head>
 <body>
-<main>
-	<nav aria-label="Demos"><a class="brand" href="index.html"><img src="inspector/olaf.svg" width="32" height="32" alt="">Olaf</a><a href="basic.html">Microphone</a><a href="spectrogram.html" aria-current="page">Spectrogram</a><a href="test.html">Sample</a><a href="inspector/">Inspector</a><a href="resample.html">Resampler</a></nav>
-	<h1>Live spectrogram</h1>
-	<p class="lead">Play a recording or use your microphone. Each red dot marks a peak in the spectrum. Olaf pairs these peaks to identify the recording.</p>
+<a class="skip" href="#main">Skip to the demo</a>
+<header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="inspector/">Inspector</a><a href="basic.html">Listen</a><a href="spectrogram.html" aria-current="page">Spectrogram</a><a href="https://blog.cashil.dev/posts/olaf-in-rust/">The post<span class="ext" aria-hidden="true">↗</span></a></nav></header>
+<script src="js/menu.js"></script>
+<main id="main">
+<section class="intro-panel">
+<p class="meta">Live spectrogram</p>
+<h1>Watch the peaks</h1>
+<p class="lead">This is the picture Olaf works from: time runs left to right, pitch bottom to top, and louder is darker. The yellow dots are the peaks it keeps. Background noise changes the faint parts, but the peaks of the music mostly survive, and those are what become fingerprints.</p>
+</section>
 
-	<div class="controls">
-		<button id="mic">Microphone</button>
-		<button id="query" class="secondary">Play test query</button>
-		<label class="button">Play file&hellip;<input type="file" id="file" accept="audio/*"></label>
-		<button id="stop" class="secondary">Stop</button>
-		<label>Zoom <select id="zoom">
-			<option value="1">1 px/block</option>
-			<option value="2" selected>2 px/block</option>
-			<option value="3">3 px/block</option>
-			<option value="4">4 px/block</option>
-		</select></label>
-		<label><input type="checkbox" id="logscale"> Log frequency</label>
-		<span class="badge" id="badge"><span class="dot"></span><span id="badge_text">idle</span></span>
-	</div>
+<div class="controls">
+<button id="mic">Use the microphone</button>
+<button id="query" class="secondary">Play the test clip</button>
+<label class="button line">Play a file…<input type="file" id="file" accept="audio/*"></label>
+<button id="stop" class="secondary">Stop</button>
+<span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
+</div>
 
-	<div class="figure">
-		<canvas id="spectrogram"></canvas>
-		<canvas id="overlay"></canvas>
-	</div>
-	<p class="legend" id="legend">Start a source to see the spectrogram.</p>
+<div class="figure">
+<canvas id="spectrogram"></canvas>
+<canvas id="overlay"></canvas>
+</div>
+<p class="legend" id="legend">Start a source to see the spectrogram.</p>
+<div class="view">
+<label>Zoom <select id="zoom">
+<option value="1">1 px per block</option>
+<option value="2" selected>2 px per block</option>
+<option value="3">3 px per block</option>
+<option value="4">4 px per block</option>
+</select></label>
+<label><input type="checkbox" id="logscale"> Log frequency</label>
+</div>
 
-	<div class="panel">
-		<div class="stat"><div class="label">Time</div><div class="value"><span id="time">0.00</span>s</div></div>
-		<div class="stat"><div class="label">Event points</div><div class="value" id="eps">0</div></div>
-		<div class="stat"><div class="label">Match</div><div class="value" id="match">&ndash;</div></div>
-	</div>
+<div class="panel">
+<div class="stat"><div class="label">Time</div><div class="value"><span id="time">0.00</span><span class="unit">s</span></div></div>
+<div class="stat"><div class="label">Peaks kept</div><div class="value" id="eps">0</div></div>
+<div class="stat"><div class="label">Match</div><div class="value" id="match">&ndash;</div></div>
+</div>
 
-	<div id="log" class="log"></div>
+<p class="log-title">What Olaf hears</p>
+<div id="log" class="log"></div>
 </main>
+<footer class="foot">
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. Source under AGPL-3.0.</p>
+<p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a></p>
+</footer>
 
 <script type="module">
 	import { createOlafNode } from "./js/olaf.js";
@@ -93,9 +106,8 @@
 	function describeGrid(grid) {
 		const blockMs = 1000 * grid.stepSize / grid.sampleRate;
 		$("legend").innerHTML =
-			`Columns: one audio block every ${grid.stepSize} samples (${blockMs} ms), fft of ${grid.blockSize} samples at ${grid.sampleRate} Hz. ` +
-			`Rows: fft bins of ${grid.sampleRate / grid.blockSize} Hz. <span class="ep"></span> event point, ` +
-			`found ${grid.epLatencyBlocks} blocks (${grid.epLatencyBlocks * blockMs} ms) after its block.`;
+			`<span class="ep"></span> A peak Olaf keeps, found ${grid.epLatencyBlocks * blockMs} ms after the sound. ` +
+			`Each column is ${blockMs} ms of audio (an FFT of ${grid.blockSize} samples at ${grid.sampleRate} Hz), each row ${grid.sampleRate / grid.blockSize} Hz.`;
 	}
 
 	async function stop() {

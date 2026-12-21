@@ -32,10 +32,12 @@ void main() {
   if (bin < -.5 || bin > float(bins) - .5) discard;
   float level = texelFetch(values, ivec2(clamp(int(floor(bin + .5)), 0, bins - 1), clamp(int(uv.x * float(rows)), 0, rows - 1)), 0).r;
   float x = clamp((level - levels.x) / (levels.y - levels.x), 0., 1.);
-  vec3 dark = vec3(.035, .063, .113);
-  vec3 cyan = vec3(.10, .57, .70);
-  vec3 gold = vec3(1., .86, .48);
-  color = vec4(mix(mix(dark, cyan, min(1., 1.65 * x)), gold, smoothstep(.47, 1., x)), 1.);
+  // Brand indigo for silence, through lavender to pale lavender for the loudest bins.
+  // Sunflower is kept for the points that support a match.
+  vec3 dark = vec3(.122, .114, .322);
+  vec3 mid = vec3(.36, .35, .68);
+  vec3 light = vec3(.87, .86, .97);
+  color = vec4(mix(mix(dark, mid, min(1., 1.65 * x)), light, smoothstep(.47, 1., x)), 1.);
 }`;
 
 function program(gl) {
@@ -114,12 +116,12 @@ export class TrackRenderer {
     const timeOf = frame => (frame * (data?.step ?? .008)) * a + b;
     const frameAt = x => ((view.start + (x - LEFT) / plotWidth * view.span - b) / a) / (data?.step ?? .008);
     this.mapping = { toX, toY, timeOf, frameAt, plotWidth, left: LEFT, right: w - RIGHT, top: TOP, bottom: h - BOTTOM, minHz };
-    gl.clearColor(.038, .064, .11, 1);
+    gl.clearColor(.122, .114, .322, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.font = "11px system-ui";
-    ctx.fillStyle = "#a7b5ca";
+    ctx.font = "12px Figtree, system-ui, sans-serif";
+    ctx.fillStyle = "#b9b6e6";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (const hz of settings.log ? [63, 125, 250, 500, 1000, 2000, 4000, 8000] : [0, 2000, 4000, 6000, 8000]) {
@@ -185,7 +187,7 @@ export class TrackRenderer {
     ctx.clip();
     if (track.match) {
       const x1 = toX(a * track.match.start + b), x2 = toX(a * track.match.stop + b);
-      ctx.fillStyle = "#61e1e520"; ctx.fillRect(x1, TOP, x2 - x1, 4);
+      ctx.fillStyle = "#f2b705"; ctx.fillRect(x1, TOP, x2 - x1, 3);
     }
     const f0 = frameAt(LEFT), f1 = frameAt(w - RIGHT);
     const { peaks, edges, support, supportEdges } = data;
@@ -212,7 +214,7 @@ export class TrackRenderer {
           else ctx.lineTo(x(point), y(point));
         });
         if (edge.points.length === 3 && edge.points.every(p => visible(peaks[p]))) ctx.closePath();
-        ctx.strokeStyle = focused ? "#ffce75" : matched ? "#66e4e6a8" : "#b9d1f446";
+        ctx.strokeStyle = focused ? "#ffffff" : matched ? "#f2b705b0" : "#b9b6e640";
         ctx.lineWidth = focused ? 1.8 : overview ? .65 : 1;
         ctx.stroke();
       }
@@ -228,13 +230,14 @@ export class TrackRenderer {
         this.visiblePoints.push({ index: i, x: px, y: py });
         ctx.beginPath();
         ctx.arc(px, py, active ? 5 : supported ? (overview ? 2 : 3) : (overview ? 1.25 : 1.7), 0, Math.PI * 2);
-        ctx.fillStyle = active ? "#ffce75" : supported ? "#66e4e6" : "#e4ecfc";
+        ctx.fillStyle = active ? "#ffffff" : supported ? "#f2b705" : "#b9b6e6";
         ctx.fill();
+        if (active) { ctx.strokeStyle = "#b8322a"; ctx.lineWidth = 2; ctx.stroke(); }
       }
     }
     if (Number.isFinite(settings.playhead)) {
       const px = toX(settings.playhead);
-      ctx.fillStyle = "#ffce75"; ctx.fillRect(px, TOP, 1, plotHeight);
+      ctx.fillStyle = "#f2b705"; ctx.fillRect(px, TOP, 2, plotHeight);
     }
     ctx.restore();
   }

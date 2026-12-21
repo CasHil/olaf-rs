@@ -1,40 +1,49 @@
-<!DOCTYPE HTML>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Olaf — audio fingerprinting in the browser</title>
-	<link rel="stylesheet" href="olaf_demo.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Let Olaf listen · Olaf demo</title>
+<meta name="description" content="Olaf listens through your microphone and follows a song as it plays, in your browser.">
+<link rel="icon" href="inspector/olaf.svg">
+<link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="olaf_demo.css">
 </head>
 <body>
-<main>
-	<nav aria-label="Demos"><a class="brand" href="index.html"><img src="inspector/olaf.svg" width="32" height="32" alt="">Olaf</a><a href="basic.html" aria-current="page">Microphone</a><a href="spectrogram.html">Spectrogram</a><a href="test.html">Sample</a><a href="inspector/">Inspector</a><a href="resample.html">Resampler</a></nav>
-	<h1>Microphone match</h1>
-	<p class="lead">Olaf listens to your microphone and matches what it hears, in real time,
-	against a fingerprint index compiled into WebAssembly. Play the reference track out loud
-	and the estimated playback position appears below.</p>
+<a class="skip" href="#main">Skip to the demo</a>
+<header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="inspector/">Inspector</a><a href="basic.html" aria-current="page">Listen</a><a href="spectrogram.html">Spectrogram</a><a href="https://blog.cashil.dev/posts/olaf-in-rust/">The post<span class="ext" aria-hidden="true">↗</span></a></nav></header>
+<script src="js/menu.js"></script>
+<main id="main">
+<section class="intro-panel">
+<p class="meta">Microphone match</p>
+<h1>Let Olaf listen</h1>
+<p class="lead">Olaf has the fingerprints of one song built into this page. Play part of that song near your computer and it recognises it through your microphone, then follows along.</p>
+</section>
 
-	<div class="controls">
-		<button id="toggle">Start listening</button>
-		<span class="badge" id="badge"><span class="dot"></span><span id="badge_text">idle</span></span>
-	</div>
+<ol class="steps">
+<li><p>Press <strong>Start listening</strong> below and allow the microphone.</p></li>
+<li><div><p>Play the clip below from your speakers, or open <a href="1051039_34s-54s.mp3">the clip</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
+<audio controls preload="metadata" src="1051039_34s-54s.mp3"></audio></div></li>
+<li><p>After a few seconds Olaf names the spot. The clip starts 34 seconds into the song, so the position starts near 34 s and keeps counting while it plays.</p></li>
+</ol>
 
-	<div class="panel">
-		<div class="stat">
-			<div class="label">Estimated position in reference</div>
-			<div class="value"><span id="time">0.00</span>s</div>
-		</div>
-		<div class="stat">
-			<div class="label">Match strength</div>
-			<div class="value" id="count">&ndash;</div>
-		</div>
-	</div>
+<div class="controls">
+<button id="toggle">Start listening</button>
+<span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
+</div>
 
-	<div id="log" class="log"><div>Press &ldquo;Start listening&rdquo; to begin audio fingerprinting.</div></div>
+<div class="panel">
+<div class="stat"><div class="label">Position in the song</div><div class="value"><span id="time">0.00</span><span class="unit">s</span></div></div>
+<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" id="count">&ndash;</div></div>
+</div>
 
-	<p class="lead" style="margin: 1.5em 0 0">See what Olaf extracts: the <a href="spectrogram.html">spectrogram demo</a>
-	shows the spectrogram with the event points that make up the fingerprints.</p>
+<p class="log-title">What Olaf hears</p>
+<div id="log" class="log"><div>Press “Start listening” to begin.</div></div>
 </main>
+<footer class="foot">
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. Source under AGPL-3.0.</p>
+<p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a></p>
+</footer>
 
 <script type="module">
 	import { createOlafNode } from "./js/olaf.js";
@@ -71,12 +80,12 @@
 			reference_query_time_delta = match_info["reference_time_start"] - match_info["query_time_start"];
 			const estimated_playing_time = audioContext.currentTime + reference_query_time_delta;
 			countEl.textContent = match_info["match_count"];
-			log(match_time.toFixed(2) + "s  match! count " + match_info["match_count"] +
-				", reference time " + estimated_playing_time.toFixed(2) + "s", "ok");
+			log(match_time.toFixed(2) + " s  match: " + match_info["match_count"] + " fingerprints agree, " +
+				estimated_playing_time.toFixed(2) + " s into the song", "ok");
 		} else {
 			reference_query_time_delta = 0;
 			countEl.textContent = "–";
-			log(match_time.toFixed(2) + "s  no match");
+			log(match_time.toFixed(2) + " s  no match yet");
 		}
 
 		// state flipped from not matching to matching

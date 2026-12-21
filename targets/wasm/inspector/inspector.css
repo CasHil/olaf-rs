@@ -1,144 +1,118 @@
-:root {
-  color-scheme: light;
-  --bg: #f7f6f0;
-  --panel: #efeee7;
-  --border: #898982;
-  --text: #171715;
-  --muted: #51514b;
-  --cyan: #66e4e6;
-  --amber: #ffce75;
-  font: 13px/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif;
-}
-* { box-sizing: border-box; }
-body { margin: 0; color: var(--text); background: var(--bg); }
+/* The fingerprint inspector, on top of ../olaf_demo.css (the brand of blog.cashil.dev): the
+   site header, then a full-height tool. Controls are smaller pills than the page buttons, the
+   spectra are indigo panels (the only filled areas), and the marks use the brand's sunflower. */
+html { scrollbar-gutter: auto; }
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; font-size: 16px; line-height: 1.4; }
+body > .top { flex: none; width: 100%; }
 [hidden], #status:empty, #tracks:empty { display: none !important; }
-#workspace {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
-  padding: 0 8px;
-}
-#workspace.dragging { outline: 2px dashed var(--text); outline-offset: -3px; }
-.masthead, h1, .toolbar, label, .layers, #timeline, .navigation, .track-head,
-.track-actions, #readout, .legend, #focus { display: flex; align-items: center; gap: 8px; }
-.masthead { padding: 8px 2px; gap: 20px; border-bottom: 1px solid var(--border); }
-h1 { margin: 0; font-size: 17px; letter-spacing: -.025em; white-space: nowrap; }
-svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; width: 16px; }
-h1 img { height: auto; }
-p { margin: .35rem 0; color: var(--muted); }
-button, select, .primary {
-  font: inherit;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 4px 9px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-button:hover, select:hover { border-color: var(--muted); }
-select:disabled { opacity: .65; cursor: default; }
-.primary { position: relative; margin-left: auto; font-weight: 650; color: var(--bg); background: var(--text); border: none; padding: 6px 11px; }
-.primary input { opacity: 0; position: absolute; inset: 0; width: 100%; cursor: pointer; }
-.primary:focus-within, :focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
-.toolbar { flex: 1; min-width: 0; gap: 16px; }
-.toolbar label { gap: 6px; min-width: 0; color: var(--muted); }
-.toolbar > label { flex: 1; max-width: 26rem; }
-select { min-width: 0; flex: 1; text-overflow: ellipsis; }
-.layers { gap: 14px; white-space: nowrap; }
-.layers label { cursor: pointer; color: var(--text); }
-input { accent-color: var(--text); margin: 0; }
-#timeline { gap: 12px; padding: 5px 2px; }
-.navigation, .track-actions { gap: 4px; }
-.navigation button { min-width: 32px; padding: 3px 8px; }
-#scrub { flex: 1; min-width: 0; cursor: pointer; }
-#time-range, #details { font-variant-numeric: tabular-nums; }
-#time-range { color: var(--muted); white-space: nowrap; }
-#empty { flex: 1; display: grid; align-content: center; text-align: center; margin: 12px 0; padding: 1rem; border-block: 2px solid; }
-#empty::before {
-  content: "";
-  width: min(230px, 60%);
-  height: 40px;
-  margin: 0 auto 1.5em;
-  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 20px),
-    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 5px) center / 100% 45% no-repeat;
-}
-#empty strong { font-size: clamp(25px, 4vw, 52px); letter-spacing: -.055em; }
-#strategy { font-size: 12px; color: var(--text); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Equal lanes share the remaining viewport. Only the stack scrolls once
-   the frequency labels would be too close together to read. */
-#tracks {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(154px, 1fr);
-  gap: 5px;
-  overflow-y: auto;
-}
-.track { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 2px; background: var(--panel); overflow: hidden; }
-.track-head { padding: 3px 6px 3px 10px; white-space: nowrap; gap: 12px; }
+#workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: none; width: 100%; margin: 0; padding: 0 20px 8px; }
+#workspace.dragging { outline: 3px dashed var(--indigo); outline-offset: -6px; border-radius: 12px; }
+body:has(#workspace.focused) > .top { display: none; }
+#workspace.focused :is(.masthead, #timeline) { display: none; }
+#workspace.focused { padding-top: 8px; }
+
+/* Controls of the tool: small pills, outlined, with the sunflower one for adding audio. */
+#workspace button, #workspace .add { min-height: 36px; padding: 0 14px; border: 1px solid rgb(31 29 82 / 0.35); border-radius: 999px; background: none; color: var(--indigo); font: 600 15px/1 var(--sans); white-space: nowrap; }
+#workspace button:hover, #workspace .add:hover { opacity: 1; background: var(--track); }
+#workspace .add { position: relative; display: inline-flex; align-items: center; gap: 6px; background: var(--sunflower); border-color: var(--sunflower); cursor: pointer; }
+#workspace .add:hover { background: var(--sunflower); opacity: 0.9; }
+#workspace .add input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+#workspace select { min-height: 36px; font-size: 15px; min-width: 0; flex: 1; text-overflow: ellipsis; }
+#workspace select:disabled { opacity: 0.55; cursor: default; }
+#workspace label { font-size: 15px; }
+
+.masthead, .toolbar, .layers, #timeline, .navigation, .track-head, .track-actions, #readout, .legend { display: flex; align-items: center; gap: 8px; }
+.masthead { padding: 6px 0 12px; gap: 16px; border-bottom: 1px solid var(--rule); }
+.toolbar { flex: 1; min-width: 0; gap: 20px; }
+.toolbar > label { flex: 1; max-width: 24rem; min-width: 0; color: var(--muted); font-weight: 600; }
+.layers { gap: 16px; white-space: nowrap; }
+.layers label { cursor: pointer; }
+.layers input { width: 16px; height: 16px; }
+#record { gap: 8px; margin-left: auto; }
+.rec { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+#record[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--cream); }
+#record[aria-pressed=true] .rec { background: var(--cream); }
+@media (prefers-reduced-motion: no-preference) { #record[aria-pressed=true] .rec { animation: pulse 1.2s var(--soft) infinite; } }
+
+#timeline { gap: 12px; padding: 10px 0; }
+.navigation { gap: 4px; }
+#workspace .navigation button { min-width: 40px; padding: 0 10px; }
+#scrub { flex: 1; min-width: 0; cursor: pointer; accent-color: var(--indigo); }
+#time-range, #details { font-variant-numeric: tabular-nums; }
+#time-range { color: var(--muted); white-space: nowrap; font-size: 15px; }
+#status { margin: 6px 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+#credit { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+#credit a { color: var(--muted); }
+
+/* Before any audio: an opening like the other pages, centred in the space the tracks will use. */
+#empty { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 40rem; margin: 0 auto; padding: 32px 0 48px; }
+#empty .meta { margin: 0 0 14px; color: var(--muted); }
+#empty h2 { margin: 0; font-size: clamp(36px, 5vw, 52px); line-height: 1.04; }
+#empty .lead { margin: 16px 0 0; font-size: 20px; line-height: 1.45; color: var(--body); }
+.starters { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+#workspace .starters button { min-height: 48px; padding: 12px 24px; font-size: 17px; font-weight: 700; }
+#workspace .starters #example { background: var(--sunflower); border-color: var(--sunflower); }
+#workspace .starters #example:hover { opacity: 0.9; }
+.hint { margin: 16px 0 0; color: var(--muted); font-size: 16px; }
+#strategy { margin-top: 4px; }
+
+/* Equal lanes share the remaining height. Only the stack scrolls once the frequency labels
+   would be too close together to read. */
+#tracks { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(160px, 1fr); gap: 12px; overflow-y: auto; padding-top: 4px; }
+.track { display: flex; flex-direction: column; min-height: 0; }
+.track-head { padding: 0 0 6px; white-space: nowrap; gap: 12px; }
 .track-name, .track-state, #detail-name { overflow: hidden; text-overflow: ellipsis; }
-.track-name { flex-shrink: 2; min-width: min(18%, 12rem); font-weight: 650; }
-.track-state { color: var(--muted); font-size: 12px; }
-.track[data-state="matched"] .track-state:not(.error) { color: var(--text); }
-.track-actions { margin-left: auto; }
-.track-actions button, #focus { font-size: 12px; padding: 3px 8px; }
-.track-actions button { background: var(--bg); }
-.plot { position: relative; flex: 1; background: #0a101b; }
+.track-name { flex-shrink: 2; min-width: min(18%, 12rem); font-weight: 700; color: var(--indigo); }
+.track-state { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.track[data-state="matched"] .track-state:not(.error) { color: var(--indigo); font-weight: 600; }
+.track[data-state="matched"] .track-name::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--sunflower); vertical-align: 0; }
+.track-actions { margin-left: auto; gap: 4px; }
+#workspace .track-actions button { min-height: 30px; padding: 0 12px; font-size: 14px; }
+.plot { position: relative; flex: 1; min-height: 0; border-radius: 8px; overflow: hidden; background: #1f1d52; }
 .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.plot .overlay { touch-action: pan-y; cursor: crosshair; outline-offset: -2px; }
+.plot .overlay { touch-action: pan-y; cursor: crosshair; outline-offset: -3px; }
+.plot .error { padding: 16px; color: var(--cream); }
 
 /* Swapping the legend for a readout must never move a hovered point. */
-#readout { flex: 0 0 34px; padding: 0 2px; font-size: 12px; }
-.legend { gap: 16px; color: var(--muted); }
-.legend i { display: inline-block; border-radius: 50%; width: 7px; height: 7px; background: #e4ecfc; outline: 1px solid #555; margin-right: 3px; }
-.legend .support i { background: var(--cyan); }
-.legend .active i { background: var(--amber); }
+#readout { flex: 0 0 44px; font-size: 14px; border-top: 1px solid var(--rule); margin-top: 8px; }
+.legend { gap: 18px; color: var(--muted); }
+.legend i { display: inline-block; border-radius: 50%; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; background: #b9b6e6; box-shadow: 0 0 0 1px var(--indigo); }
+.legend .support i { background: var(--sunflower); }
+.legend .active i { background: #fff; box-shadow: 0 0 0 2px var(--bad); }
 #details { display: flex; align-items: center; min-width: 0; gap: 8px; white-space: nowrap; }
-#details strong { color: var(--text); }
+#details strong { color: var(--indigo); }
 #details #detail-links { color: var(--muted); }
-#focus { margin-left: auto; }
-#focus[aria-pressed=true] { border-color: var(--text); color: var(--text); }
-#workspace.focused :is(.masthead, #timeline) { display: none; }
-#workspace.focused { padding-top: 5px; }
-.error { color: #9b2219; }
-#status, .error { overflow-wrap: anywhere; }
+#focus { margin-left: auto; gap: 6px; }
+#focus svg { width: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; }
+#focus[aria-pressed=true] { background: var(--indigo); border-color: var(--indigo); color: var(--cream); }
+.error { color: var(--bad); }
 
 @media (max-width: 1140px) {
-  .masthead { flex-wrap: wrap; gap: 6px; }
-  .toolbar { order: 1; flex-basis: 100%; }
+  .masthead { flex-wrap: wrap; gap: 8px 12px; }
+  .toolbar { order: 1; flex-basis: 100%; flex-wrap: wrap; gap: 8px 16px; }
 }
 @media (max-width: 760px) {
-  #workspace { padding-inline: 4px; }
-  .toolbar { flex-wrap: wrap; gap: 8px; }
-  .layers { width: 100%; justify-content: space-evenly; gap: 4px; font-size: 12px; }
-  .track-head { flex-wrap: wrap; gap: 2px 6px; }
+  #workspace { padding-inline: 12px; }
+  .layers { width: 100%; justify-content: flex-start; gap: 6px 16px; flex-wrap: wrap; }
+  .track-head { flex-wrap: wrap; gap: 2px 8px; }
   .track-name { flex: 1; }
   .track-state { order: 1; flex-basis: 100%; overflow-x: auto; text-overflow: clip; scrollbar-width: thin; }
-  #tracks { grid-auto-rows: minmax(174px, 1fr); }
-  #readout { flex-basis: 46px; }
-  .legend { flex-wrap: wrap; gap: 1px 10px; }
+  #tracks { grid-auto-rows: minmax(190px, 1fr); }
+  #readout { flex-basis: 52px; }
+  .legend { flex-wrap: wrap; gap: 2px 12px; }
   #details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 6px; }
   #detail-links { overflow: hidden; text-overflow: ellipsis; }
+  #empty .lead { font-size: 18px; }
 }
 @media (max-width: 520px) {
-  h1 { font-size: 15px; }
-  h1 img { width: 24px; }
-  .toolbar > label { flex-direction: column; align-items: stretch; gap: 1px; font-size: 11px; }
-  select { width: 100%; font-size: 13px; }
-  #timeline { flex-wrap: wrap; gap: 5px; justify-content: space-between; }
+  .toolbar > label { flex-basis: 100%; max-width: none; }
+  #timeline { flex-wrap: wrap; gap: 6px; justify-content: space-between; }
   #scrub { flex-basis: 100%; order: 1; }
-  #time-range { font-size: 11px; }
-  #readout, .layers { font-size: 11px; }
-  .primary { padding: 6px; }
-  .primary span { display: none; }
+  #time-range { font-size: 13px; }
+  #readout, .layers label { font-size: 13px; }
+  .starters button { flex: 1 1 auto; }
 }
-.starters { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 1rem; }
-.starters button { font-size: 15px; padding: 7px 14px; }
-#example { font-weight: 650; color: var(--bg); background: var(--text); border-color: var(--text); }
-#record[aria-pressed=true] { color: var(--bg); background: #9b2219; border-color: #9b2219; }
-#credit { font-size: 12px; }
-#credit a { color: inherit; }
+/* The tool spans the window, so the header does too: the name lines up with the toolbar. */
+body > .top { max-width: none; }

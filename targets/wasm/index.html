@@ -1,60 +1,59 @@
-<!DOCTYPE HTML>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Olaf in your browser</title>
-	<meta name="description" content="Try Olaf, an acoustic fingerprinting system, in your browser: match a clip to a song, let it listen through your microphone, and see the peaks it keeps.">
-	<link rel="icon" href="inspector/olaf.svg">
-	<link rel="stylesheet" href="olaf_demo.css">
-	<style>
-		.demos { list-style: none; padding: 0; margin: 0 0 2.5em; display: grid; gap: 1.2em }
-		.demos li { border-top: 2px solid; padding-top: 1em }
-		.demos h2 { margin: 0 0 .3em; font-size: 1.5rem; letter-spacing: -.04em }
-		.demos p { margin: 0 0 .8em; max-width: 68ch }
-		.demos .button { display: inline-block; text-decoration: none }
-		.small { font-size: 14px; color: var(--muted); max-width: 72ch }
-	</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olaf in your browser · Casper Hildebrand</title>
+<meta name="description" content="Try Olaf, an audio fingerprinter, in your browser: match clips to a song, let it listen through your microphone, and watch the peaks it keeps.">
+<link rel="icon" href="inspector/olaf.svg">
+<link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="olaf_demo.css">
 </head>
 <body>
-<main>
-	<nav aria-label="Demos"><a class="brand" href="index.html" aria-current="page"><img src="inspector/olaf.svg" width="32" height="32" alt="">Olaf</a><a href="basic.html">Microphone</a><a href="spectrogram.html">Spectrogram</a><a href="test.html">Sample</a><a href="inspector/">Inspector</a><a href="resample.html">Resampler</a></nav>
-	<h1>Olaf in your browser</h1>
-	<p class="lead">Olaf recognises recordings. Give it a few seconds of sound and it tells you
-	which recording they came from, and where in it. These pages run
-	<a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of Olaf, compiled to
-	WebAssembly. Your audio never leaves your device.</p>
-
-	<ol class="demos">
-		<li>
-			<h2>See a match</h2>
-			<p>The fingerprint inspector loads a song, a noisy ten-second clip of it, and a clip
-			played 4% faster. It draws the peaks Olaf keeps, the fingerprints it builds from them,
-			and the ones that agree on where the clip starts. The faster clip only matches once you
-			switch the strategy to Robust. You can also record your own clip, or drop in any audio files.</p>
-			<a class="button" href="inspector/">Open the inspector</a>
-		</li>
-		<li>
-			<h2>Let it listen</h2>
-			<p>Olaf has one song compiled into this page. Open
-			<a href="1051039_34s-54s.mp3">this 20-second clip</a> on your phone, start listening
-			here, and play the clip near your computer. Olaf follows along and shows where in the
-			song you are.</p>
-			<a class="button" href="basic.html">Start the microphone match</a>
-		</li>
-		<li>
-			<h2>Watch the peaks</h2>
-			<p>A live spectrogram of your microphone, a file or the test clip, with the peaks
-			Olaf keeps marked in red. Clap, whistle or play music and see which points survive.</p>
-			<a class="button" href="spectrogram.html">Open the spectrogram</a>
-		</li>
-	</ol>
-
-	<p class="small">Olaf is by Joren Six (<a href="https://github.com/JorenSix/Olaf">JorenSix/Olaf</a>).
-	The Rust port gives the same results as Olaf's own C modules, value for value, on every test
-	case. The story of the port is in
-	<a href="https://blog.cashil.dev/posts/olaf-in-rust/">Rust didn't make it faster by itself</a>.
-	Source: <a href="https://github.com/CasHil/olaf-rs">CasHil/olaf-rs</a>, AGPL-3.0.</p>
+<div class="band">
+<a class="skip" href="#main">Skip to the demo</a>
+<header class="top"><a class="brand" href="./" aria-current="page">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="inspector/">Inspector</a><a href="basic.html">Listen</a><a href="spectrogram.html">Spectrogram</a><a href="https://blog.cashil.dev/posts/olaf-in-rust/">The post<span class="ext" aria-hidden="true">↗</span></a></nav></header>
+<script src="js/menu.js"></script>
+<div class="hero">
+<h1>Hear how a computer recognises a song</h1>
+<p class="lead">Olaf names a recording from a few seconds of sound, and tells you where in it you are. These demos run olaf-rs, the Rust port from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">my post</a>, in your browser. Nothing you play or record leaves your device.</p>
+<div class="actions"><a class="button" href="inspector/?example">Try the example</a><a class="button line" href="https://blog.cashil.dev/posts/olaf-in-rust/">Read the post</a></div>
+</div>
+</div>
+<main id="main">
+<section class="ideas" aria-labelledby="try">
+<h2 id="try">Three ways to try it</h2>
+<article class="idea has-fig">
+<div>
+<p class="when">Fingerprint inspector</p>
+<h3><a href="inspector/?example">See a match</a></h3>
+<p class="sub">Load a song and two clips of it: one buried in noise, one played 4% faster. Olaf marks the peaks it keeps, the fingerprints it builds from them, and the ones that agree on where each clip starts.</p>
+<div class="actions"><a class="button" href="inspector/?example">Open with the example</a><a class="text-link" href="inspector/">or use your own audio</a></div>
+</div>
+<figure><img src="inspector-example.webp" width="1200" height="636" alt="The inspector with the song and two clips. The noisy clip lines up 20 seconds into the song, the faster clip 35 seconds in." loading="lazy"><figcaption>The noisy clip lands 20 seconds into the song. The yellow peaks are the fingerprints that agree on it.</figcaption></figure>
+</article>
+<article class="idea">
+<div>
+<p class="when">Microphone match</p>
+<h3><a href="basic.html">Let it listen</a></h3>
+<p class="sub">Olaf has one song built into this page. Play a clip of it from your phone or your speakers, and it follows along through your microphone, showing where in the song you are.</p>
+<div class="actions"><a class="button line" href="basic.html">Start listening</a></div>
+</div>
+</article>
+<article class="idea">
+<div>
+<p class="when">Live spectrogram</p>
+<h3><a href="spectrogram.html">Watch the peaks</a></h3>
+<p class="sub">A live picture of your microphone or any audio file, with every peak Olaf keeps marked. Whistle, clap or play music and see which points survive.</p>
+<div class="actions"><a class="button line" href="spectrogram.html">Open the spectrogram</a></div>
+</div>
+</article>
+</section>
 </main>
+<footer class="foot">
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. Source under AGPL-3.0.</p>
+<p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a></p>
+</footer>
+
 </body>
 </html>

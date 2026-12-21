@@ -439,8 +439,9 @@ $("example").onclick = async () => {
 const MAX_RECORDING = 30;
 let recording = null, recordings = 0;
 function showRecording(text, active) {
-  $("record").textContent = text;
+  $("record").querySelector(".record-label").textContent = text;
   $("record").setAttribute("aria-pressed", String(active));
+  $("record-start").textContent = active ? text : "Record a clip";
 }
 async function toggleRecording() {
   if (recording) { recording.recorder.stop(); return; }
@@ -479,8 +480,9 @@ async function toggleRecording() {
 $("record").onclick = $("record-start").onclick = () => void toggleRecording();
 if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
   $("record").hidden = $("record-start").hidden = true;
-  $("record-start").previousElementSibling.hidden = true;
 }
+// olaf.cashil.dev links here with ?example to open the inspector with the example loaded.
+if (new URLSearchParams(location.search).has("example")) $("example").click();
 const workspace = $("workspace");
 workspace.ondragover = e => { e.preventDefault(); workspace.classList.add("dragging"); };
 workspace.ondragleave = e => { if (!workspace.contains(e.relatedTarget)) workspace.classList.remove("dragging"); };
