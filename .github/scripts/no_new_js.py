@@ -5,7 +5,7 @@ Copy of tooling/global-rules/no_new_js.py in CasHil/home: change it there first.
 
 Standalone (stdlib only), so every repo and machine can run the same file.
 
-  no_new_js.py                      Claude Code PreToolUse hook: reads the tool call
+  no_new_js.py [--exception TEXT]   Claude Code PreToolUse hook: reads the tool call
                                     on stdin, blocks a Write or shell command that
                                     creates a .js/.mjs/.cjs/.jsx file (exit 2)
   no_new_js.py --staged             pre-commit: fail on JS files added in the index
@@ -13,7 +13,8 @@ Standalone (stdlib only), so every repo and machine can run the same file.
 
 Existing JS files stay allowed: only new ones (added, or renamed to JS) fail.
 A file that really can't be TypeScript goes in `.allow-js` at the repo root:
-one glob per line, with a `# reason` comment above it.
+one glob per line, with a `# reason` comment above it. A repo with its own
+exception list passes `--exception "<what to do there>"` to the hook instead.
 """
 import fnmatch
 import json
@@ -34,7 +35,11 @@ def ts_name(path: str) -> str:
     return stem + TS_FOR.get(ext.lower(), ".ts")
 
 
-def guidance(paths: list[str]) -> str:
+ALLOW_HINT = (f"add the path to\n  {ALLOW_FILE} at the repo root with a `# reason` line above it, "
+              "in its own commit.")
+
+
+def guidance(paths: list[str], exception: str = ALLOW_HINT) -> str:
     lines = ["New JavaScript files are blocked. Write TypeScript instead:"]
     lines += [f"  {p}  ->  {ts_name(p)}" for p in paths]
     lines += [
@@ -45,8 +50,7 @@ def guidance(paths: list[str]) -> str:
         "- Config: most tools read a TypeScript config (vite.config.ts,",
         "  eslint.config.ts, vitest.config.ts, playwright.config.ts).",
         "- Browser code: write .ts and let the bundler or build step emit the JS.",
-        "- Only when the tool's docs say it can't load TypeScript: add the path to",
-        f"  {ALLOW_FILE} at the repo root with a `# reason` line above it, in its own commit.",
+        f"- Only when the tool's docs say it can't load TypeScript: {exception}",
     ]
     return "\n".join(lines)
 
@@ -108,7 +112,7 @@ def shell_targets(command: str) -> list[str]:
     return targets
 
 
-def hook() -> int:
+def hook(exception: str = ALLOW_HINT) -> int:
     try:
         call = json.load(sys.stdin)
     except json.JSONDecodeError:
@@ -125,7 +129,7 @@ def hook() -> int:
     new = [p for p in candidates if p and JS.search(p) and not (cwd / p).exists()]
     hits = blocked(new, repo_root(cwd))
     if hits:
-        print(guidance(hits), file=sys.stderr)
+        print(guidance(hits, exception), file=sys.stderr)
         return 2
     return 0
 
@@ -159,6 +163,8 @@ def main() -> int:
     argv = sys.argv[1:]
     if not argv:
         return hook()
+    if argv[0] == "--exception" and len(argv) == 2:
+        return hook(argv[1])
     if argv == ["--staged"]:
         return check(["--cached"])
     base, head = argv[0], (argv[1] if len(argv) > 1 else "HEAD")
