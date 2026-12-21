@@ -145,6 +145,26 @@ impl Settings {
         }
         c
     }
+
+    /// The lossy packing `olaf_pack` uses by default (olaf-next): library
+    /// indexes keep hops in units of two and leave out hashes stored more
+    /// than 3 times; compact indexes keep each hash once. Pairs stay exact.
+    #[must_use]
+    pub fn lossy(self) -> Lossy {
+        match self {
+            Settings::Esp32 => Lossy::default(),
+            Settings::Esp32Library => Lossy {
+                hash_drop: 0,
+                hop_shift: 1,
+                max_repeats: 3,
+            },
+            Settings::Esp32Compact => Lossy {
+                hash_drop: 0,
+                hop_shift: 1,
+                max_repeats: 1,
+            },
+        }
+    }
 }
 
 /// Keeps the bits of `value` selected by `mask`, packed to the low end
@@ -1017,6 +1037,22 @@ mod tests {
             let meta = db.find_meta_data(20).expect("stored");
             assert_eq!((meta.duration, meta.fingerprints), (2.0, 900));
         });
+    }
+
+    #[test]
+    fn default_lossy_packing_per_setting() {
+        assert_eq!(Settings::Esp32.lossy(), Lossy::default());
+        let library = Lossy {
+            hash_drop: 0,
+            hop_shift: 1,
+            max_repeats: 3,
+        };
+        assert_eq!(Settings::Esp32Library.lossy(), library);
+        let compact = Lossy {
+            max_repeats: 1,
+            ..library
+        };
+        assert_eq!(Settings::Esp32Compact.lossy(), compact);
     }
 
     #[test]

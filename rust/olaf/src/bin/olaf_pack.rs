@@ -82,19 +82,10 @@ fn store(args: &[String]) {
         Some("--exact") => (true, &args[1..]),
         _ => (false, args),
     };
-    let lossy = if exact || settings == Settings::Esp32 {
+    let lossy = if exact {
         Lossy::default()
     } else {
-        Lossy {
-            hash_drop: 0,
-            hop_shift: 1,
-            // A compact index keeps every hash once.
-            max_repeats: if settings == Settings::Esp32Compact {
-                1
-            } else {
-                3
-            },
-        }
+        settings.lossy()
     };
     if args.len() < 3 || args.len() % 2 == 0 {
         usage();
