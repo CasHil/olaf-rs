@@ -1,7 +1,9 @@
 # Browser demos
 
-Open the [demo panel](https://jorensix.github.io/Olaf/) in a modern browser.
-The audio stays on your device.
+Open the [demo site](https://olaf.cashil.dev/) in a modern browser. It runs the
+Rust modules of olaf-rs; upstream's C build is at
+[jorensix.github.io/Olaf](https://jorensix.github.io/Olaf/). The audio stays on
+your device.
 
 - **Microphone match** listens for the compiled reference. Allow microphone access.
 - **Live spectrogram** shows peaks from your microphone, a local file or the test excerpt.
@@ -10,7 +12,7 @@ The audio stays on your device.
 
 ## Fingerprint inspector
 
-Use WebGL2. Drop a reference and one or more excerpts. Change the reference or switch among the five desktop presets from the toolbar. Olaf analyzes the files in WebAssembly in a worker and keeps the audio in the browser.
+Use WebGL2. Drop a reference and one or more excerpts, select **Load the example** (a CC BY song, a noisy clip of it and a clip played 4% faster, which only matches under Robust), or select **Record** to add a clip from your microphone. Change the reference or switch among the five desktop presets from the toolbar. Olaf analyzes the files in WebAssembly in a worker and keeps the audio in the browser.
 
 The spectra share the available height and use the full width of the window. Select **Focus** or press **F** to hide the toolbar and timeline. Press **F** again to restore them. If the stack is too tall to read at once, scroll between tracks using the track headers or swipe vertically on a touchscreen.
 

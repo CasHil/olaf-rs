@@ -1,0 +1,10 @@
+// Cloudflare Worker that serves the browser demo site at olaf.cashil.dev,
+// static assets only. Deploy with rust/wasm/deploy_site.sh.
+{
+  "name": "olaf",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site"
+  },
+  "routes": [{ "pattern": "olaf.cashil.dev", "custom_domain": true }]
+}

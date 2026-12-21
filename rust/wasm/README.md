@@ -30,6 +30,15 @@ The toolchain and the `wasm32-unknown-unknown` target are pinned in
 `rust-toolchain.toml`. Then serve the repository root and open
 `targets/wasm/basic.html`, or run `node targets/wasm/olaf_wasm_test.mjs`.
 
+`rust/wasm/build_site.sh OUT_DIR` puts the pages of `targets/wasm` together with
+both Rust modules (this one and `rust/wasm-inspector`). `rust/wasm/deploy_site.sh`
+builds it into `rust/wasm/site` and deploys it with wrangler to the Cloudflare
+Worker in `wrangler.jsonc`, served at https://olaf.cashil.dev/
+(`--dry-run` checks it without deploying).
+`node targets/wasm/match_tracker_test.mjs OUT.wasm` checks how well the Listen and
+spectrogram pages follow the built-in recording (`js/match_tracker.js`) on the
+module's own match reports.
+
 ## Checking it against C
 
 `rust/bench/wasm_check.sh` builds the C module with

@@ -412,6 +412,77 @@ function addFiles(files) {
   if (copy.length) decodeQueue = decodeQueue.then(() => decode(copy)).catch(error => note(error.message));
 }
 $("files").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+
+const examples = [
+  ["vibe-ace.mp3", "Vibe Ace (reference).mp3"],
+  ["vibe-ace-noisy.mp3", "Vibe Ace, 20 s in, with noise.mp3"],
+  ["vibe-ace-faster.mp3", "Vibe Ace, 35 s in, 4% faster.mp3"],
+];
+$("example").onclick = async () => {
+  $("example").disabled = true;
+  try {
+    note("Downloading the example…");
+    const files = await Promise.all(examples.map(async ([path, name]) => {
+      const response = await fetch(new URL(`./examples/${path}`, import.meta.url));
+      if (!response.ok) throw Error(`Could not download ${path}.`);
+      return new File([await response.blob()], name, { type: "audio/mpeg" });
+    }));
+    $("credit").hidden = false;
+    addFiles(files);
+  } catch (error) {
+    note(error.message);
+  } finally {
+    $("example").disabled = false;
+  }
+};
+
+const MAX_RECORDING = 30;
+let recording = null, recordings = 0;
+function showRecording(text, active) {
+  $("record").querySelector(".record-label").textContent = text;
+  $("record").setAttribute("aria-pressed", String(active));
+  $("record-start").textContent = active ? text : "Record a clip";
+}
+async function toggleRecording() {
+  if (recording) { recording.recorder.stop(); return; }
+  let stream;
+  try {
+    // Olaf should hear the room as it is: no echo cancellation or noise gate.
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  } catch (error) {
+    note(`The microphone is not available: ${error.message}`);
+    return;
+  }
+  const recorder = new MediaRecorder(stream), chunks = [], started = performance.now();
+  const tick = () => {
+    const elapsed = (performance.now() - started) / 1000;
+    if (elapsed >= MAX_RECORDING) recorder.stop();
+    else showRecording(`Stop (${elapsed.toFixed(0)} s)`, true);
+  };
+  recording = { recorder, timer: setInterval(tick, 250) };
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    clearInterval(recording.timer);
+    recording = null;
+    for (const track of stream.getTracks()) track.stop();
+    showRecording("Record", false);
+    note("");
+    const type = recorder.mimeType || chunks[0]?.type || "audio/webm";
+    const extension = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+    if (chunks.length) addFiles([new File(chunks, `Recording ${++recordings}.${extension}`, { type })]);
+  };
+  recorder.start(1000);
+  note(`Recording from the microphone, up to ${MAX_RECORDING} s. Play a track out loud now, then press Stop.`);
+  tick();
+}
+$("record").onclick = $("record-start").onclick = () => void toggleRecording();
+if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+  $("record").hidden = $("record-start").hidden = true;
+}
+// olaf.cashil.dev links here with ?example to open the inspector with the example loaded.
+if (new URLSearchParams(location.search).has("example")) $("example").click();
 const workspace = $("workspace");
 workspace.ondragover = e => { e.preventDefault(); workspace.classList.add("dragging"); };
 workspace.ondragleave = e => { if (!workspace.contains(e.relatedTarget)) workspace.classList.remove("dragging"); };

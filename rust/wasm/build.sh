@@ -12,7 +12,9 @@
 # only the features Rust already emits for wasm32-unknown-unknown.
 # Needs node (npx fetches the pinned binaryen once), or WASM_OPT=path.
 set -euo pipefail
-out=$(realpath -m "${1:?usage: build.sh OUT.wasm [CRATE_DIR]}")
+out=${1:?usage: build.sh OUT.wasm [CRATE_DIR]}
+mkdir -p "$(dirname "$out")"
+out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")  # absolute; macOS realpath has no -m
 here=$(cd "$(dirname "$0")" && pwd)
 crate=$(cd "${2:-$here}" && pwd)
 name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$crate/Cargo.toml" | head -1 | tr - _)
