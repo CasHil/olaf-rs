@@ -64,7 +64,8 @@ class OlafProcessor extends AudioWorkletProcessor {
 		}
 
 		if (this.processCalls === 0) {
-			this.port.postMessage({ type: "status", message: "processing audio" });
+			//time: the audio context time of the first sample Olaf hears, stream time 0 of its matches
+			this.port.postMessage({ type: "status", message: "processing audio", time: currentTime });
 		}
 		this.processCalls++;
 

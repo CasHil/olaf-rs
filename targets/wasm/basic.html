@@ -30,19 +30,37 @@
 
 <div class="controls">
 <button id="toggle">Start listening</button>
+<label>Matcher <select id="matcher" aria-describedby="matcher_note">
+<option value="olaf" selected>Olaf</option>
+<option value="next">olaf-next (experimental)</option>
+<option value="both">Both, side by side</option>
+</select></label>
 <span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
 </div>
+<p class="note" id="matcher_note">olaf-next is the experimental version from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">the post</a>. It builds each fingerprint from three peaks instead of two and keeps a smaller index that rounds some detail away. On this one recording it tends to recognise the music about a second sooner and hold on to it through more noise. Its smaller index only pays off with hours of music. Pick <strong>Both</strong> to run the same sound through each.</p>
 
+<section class="panel-group" id="panel_olaf" aria-labelledby="title_olaf">
+<h2 class="panel-title" id="title_olaf">Olaf</h2>
 <div class="panel">
-<div class="stat"><div class="label">Position in the recording</div><div class="value"><span id="time">0.00</span><span class="unit">s</span></div></div>
-<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" id="count">&ndash;</div></div>
+<div class="stat"><div class="label">Position in the recording</div><div class="value"><span data-el="time">0.00</span><span class="unit">s</span></div></div>
+<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" data-el="count">&ndash;</div></div>
+<div class="stat"><div class="label">First match after</div><div class="value"><span data-el="first">&ndash;</span><span class="unit">s</span></div></div>
 </div>
+</section>
+<section class="panel-group" id="panel_next" aria-labelledby="title_next" hidden>
+<h2 class="panel-title" id="title_next">olaf-next</h2>
+<div class="panel">
+<div class="stat"><div class="label">Position in the recording</div><div class="value"><span data-el="time">0.00</span><span class="unit">s</span></div></div>
+<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" data-el="count">&ndash;</div></div>
+<div class="stat"><div class="label">First match after</div><div class="value"><span data-el="first">&ndash;</span><span class="unit">s</span></div></div>
+</div>
+</section>
 
 <p class="log-title">What Olaf hears</p>
 <div id="log" class="log"><div>Press “Start listening” to begin.</div></div>
 </main>
 <footer class="foot">
-<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. Source under AGPL-3.0.</p>
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the experimental matcher on this page, is meant to differ. Source under AGPL-3.0.</p>
 <p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a></p>
 </footer>
 
@@ -53,10 +71,25 @@
 	// Length of the built-in reference, listen/hungarian-dance-5.mp3 (listen/reference.h), in seconds.
 	const RECORDING_LENGTH = 30;
 
+	// The two matchers: Olaf (js/olaf.wasm, the exact port) and olaf-next (js/olaf-next.wasm,
+	// rust/wasm-next: triplets and a lossy packed index). Both hear the same microphone.
+	const MATCHERS = {
+		olaf: { name: "Olaf", wasm: "olaf.wasm", panel: document.getElementById("panel_olaf") },
+		next: { name: "olaf-next", wasm: "olaf-next.wasm", panel: document.getElementById("panel_next") },
+	};
+	for (const m of Object.values(MATCHERS)) {
+		m.tracker = new MatchTracker({ length: RECORDING_LENGTH });
+		m.delta = null; // reference time minus stream time of the followed match, or null
+		m.streamStart = 0; // audio context time of the matcher's stream time 0
+		m.lastLogged = null; // audio context time of the last match line
+		m.node = null;
+		for (const el of m.panel.querySelectorAll("[data-el]")) m[el.dataset.el] = el;
+	}
+
 	var audioContext = null;
 	var microphoneStream = null;
-	var reference_query_time_delta = null;
-	const tracker = new MatchTracker({ length: RECORDING_LENGTH });
+	var startedAt = 0; // audio context time when the selected matchers were connected
+	var active = [];
 
 	// Seeking needs HTTP range requests, which the host doesn't always answer, and then
 	// Chrome restarts the recording from 0. The clip is small, so load it whole and play
@@ -75,10 +108,9 @@
 	})();
 
 	const toggleButton = document.getElementById("toggle");
+	const matcherSelect = document.getElementById("matcher");
 	const badge = document.getElementById("badge");
 	const badgeText = document.getElementById("badge_text");
-	const timeEl = document.getElementById("time");
-	const countEl = document.getElementById("count");
 	const logEl = document.getElementById("log");
 
 	function log(message, cls) {
@@ -94,43 +126,69 @@
 		badgeText.textContent = text;
 	}
 
-	function updateMatch(match_info) {
+	function selected() {
+		const choice = matcherSelect.value;
+		return choice === "both" ? [MATCHERS.olaf, MATCHERS.next] : [MATCHERS[choice] ?? MATCHERS.olaf];
+	}
+
+	function showPanels() {
+		const shown = selected();
+		for (const m of Object.values(MATCHERS)) m.panel.hidden = !shown.includes(m);
+	}
+
+	function resetReadout(m) {
+		m.delta = null;
+		m.lastLogged = null;
+		m.tracker.reset();
+		m.time.textContent = (0).toFixed(2);
+		m.count.textContent = "–";
+		m.first.textContent = "–";
+	}
+
+	function updateBadge() {
+		if (audioContext == null) setBadge("", "idle");
+		else if (active.some((m) => m.delta !== null)) setBadge("match", "match found");
+		else setBadge("listening", "listening…");
+	}
+
+	function updateMatch(m, match_info) {
 		const found_match = match_info["query_time_start"];
 		const match_time = match_info["time"];
+		const prefix = active.length > 1 ? m.name + "  " : "";
 
 		// Follow the offset that most reports agree on (js/match_tracker.js), not the latest.
-		const followed = found_match ? tracker.add(match_info) : null;
+		const followed = found_match ? m.tracker.add(match_info) : null;
+		const was_following = m.delta !== null;
 		if (followed) {
 			const count = match_info["match_count"];
-			const estimated = (audioContext.currentTime + followed.delta).toFixed(2);
+			const estimated = (audioContext.currentTime - m.streamStart + followed.delta).toFixed(2);
 			const agrees = Math.abs(followed.delta - (match_info["reference_time_start"] - match_info["query_time_start"])) < 0.5;
-			reference_query_time_delta = followed.delta;
-			countEl.textContent = followed.match["match_count"];
-			if (agrees) log(match_time.toFixed(2) + " s  match: " + count + " fingerprints agree, " + estimated + " s into the recording", "ok");
+			m.delta = followed.delta;
+			m.count.textContent = followed.match["match_count"];
+			// One line per audio block: a block can report the same offset twice.
+			if (agrees && (m.lastLogged === null || match_time - m.lastLogged > 0.1)) {
+				m.lastLogged = match_time;
+				log(prefix + match_time.toFixed(2) + " s  match: " + count + " fingerprints agree, " + estimated + " s into the recording", "ok");
+			}
 		} else if (!found_match) {
-			reference_query_time_delta = null;
-			countEl.textContent = "–";
-			log(match_time.toFixed(2) + " s  no match yet");
+			m.delta = null;
+			m.count.textContent = "–";
+			log(prefix + match_time.toFixed(2) + " s  no match yet");
 		}
 
-		// state flipped from not following to following a match
-		if (reference_query_time_delta !== null && !badge.classList.contains("match")) {
-			setBadge("match", "match found");
-			showEstimatedTime();
+		if (m.delta !== null && !was_following) {
+			if (m.first.textContent === "–") m.first.textContent = (match_time - startedAt).toFixed(1);
+			showEstimatedTime(m);
 		}
-		// state flipped from following to no match
-		if (reference_query_time_delta === null && badge.classList.contains("match")) {
-			setBadge("listening", "listening…");
-			timeEl.textContent = (0).toFixed(2);
-		}
+		if (m.delta === null && was_following) m.time.textContent = (0).toFixed(2);
+		updateBadge();
 	}
 
 	// The offset can be exactly 0 (the recording played from its start), so null means no match.
-	function showEstimatedTime() {
-		if (reference_query_time_delta !== null && audioContext != null) {
-			const estimated_playing_time = audioContext.currentTime + reference_query_time_delta;
-			timeEl.textContent = estimated_playing_time.toFixed(2);
-			requestAnimationFrame(showEstimatedTime);
+	function showEstimatedTime(m) {
+		if (m.delta !== null && audioContext != null) {
+			m.time.textContent = (audioContext.currentTime - m.streamStart + m.delta).toFixed(2);
+			requestAnimationFrame(() => showEstimatedTime(m));
 		}
 	}
 
@@ -143,13 +201,53 @@
 		if (audioContext != null) audioContext.close();
 		microphoneStream = null;
 		audioContext = null;
-		reference_query_time_delta = null;
-		tracker.reset();
+		generation++;
+		for (const m of Object.values(MATCHERS)) m.node = null;
+		active = [];
+		for (const m of Object.values(MATCHERS)) resetReadout(m);
 		toggleButton.textContent = "Start listening";
 		setBadge("", "idle");
-		timeEl.textContent = (0).toFixed(2);
-		countEl.textContent = "–";
 		log("stopped");
+	}
+
+	// Connects the selected matchers to the microphone, replacing the ones that run.
+	let generation = 0;
+	async function connectMatchers() {
+		const context = audioContext, microphone = context.microphone, current = ++generation;
+		for (const m of Object.values(MATCHERS)) {
+			if (m.node) {
+				m.node.port.onmessage = null;
+				m.node.disconnect();
+				m.node = null;
+			}
+			resetReadout(m);
+		}
+		active = selected();
+		startedAt = context.currentTime;
+		try {
+			for (const m of active) {
+				const node = await createOlafNode(context, { wasm: m.wasm });
+				if (current !== generation) return; // stopped or switched meanwhile
+				m.node = node;
+				microphone.connect(node);
+				node.port.onmessage = (event) => {
+					const data = event.data;
+					if (data.type === "status") {
+						if (data.time !== undefined) m.streamStart = data.time;
+						log("[" + m.name + "] " + (data.error || data.message), data.error ? "err" : undefined);
+						return;
+					}
+					data["time"] = context.currentTime;
+					updateMatch(m, data);
+				};
+			}
+			log("listening with " + active.map((m) => m.name).join(" and "));
+			updateBadge();
+		} catch (err) {
+			if (current !== generation) return;
+			log("could not load the fingerprint worklet: " + err, "err");
+			stopAudio();
+		}
 	}
 
 	function startAudio() {
@@ -159,29 +257,11 @@
 		navigator.mediaDevices.getUserMedia({ audio: constraints, video: false }).then(stream => {
 			microphoneStream = stream;
 			audioContext = new AudioContext();
-			const microphone = audioContext.createMediaStreamSource(stream);
-
+			audioContext.microphone = audioContext.createMediaStreamSource(stream);
 			log("audio context at " + audioContext.sampleRate + "Hz, resampled to 16kHz");
-
-			createOlafNode(audioContext).then((olafWorkletNode) => {
-				microphone.connect(olafWorkletNode);
-
-				olafWorkletNode.port.onmessage = (event) => {
-					const data = event.data;
-					if (data.type === "status") {
-						log("[worklet] " + (data.error || data.message), data.error ? "err" : undefined);
-						return;
-					}
-					data["time"] = audioContext.currentTime;
-					updateMatch(data);
-				};
-
-				toggleButton.textContent = "Stop";
-				setBadge("listening", "listening…");
-			}).catch(err => {
-				log("could not load the fingerprint worklet: " + err, "err");
-				stopAudio();
-			});
+			toggleButton.textContent = "Stop";
+			setBadge("listening", "listening…");
+			connectMatchers();
 		}).catch(err => {
 			log("microphone access is required: " + err, "err");
 			setBadge("", "idle");
@@ -192,6 +272,12 @@
 		if (audioContext == null) startAudio();
 		else stopAudio();
 	});
+
+	matcherSelect.addEventListener("change", () => {
+		showPanels();
+		if (audioContext != null) connectMatchers();
+	});
+	showPanels();
 </script>
 </body>
 </html>
