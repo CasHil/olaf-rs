@@ -23,7 +23,7 @@
 <ol class="steps">
 <li><p>Press <strong>Start listening</strong> below and allow the microphone.</p></li>
 <li><div><p>Play the recording below from your speakers, or open <a href="listen/hungarian-dance-5.mp3">the recording</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
-<audio controls preload="metadata" src="listen/hungarian-dance-5.mp3"></audio>
+<audio id="player" controls preload="metadata" src="listen/hungarian-dance-5.mp3"></audio>
 <p class="note">Hungarian Dance No. 5 by Johannes Brahms, played by the US Army Strings, <a href="https://musopen.org/music/43805-hungarian-dance-no-5-in-f-sharp-minor-woo-1-string-orchestra-arr/">from Musopen</a>, public domain. The first 30 seconds.</p></div></li>
 <li><p>After a few seconds Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too.</p></li>
 </ol>
@@ -57,6 +57,22 @@
 	var microphoneStream = null;
 	var reference_query_time_delta = null;
 	const tracker = new MatchTracker({ length: RECORDING_LENGTH });
+
+	// Seeking needs HTTP range requests, which the host doesn't always answer, and then
+	// Chrome restarts the recording from 0. The clip is small, so load it whole and play
+	// it from memory, keeping the position if someone already pressed play.
+	(async () => {
+		const player = document.getElementById("player");
+		try {
+			const response = await fetch(player.getAttribute("src"));
+			if (!response.ok) return;
+			const url = URL.createObjectURL(await response.blob());
+			const time = player.currentTime, playing = !player.paused;
+			player.src = url;
+			player.currentTime = time;
+			if (playing) player.play().catch(() => {});
+		} catch (e) { /* keep streaming from the server */ }
+	})();
 
 	const toggleButton = document.getElementById("toggle");
 	const badge = document.getElementById("badge");
