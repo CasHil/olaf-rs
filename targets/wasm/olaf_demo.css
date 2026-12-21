@@ -26,9 +26,10 @@ nav {
   font-size: 14px;
   font-weight: bold;
 }
-nav strong { display: flex; align-items: center; gap: .4em; margin-right: auto; font-size: 20px; letter-spacing: -.05em; line-height: 1 }
+nav .brand { display: flex; align-items: center; gap: .4em; margin-right: auto; font-size: 20px; letter-spacing: -.05em; line-height: 1 }
 nav a { text-decoration: none }
 nav a:hover, nav [aria-current] { text-decoration: underline }
+nav .brand:hover { text-decoration: none }
 h1 { margin: .85em 0 .4em; font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.055em; line-height: 1 }
 .lead { margin: 0 0 2em; max-width: 72ch }
 .controls, .panel { display: flex; flex-wrap: wrap; align-items: center; gap: 1em; margin-bottom: 1.5em }
@@ -77,5 +78,5 @@ button:active, .button:active { transform: translateY(2px); box-shadow: none }
 @media (max-width: 550px) {
   main { margin-top: 1rem }
   nav { gap: .7em; font-size: 12px }
-  nav strong { width: 100% }
+  nav .brand { width: 100% }
 }

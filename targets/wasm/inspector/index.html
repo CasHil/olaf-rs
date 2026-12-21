@@ -10,7 +10,7 @@
   <main id="workspace" aria-label="Audio comparison">
     <header class="masthead">
       <h1>
-        <img src="olaf.svg" width="30" height="30" alt="Olaf">
+        <a href="../index.html" title="All demos"><img src="olaf.svg" width="30" height="30" alt="Olaf"></a>
         Fingerprint inspector
       </h1>
       <div class="toolbar">
@@ -28,6 +28,7 @@
           <label><input id="log" type="checkbox" checked> Log frequency</label>
         </div>
       </div>
+      <button id="record" aria-pressed="false" title="Record a clip with your microphone">Record</button>
       <label class="primary"><span aria-hidden="true">+</span> Add audio files<input id="files" type="file" accept="audio/*,.wav,.flac,.mp3,.ogg,.m4a,.opus" multiple></label>
     </header>
     <div id="timeline" hidden>
@@ -45,8 +46,10 @@
     <div id="empty">
       <strong>Drop audio files here</strong>
       <p>Use a reference and one or more excerpts. Audio stays in this browser.</p>
+      <p class="starters"><button id="example">Load the example</button> <span>or</span> <button id="record-start">Record a clip</button></p>
       <p id="strategy"></p>
     </div>
+    <p id="credit" hidden>Example music: <a href="https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/Vibe_Ace" rel="noopener">Vibe Ace</a> by Kevin MacLeod, <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">CC BY 3.0</a>. The noisy and faster clips are edits of it. The faster clip only matches under Robust.</p>
     <div id="tracks"></div>
     <footer id="readout" hidden>
       <div class="legend" id="legend">

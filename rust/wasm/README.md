@@ -30,6 +30,11 @@ The toolchain and the `wasm32-unknown-unknown` target are pinned in
 `rust-toolchain.toml`. Then serve the repository root and open
 `targets/wasm/basic.html`, or run `node targets/wasm/olaf_wasm_test.mjs`.
 
+`rust/wasm/build_site.sh OUT_DIR` puts the pages of `targets/wasm` together with
+both Rust modules (this one and `rust/wasm-inspector`). The `site.yml` workflow
+runs it on every change to `master` and publishes the result to GitHub Pages,
+at https://olaf.cashil.dev/.
+
 ## Checking it against C
 
 `rust/bench/wasm_check.sh` builds the C module with

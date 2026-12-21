@@ -1,0 +1,52 @@
+name: Demo site
+
+# Builds the browser demos with the Rust modules (rust/wasm/build_site.sh)
+# and publishes them to GitHub Pages, served at olaf.cashil.dev. Pull
+# requests only build. Upstream's documentation workflow (pages.yml) runs on
+# `main`, which this repository doesn't have, so it never deploys here.
+on:
+  push:
+    branches: [ master ]
+    paths: [ "targets/wasm/**", "rust/wasm/**", "rust/wasm-inspector/**", "rust/olaf/**", ".github/workflows/site.yml" ]
+  pull_request:
+    paths: [ "targets/wasm/**", "rust/wasm/**", "rust/wasm-inspector/**", "rust/olaf/**", ".github/workflows/site.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build the site
+        run: |
+          for crate in wasm wasm-inspector; do
+            (cd "rust/$crate" && rustup toolchain install)
+          done
+          rust/wasm/build_site.sh site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

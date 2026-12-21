@@ -136,3 +136,9 @@ input { accent-color: var(--text); margin: 0; }
   .primary { padding: 6px; }
   .primary span { display: none; }
 }
+.starters { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 1rem; }
+.starters button { font-size: 15px; padding: 7px 14px; }
+#example { font-weight: 650; color: var(--bg); background: var(--text); border-color: var(--text); }
+#record[aria-pressed=true] { color: var(--bg); background: #9b2219; border-color: #9b2219; }
+#credit { font-size: 12px; }
+#credit a { color: inherit; }
