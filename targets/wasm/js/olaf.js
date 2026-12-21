@@ -1,10 +1,12 @@
 // Creates the Olaf AudioWorklet node. The wasm module is fetched here, on the
 // main thread (worklets cannot fetch), and handed to the processor. With
 // visualize the node also posts spectra and event points (see olaf_processor.js).
-export async function createOlafNode(audioContext, { visualize = false } = {}) {
+// wasm names another module next to this file with the same exports, such as
+// olaf-next.wasm on the demo site (rust/wasm-next).
+export async function createOlafNode(audioContext, { visualize = false, wasm = "olaf.wasm" } = {}) {
 	const [wasmBytes] = await Promise.all([
-		fetch(new URL("olaf.wasm", import.meta.url)).then((response) => {
-			if (!response.ok) throw new Error("fetching olaf.wasm failed: " + response.status + " (run `zig build web`)");
+		fetch(new URL(wasm, import.meta.url)).then((response) => {
+			if (!response.ok) throw new Error("fetching " + wasm + " failed: " + response.status + " (run `zig build web`)");
 			return response.arrayBuffer();
 		}),
 		audioContext.audioWorklet.addModule(new URL("olaf_processor.js", import.meta.url).href),

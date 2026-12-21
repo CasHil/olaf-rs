@@ -1,0 +1,33 @@
+[package]
+name = "olaf-next-wasm"
+version = "0.2.0-next.1"
+edition = "2021"
+description = "olaf-next.wasm for the demo site: olaf.wasm's exports, matching against an olaf-next packed index"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Its own workspace: it builds for wasm32-unknown-unknown, with the olaf
+# crate's std feature off.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# olaf-next (the lossy packed index) is an experimental pre-release that
+# stays off master, so this module takes the olaf crate from its tag.
+olaf = { git = "https://github.com/CasHil/olaf-rs", tag = "olaf-rs-v0.2.0-next.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"

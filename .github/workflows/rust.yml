@@ -37,6 +37,7 @@ jobs:
     outputs:
       cli: ${{ steps.filter.outputs.cli }}
       wasm: ${{ steps.filter.outputs.wasm }}
+      wasm_next: ${{ steps.filter.outputs.wasm_next }}
       inspector: ${{ steps.filter.outputs.inspector }}
       esp32: ${{ steps.filter.outputs.esp32 }}
     steps:
@@ -67,6 +68,14 @@ jobs:
               - *core
               - 'rust/wasm/**'
               - 'targets/wasm/**'
+            wasm_next:
+              - '.github/workflows/rust.yml'
+              - 'rust/wasm-next/**'
+              - 'rust/wasm/src/exports.rs'
+              - 'rust/wasm/build.sh'
+              - 'targets/wasm/js/olaf_wasm.js'
+              - 'targets/wasm/listen/**'
+              - 'targets/wasm/olaf_next_test.ts'
             inspector:
               - *core
               - 'rust/wasm-inspector/**'
@@ -440,6 +449,37 @@ jobs:
         env:
           ZIG: python3 -m ziglang
         run: ../bench/wasm_check.sh
+
+  # The demo site's olaf-next module: the olaf crate from the experimental
+  # pre-release tag, matching against its packed index of the Listen page's
+  # recording.
+  wasm-next:
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.wasm_next != 'false' }}
+    defaults:
+      run:
+        working-directory: rust/wasm-next
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: rustup toolchain install  # the version and target pinned in rust-toolchain.toml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/wasm-next
+      - name: Clippy, host and wasm32
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked
+      - name: olaf-next.wasm recognises the recording through noise
+        run: |
+          ../wasm/build.sh "$RUNNER_TEMP/olaf-next.wasm" .
+          node ../../targets/wasm/olaf_next_test.ts "$RUNNER_TEMP/olaf-next.wasm"
 
   # The Gabor backend: every spectrum, peak, fingerprint, cache file and
   # query result of the gabor-pair, gabor-triplet and robust presets compared
