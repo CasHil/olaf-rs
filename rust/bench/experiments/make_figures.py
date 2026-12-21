@@ -308,12 +308,13 @@ s.save("5-speed", "; ".join(f"{l}: {r}x" for l, r in kept) + "; not kept: " +
 day = [
     ("Lossless library index", 5.65, 237, 90.0, 88.1, False),
     ("Fewer fingerprints (20 per frame)", 2.98, 155, 82.5, 81.4, False),
-    ("Drop hashes stored over 3 times", 2.99, 100, 83.1, 81.9, True),
+    ("Drop hashes stored over 3 times", 2.99, 100, 83.1, 81.9, False),
     ("Also keep only noise-proof ones", 2.50, 95, 85.3, 79.7, False),
+    ("Each hash once, match on 3 (compact)", 2.42, 70, 85.8, 83.9, True),
 ]
 LW, X0, FW, X1, RW = 250, 262, 200, 262 + 200 + 70, 150
 X2 = X1 + RW + 70
-s = Svg(X2 + 170, "24 hours of music fit a 4 MB ESP32 with a leaner index; leaving out hashes stored too often saves a third of the RAM",
+s = Svg(X2 + 170, "24 hours of music fit a 4 MB ESP32 best when the index keeps each hash once and matches on less evidence",
         "Index of 24 hours of music (olaf-next). Flash against what a 4 MB board leaves for the index "
         "(about 3.8 MB), matcher RAM against the 192 KiB heap, and recall on two sets of clips.")
 y = s.top + 22

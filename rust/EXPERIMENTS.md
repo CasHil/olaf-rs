@@ -79,7 +79,7 @@ can say.
 
 ## 5. olaf-next: a day of music on a 4 MB board
 
-![24 hours of music fit a 4 MB ESP32 with a leaner index; leaving out hashes stored too often saves a third of the RAM](bench/experiments/figures/6-a-day-on-a-board.svg)
+![24 hours of music fit a 4 MB ESP32 best when the index keeps each hash once and matches on less evidence](bench/experiments/figures/6-a-day-on-a-board.svg)
 
 Once the fingerprint method could change too (olaf-next only), three ideas
 were measured:
@@ -100,8 +100,28 @@ were measured:
   87%), but it lifts noise in quiet bands too: overall recall fell to
   89-91% at the same flash, and to 65% with full whitening.
 
-Lesson: a 4 MB board holds a day of music only by storing less; what to
-leave out is the hashes that are common, not the ones that look fragile.
+Then the settings were tuned again on top of that:
+
+- **Keep each hash once, and match on 3 fingerprints instead of 5** (kept
+  as `olaf_pack store --compact`). Without look-alike hashes, a match
+  count of 4 or even 3 no longer brings false alarms, so the evidence a
+  match needs can drop. At 12 hours: 1.70 MB and 75 KiB for 90.3% recall
+  (held-out 87.5%), against 2.48 MB, 103 KiB and 91.7% (89.7%). At 24
+  hours it is the best fit for a 4 MB board: 2.42 MB, 70 KiB, 85.8%
+  (83.9%), no false alarms.
+- Stored hashes over 2 times with a match count of 4: 2.26 MB, 87 KiB,
+  91.9% but 89.2% held-out. Not better than either mode.
+- Search range 4, keeping candidates 5 s, time span 45 and spending the
+  freed flash on more fingerprints: no gain.
+- In compact mode, more query fingerprints (120 or 150 a block), peak
+  reuse, the gap between answers and more index fingerprints: no gain.
+  120 answered 0.8 s sooner on the tuning clips, but not on held-out clips
+  or at 24 hours. A match count of 2 found 1 point more and raised 13
+  false alarms in 192 clips.
+
+Lesson: a 4 MB board holds a day of music only by storing less, and what
+to leave out is the hashes that are common, not the ones that look
+fragile. Once they are gone, a match needs less evidence.
 
 ## 6. Speed: removing work beat compiler tricks
 
@@ -225,4 +245,9 @@ flash.
 | The same, hashes stored over 1, 2, 4, 6 or 10 times left out | 1.70 to 2.75 MB | 88.6 to 92.2%, 75 to 146 KiB | 0 | 3 is the knee |
 | Only noise-proof fingerprints (2 damaged copies), 12 h | 1.30 to 2.91 MB | 87.8 to 91.7% | 0 to 1 | no: +3 points at equal flash on tuning clips, -2 held-out |
 | Whitened spectrum (running average, power 0.3 to 1) | 2.81 to 4.56 MB | 54.7 to 90.8%, speaker case up to 86.7% | 0 | no |
+| Compact: each hash once, match count 3, 12 h | 1.70 MB | 90.3% (held-out 87.5%), 75 KiB RAM | 0 | yes, `--compact` in olaf-next |
+| Compact, 24 h | 2.42 MB | 85.8% (held-out 83.9%), 70 KiB RAM | 0 | yes |
+| Hashes over 2 left out, match count 4, 12 h | 2.26 MB | 91.9% (held-out 89.2%), 87 KiB | 0 | no |
+| Compact plus 120 or 150 query fingerprints, peak reuse 2 or 4, answer gap 0 to 3 s, 60 index fingerprints | 1.70 to 1.90 MB | 87.8 to 90.6% (held-out 87.8%) | 0 to 2 | no |
+| Compact, match count 2 | 1.70 MB | 91.4% | 13 | no |
 | 24 h: lossless / 20 per frame / over-3 left out / plus noise-proof | 5.65 / 2.98 / 2.99 / 2.50 MB | 90.0 / 82.5 / 83.1 / 85.3% (held-out 88.1 / 81.4 / 81.9 / 79.7%) | 0 | over-3 left out |
