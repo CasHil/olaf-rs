@@ -32,7 +32,7 @@
 
 <div class="controls">
 <button id="mic">Use the microphone</button>
-<button id="query" class="secondary">Play the test clip</button>
+<button id="query" class="secondary">Play the built-in recording</button>
 <label class="button line">Play a file…<input type="file" id="file" accept="audio/*"></label>
 <button id="stop" class="secondary">Stop</button>
 <span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
@@ -72,8 +72,8 @@
 	import { OlafSpectrogram } from "./js/olaf_spectrogram.js";
 	import { MatchTracker } from "./js/match_tracker.js";
 
-	// The built-in reference is the 20 s recording 1051039_34s-54s.mp3.
-	const tracker = new MatchTracker({ length: 20.1 });
+	// The built-in reference is the 30 s recording listen/hungarian-dance-5.mp3.
+	const tracker = new MatchTracker({ length: 30 });
 
 	// State an automated check (chrome devtools MCP) reads via evaluate_script
 	window.__olaf_matches = [];
@@ -198,9 +198,9 @@
 	}));
 
 	$("query").addEventListener("click", guard(async () => {
-		const response = await fetch("./1051039_34s-54s.mp3");
-		if (!response.ok) throw new Error("fetching the bundled test query failed: " + response.status);
-		await playBuffer("playing test query…", await response.arrayBuffer());
+		const response = await fetch("./listen/hungarian-dance-5.mp3");
+		if (!response.ok) throw new Error("fetching the built-in recording failed: " + response.status);
+		await playBuffer("playing the built-in recording…", await response.arrayBuffer());
 	}));
 
 	$("file").addEventListener("change", guard(async () => {
