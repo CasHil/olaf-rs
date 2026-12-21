@@ -18,4 +18,3 @@ cp -r "$web/js" "$web/inspector" "$out"/
 rm "$out/inspector/examples/make.sh"
 "$here/build.sh" "$out/js/olaf.wasm"
 "$here/build.sh" "$out/inspector/olaf-inspector.wasm" "$root/rust/wasm-inspector"
-touch "$out/.nojekyll"

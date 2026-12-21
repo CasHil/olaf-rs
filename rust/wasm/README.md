@@ -31,9 +31,10 @@ The toolchain and the `wasm32-unknown-unknown` target are pinned in
 `targets/wasm/basic.html`, or run `node targets/wasm/olaf_wasm_test.mjs`.
 
 `rust/wasm/build_site.sh OUT_DIR` puts the pages of `targets/wasm` together with
-both Rust modules (this one and `rust/wasm-inspector`). The `site.yml` workflow
-runs it on every change to `master` and publishes the result to GitHub Pages,
-at https://olaf.cashil.dev/.
+both Rust modules (this one and `rust/wasm-inspector`). `rust/wasm/deploy_site.sh`
+builds it into `rust/wasm/site` and deploys it with wrangler to the Cloudflare
+Worker in `wrangler.jsonc`, served at https://olaf.cashil.dev/
+(`--dry-run` checks it without deploying).
 
 ## Checking it against C
 
