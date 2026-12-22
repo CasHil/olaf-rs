@@ -2,14 +2,14 @@
 
 Paths below use `$DATASETS` for the local dataset root.
 
-Run the deterministic test with `python3 tests/gabor_streaming.py zig-out/bin/olaf`.
+Run the deterministic test with `python3 support/test/gabor_streaming.py zig-out/bin/olaf`.
 It uses an isolated home, seeded PCM and the WAV demuxer as a stand-in for a
 microphone. No physical capture device is used. To also index a long reference,
 allow at least 64 KB of temporary PCM per second of source audio plus space for
 the index and temporary fingerprint cache.
 
 ```sh
-python3 tests/gabor_streaming.py zig-out/bin/olaf --full \
+python3 support/test/gabor_streaming.py zig-out/bin/olaf --full \
   --source $DATASETS/dataset-longaudio/0044324.mp3
 ```
 
