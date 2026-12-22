@@ -1045,3 +1045,33 @@ pub static HAMMING_1024: [f32; 1024] = [
     0.08000867630758934,
     0.0800000000000000,
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::HAMMING_1024;
+
+    fn max_err(denominator: f64) -> f64 {
+        HAMMING_1024
+            .iter()
+            .enumerate()
+            .map(|(n, &w)| {
+                let x = 2.0 * core::f64::consts::PI * n as f64 / denominator;
+                (f64::from(w) - (0.54 - 0.46 * x.cos())).abs()
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn table_is_the_symmetric_hamming_window() {
+        assert!(max_err(1023.0) < 1e-6);
+    }
+
+    #[test]
+    fn table_is_symmetric_and_ends_at_the_hamming_floor() {
+        for n in 0..HAMMING_1024.len() / 2 {
+            assert_eq!(HAMMING_1024[n], HAMMING_1024[1023 - n], "index {n}");
+        }
+        assert!((HAMMING_1024[0] - 0.08).abs() < 1e-6);
+        assert!(HAMMING_1024[511] > 0.99 && HAMMING_1024[511] <= 1.0);
+    }
+}
