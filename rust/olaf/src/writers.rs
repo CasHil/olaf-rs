@@ -421,6 +421,6 @@ mod tests {
         store_cached(&mut db, &Config::default_desktop(), "/nonexistent/olaf.csv");
         assert_eq!(db.meta.len(), 1);
         assert_eq!(db.meta[0].1.fingerprints, 0);
-        assert_eq!(db.meta[0].1.duration, 0.0);
+        assert!(db.meta[0].1.duration.abs() < 1e-6);
     }
 }
