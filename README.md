@@ -98,9 +98,9 @@ binary sizes on 0.2.0. C is built the way upstream builds it, with
 In short: against C as upstream builds it, the engine needs 44 to 46% less
 time on one core and indexes 6.3x faster on four, where C uses one. That lead
 holds up to 4 hours of audio. The desktop CLI indexes 1.9x faster with both on
-four threads. On one thread it queries in 0.85x the time, and the differences
-for indexing (0.93x) and for a single short query (49 ms against 45 ms) are
-within the variation between runs. The browser module takes 0.91x C's time.
+four threads. On one thread it queries in 0.85x the time and indexes in 0.93x,
+a lead smaller than the spread between runs. A single short query (49 ms
+against 45 ms) shows no measurable difference. The browser module takes 0.91x C's time.
 The cost is bigger small binaries, since Rust links its standard library
 statically. Memory use is about the same.
 
