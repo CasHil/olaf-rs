@@ -132,3 +132,74 @@ pub fn eprint_line(args: std::fmt::Arguments<'_>) {
         None => eprintln!("{args}"),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capture_collects_stdout_and_stderr_separately() {
+        let (value, got) = capture(|| {
+            crate::cprint!("a{}", 1);
+            write_bytes(b"\xff-raw");
+            write_stderr(b"err1;");
+            eprint_line(format_args!("line {}", 2));
+            crate::ceprintln!("diag");
+            7
+        });
+        assert_eq!(value, 7);
+        assert_eq!(got.stdout, b"a1\xff-raw");
+        assert_eq!(got.stderr, "err1;line 2\ndiag\n");
+    }
+
+    #[test]
+    fn capture_is_empty_when_nothing_is_written() {
+        let ((), got) = capture(|| {});
+        assert!(got.stdout.is_empty());
+        assert!(got.stderr.is_empty());
+    }
+
+    #[test]
+    fn nested_capture_restores_the_outer_capture() {
+        let ((), outer) = capture(|| {
+            crate::cprint!("before ");
+            let ((), inner) = capture(|| crate::cprint!("inner"));
+            assert_eq!(inner.stdout, b"inner");
+            crate::cprint!("after");
+        });
+        assert_eq!(outer.stdout, b"before after");
+    }
+
+    #[test]
+    fn capture_ends_with_the_closure() {
+        let ((), _) = capture(|| crate::cprint!("x"));
+        // No capture is active now, so a second one starts empty.
+        let ((), again) = capture(|| {});
+        assert!(again.stdout.is_empty());
+        assert!(CAPTURE.with(|c| c.borrow().is_none()));
+    }
+
+    #[test]
+    fn captures_are_per_thread() {
+        let ((), got) = capture(|| {
+            let ((), other) = std::thread::spawn(|| capture(|| crate::cprint!("worker")))
+                .join()
+                .unwrap();
+            assert_eq!(other.stdout, b"worker");
+            crate::cprint!("main");
+        });
+        assert_eq!(got.stdout, b"main");
+    }
+
+    #[test]
+    fn emit_writes_captured_output_to_the_enclosing_capture() {
+        let ((), outer) = capture(|| {
+            let ((), inner) = capture(|| {
+                crate::cprint!("hello");
+                eprint_line(format_args!("warn"));
+            });
+            inner.emit();
+        });
+        assert_eq!(outer.stdout, b"hello");
+    }
+}
