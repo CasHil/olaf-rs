@@ -284,3 +284,143 @@ pub fn store_cached(db: &mut impl Store, config: &Config, csv_filename: &str) {
     let duration = last_t1 as f32 * seconds_per_block;
     db.store_meta_data(id as u32, &Metadata::new(duration, counter, b"(null)"));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fp(t1: i32) -> Fingerprint {
+        Fingerprint {
+            frequency_bin1: 10,
+            time_index1: t1,
+            magnitude1: 1.5,
+            frequency_bin2: 20,
+            time_index2: t1 + 3,
+            magnitude2: 2.0,
+            frequency_bin3: 15,
+            time_index3: t1 + 5,
+            magnitude3: 0.25,
+        }
+    }
+
+    #[derive(Default)]
+    struct Recorder {
+        stores: Vec<(Vec<u64>, Vec<u64>)>,
+        meta: Vec<(u32, Metadata)>,
+    }
+
+    impl Store for Recorder {
+        fn store(&mut self, keys: &[u64], values: &[u64]) {
+            self.stores.push((keys.to_vec(), values.to_vec()));
+        }
+        fn store_meta_data(&mut self, id: u32, meta: &Metadata) {
+            self.meta.push((id, meta.clone()));
+        }
+    }
+
+    #[test]
+    fn strtoull_follows_c() {
+        assert_eq!(strtoull(b"  \t42, rest"), 42);
+        assert_eq!(strtoull(b"+7"), 7);
+        assert_eq!(strtoull(b"-1"), u64::MAX);
+        assert_eq!(strtoull(b"18446744073709551615"), u64::MAX);
+        assert_eq!(strtoull(b"18446744073709551616"), u64::MAX);
+        assert_eq!(strtoull(b"abc"), 0);
+        assert_eq!(strtoull(b""), 0);
+    }
+
+    #[test]
+    fn fgets_splits_lines_and_long_chunks() {
+        let mut data = b"one\ntwo\n".to_vec();
+        data.extend(std::iter::repeat_n(b'x', MAX_LINE_LEN + 10));
+        let mut reader = std::io::Cursor::new(data);
+        let mut line = Vec::new();
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line, b"one\n");
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line, b"two\n");
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line.len(), MAX_LINE_LEN - 1);
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line.len(), 11);
+        assert!(!fgets(&mut reader, &mut line));
+    }
+
+    #[test]
+    fn postings_pack_time_and_id() {
+        let (mut keys, mut values) = (Vec::new(), Vec::new());
+        let prints = [fp(7), fp(9)];
+        postings(3, &prints, &mut keys, &mut values);
+        assert_eq!(keys, vec![hash(&prints[0]), hash(&prints[1])]);
+        assert_eq!(values, vec![(7u64 << 32) + 3, (9u64 << 32) + 3]);
+    }
+
+    #[test]
+    fn csv_output_has_header_and_one_line_per_print() {
+        let mut out = Vec::new();
+        write_header_to(&mut out).unwrap();
+        write_fingerprints_to(&mut out, &[fp(7)]).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next(),
+            Some("fp_hash, t1, f1, m1, t2, f2, m2, t3, f3, m3")
+        );
+        let expected = format!(
+            "{}, 7, 10, 1.500000, 10, 20, 2.000000, 12, 15, 0.250000",
+            hash(&fp(7))
+        );
+        assert_eq!(lines.next(), Some(expected.as_str()));
+        assert_eq!(lines.next(), None);
+    }
+
+    #[test]
+    fn meta_lines_hold_path_duration_and_count() {
+        let mut out = Vec::new();
+        write_meta_to(&mut out, &Metadata::new(12.3456, 99, b"/a/b.wav")).unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "path=/a/b.wav\nduration=12.346\nfingerprints=99\n"
+        );
+    }
+
+    #[test]
+    fn store_cached_reads_a_csv_cache() {
+        let dir = std::env::temp_dir().join(format!("olaf_store_cached_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cache.csv");
+        let mut csv = Vec::new();
+        write_header_to(&mut csv).unwrap();
+        write_fingerprints_to(&mut csv, &[fp(7), fp(125)]).unwrap();
+        std::fs::write(&path, &csv).unwrap();
+
+        let config = Config::default_desktop();
+        let mut db = Recorder::default();
+        store_cached(&mut db, &config, path.to_str().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // One block: the header counts as a line with hash 0, and keeps
+        // the value of the line before it (0).
+        assert_eq!(db.stores.len(), 1);
+        let (keys, values) = &db.stores[0];
+        assert_eq!(keys, &vec![0, hash(&fp(7)), hash(&fp(125))]);
+        assert_eq!(values, &vec![0, 7u64 << 32, 125u64 << 32]);
+
+        assert_eq!(db.meta.len(), 1);
+        let (id, meta) = &db.meta[0];
+        assert_eq!(*id, 0);
+        assert_eq!(meta.fingerprints, 3);
+        assert_eq!(meta.path, b"(null)");
+        // 125 blocks of 128 samples at 16 kHz.
+        assert!((meta.duration - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn store_cached_missing_file_still_records_metadata() {
+        let mut db = Recorder::default();
+        store_cached(&mut db, &Config::default_desktop(), "/nonexistent/olaf.csv");
+        assert_eq!(db.meta.len(), 1);
+        assert_eq!(db.meta[0].1.fingerprints, 0);
+        assert!(db.meta[0].1.duration.abs() < 1e-6);
+    }
+}
