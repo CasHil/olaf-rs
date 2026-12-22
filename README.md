@@ -78,7 +78,8 @@ the same machine (4-core x86-64 VM, 16 recordings, 12 min 9 s of audio from
 [librosa/data](https://github.com/librosa/data)). Before each timing both
 programs ran on the same input and their outputs were compared; none
 differed. The times were measured just before the AVX2 step below, the two
-binary sizes on 0.2.0. The write-up with all five figures is in
+binary sizes on 0.2.0. C is built the way upstream builds it, with
+`gcc -O2`. The write-up with all five figures is in
 [rust/bench/results-full/report](rust/bench/results-full/report/README.md).
 
 ![On one core, the Rust engine takes 0.54x C's time and the CLI 0.93x upstream's; Gabor and the browser module take 0.75x to 0.91x](rust/bench/results-full/report/1-like-for-like.svg)
@@ -94,13 +95,21 @@ binary sizes on 0.2.0. The write-up with all five figures is in
 | Engine binary, stripped | 230 KiB | 631 KiB | |
 | Browser module | 69 KiB | 115 KiB | |
 
-In short: the engine needs 44 to 46% less time than C on one core and
-indexes 6.3x faster on four. The desktop CLI needs 7 to 15% less time on one
-thread and indexes 1.9x faster on four, and the lead holds up to 4 hours of audio.
-The Gabor presets and the browser module are faster than C too. One case is
-slower: a single short query through the desktop CLI takes 49 ms against
-45 ms. The cost is bigger small binaries, since Rust links its standard
-library statically. Memory use is about the same.
+In short: against C as upstream builds it, the engine needs 44 to 46% less
+time on one core and indexes 6.3x faster on four, where C uses one. That lead
+holds up to 4 hours of audio. The desktop CLI indexes 1.9x faster with both on
+four threads. On one thread it queries in 0.85x the time and indexes in 0.93x,
+a lead smaller than the spread between runs. A single short query (49 ms
+against 45 ms) shows no measurable difference. The browser module takes 0.91x C's time.
+The cost is bigger small binaries, since Rust links its standard library
+statically. Memory use is about the same.
+
+**Part of the lead is compiler settings.** Rust is built with LLVM at full
+optimization. With C built the same way (`clang -O3 -flto`), the Rust engine
+takes 0.63x to 0.64x C's time instead of 0.49x to 0.53x, and the Gabor presets
+take the same time as C
+([measurements](rust/bench/results-tuned-c/README.md), 25 interleaved runs of
+the current code).
 
 ### Where the speed came from
 
@@ -108,7 +117,8 @@ library statically. Memory use is about the same.
    Rust FFT crate rounded differently.
 2. **PFFFT ported exactly**, including its SSE lane layout: byte-identical, at
    1.3x slower.
-3. **Hot loops tuned** (FFT kernels, max filter): on par with C.
+3. **Hot loops tuned** (FFT kernels, max filter): on par with C as upstream
+   builds it, and 1.2x to 1.3x the time of C built with `clang -O3 -flto`.
 4. **Parallel `store`, `query` and `print`**: workers fingerprint, one thread
    writes in argument order, so the output does not change.
 5. **Vectorized peak detection**: a branch-free peak mask and order-free
@@ -120,7 +130,7 @@ library statically. Memory use is about the same.
    on top.
 
 Rust was not faster by itself: a faithful port of well-optimized C landed at
-the same speed. The gains came from changes the port made easier, safe
+the same speed, and behind C once C got the same compiler settings. The gains came from changes the port made easier, safe
 multi-threading and loops the compiler can vectorize. The benchmark also
 found two gaps that were not about Rust: the CLI was 18% slower while gcc
 built its FFmpeg (upstream uses Zig's clang, now so does the port), and the
@@ -134,7 +144,8 @@ rust/bench/fetch_corpus.sh                     # needs git and ffmpeg
 rust/bench/full/full_bench.sh <upstream olaf>  # see the script's header for tools
 ```
 
-`rust/bench/bench.sh 20` runs only the engine comparison (`olaf_c` against
+`node rust/bench/tuned_c.ts 25` compares the engine and the Gabor presets with
+C built by `clang -O3 -flto`. `rust/bench/bench.sh 20` runs only the engine comparison (`olaf_c` against
 `olaf_rs`). An opt-in build for AVX2 CPUs with profile-guided optimization
 (`rust/olaf/build_tuned.sh --avx2 --pgo`) was another 5 to 10%
 faster on 0.1.0, before the normal build used AVX2 at run time.

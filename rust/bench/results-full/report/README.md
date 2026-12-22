@@ -2,7 +2,7 @@
 
 The Rust port of Olaf gives the same answers as upstream's C and Zig, byte for byte. Its fingerprinting engine needs 46% less time than C on one core and indexes 6.3× faster on four. The desktop CLI, which spends most of its time in FFmpeg, takes 0.93× upstream's time on one thread and indexes 1.9× faster on four. The Gabor presets take 0.75–0.83× C's time and the browser module 0.91×.
 
-Before every timing, both programs ran on the same input and their output was compared: query results, index statistics, fingerprints and every browser match. No run differed, so every number below compares two programs that do exactly the same work.
+Before every timing, both programs ran on the same input and their output was compared: query results, index statistics, fingerprints and every browser match. No run differed, so every number below compares two programs that do exactly the same work. C is built the way upstream builds it (gcc -O2). Built with clang -O3 and link-time optimization it is faster: rust/bench/results-tuned-c/ compares Rust with that build.
 
 Made by `rust/bench/full/full_bench.sh`; regenerate the figures with `make_report.py`.
 

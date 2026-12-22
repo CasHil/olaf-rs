@@ -408,7 +408,8 @@ intro = [
        if wasm_x else f"The Gabor presets take {gabor_lo:.2f}–{gabor_hi:.2f}× C's time."),
     "Before every timing, both programs ran on the same input and their output was compared: query results, index "
     "statistics, fingerprints and every browser match. No run differed, so every number below compares two programs "
-    "that do exactly the same work.",
+    "that do exactly the same work. C is built the way upstream builds it (gcc -O2). Built with clang -O3 and "
+    "link-time optimization it is faster: rust/bench/results-tuned-c/ compares Rust with that build.",
 ]
 outro = [
     "What to do next",
