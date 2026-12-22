@@ -150,7 +150,7 @@ rust/bench/full/full_bench.sh <upstream olaf>  # see the script's header for too
   and `olaf.com` are each compared with the original build;
   [rust/PARITY.md](rust/PARITY.md) lists how.
 - **CI guardrails.** Clippy with no warnings, `cargo-deny` for licences, and
-  mutation testing (`cargo-mutants`) on every changed line.
+  weekly mutation testing (`cargo-mutants`) on every line that changed.
 
 ## How this was built
 
