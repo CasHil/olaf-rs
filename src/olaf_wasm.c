@@ -86,7 +86,7 @@ static void olaf_wasm_init(void){
 	state.fft_in = (float*) pffft_aligned_malloc(state.config->audioBlockSize*4);//fft input
 	state.fft_out= (float*) pffft_aligned_malloc(state.config->audioBlockSize*4);//fft output
 
-	state.audio = calloc(sizeof(float),state.config->audioBlockSize);
+	state.audio = calloc(state.config->audioBlockSize, sizeof(float));
 	state.db = olaf_db_new(NULL,true);
 	state.features = olaf_features_init(&state.storage, state.config, &state.input);
 	state.fp_matcher = olaf_fp_matcher_new(state.config,state.db,olaf_fp_matcher_callback);
