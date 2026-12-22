@@ -411,8 +411,8 @@ mod tests {
         assert_eq!(*id, 0);
         assert_eq!(meta.fingerprints, 3);
         assert_eq!(meta.path, b"(null)");
-        let step = config.audio_step_size as f32 / config.audio_sample_rate as f32;
-        assert_eq!(meta.duration, 125.0 * step);
+        // 125 blocks of 128 samples at 16 kHz.
+        assert!((meta.duration - 1.0).abs() < 1e-6);
     }
 
     #[test]
