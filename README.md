@@ -12,11 +12,12 @@ backend, the browser modules, the ESP32 firmware, the C library behind the
 Python wrapper, the Docker image and the portable `olaf.com`. See
 [How this was built](#how-this-was-built).
 
-**Status.** All eight parity phases are done and released as
-[0.1.0](https://github.com/CasHil/olaf-rs/releases). Upstream's own test
-suite runs against the Rust `olaf` in CI (66 of 68 pass, the other two skip
-as they do for upstream on Linux). The one open item needs hardware: the
-classic ESP32 and Wi-Fi firmware have not run on a real board yet.
+**Status.** All eight parity phases are done. The latest release is
+[0.2.0](https://github.com/CasHil/olaf-rs/releases/latest), and
+[rust/CHANGELOG.md](rust/CHANGELOG.md) lists what each release changed.
+Upstream's own test suite runs against the Rust `olaf` in CI (66 of 68 pass,
+the other two skip as they do for upstream on Linux). The one open item needs
+hardware: the classic ESP32 and Wi-Fi firmware have not run on a real board yet.
 [rust/PARITY.md](rust/PARITY.md) lists every part and how it is checked.
 
 For Olaf's own documentation and paper, go to the
@@ -76,27 +77,30 @@ The full benchmark times every program a user runs against the original on
 the same machine (4-core x86-64 VM, 16 recordings, 12 min 9 s of audio from
 [librosa/data](https://github.com/librosa/data)). Before each timing both
 programs ran on the same input and their outputs were compared; none
-differed. The write-up with all five figures is in
+differed. The times were measured just before the AVX2 step below, the two
+binary sizes on 0.2.0. The write-up with all five figures is in
 [rust/bench/results-full/report](rust/bench/results-full/report/README.md).
 
-![On one core, the Rust engine takes 0.68x C's time and the CLI 0.98x upstream's; Gabor and the browser module take up to 1.10x](rust/bench/results-full/report/1-like-for-like.svg)
+![On one core, the Rust engine takes 0.54x C's time and the CLI 0.93x upstream's; Gabor and the browser module take 0.75x to 0.91x](rust/bench/results-full/report/1-like-for-like.svg)
 
 | | Original | Rust, 1 thread | Rust, 4 threads |
 |---|---:|---:|---:|
-| Engine: index 12 min of audio (`olaf_c` vs `olaf_rs`) | 335 ms | 240 ms (0.72x) | 70 ms |
-| Engine: query 16 excerpts | 109 ms | 78 ms (0.72x) | 23 ms |
-| Desktop CLI: decode and index 16 tracks (Zig vs Rust) | 1.24 s | 1.21 s (0.98x) | 337 ms (Zig, 4 threads: 619 ms) |
-| Desktop CLI: decode and query 16 excerpts | 397 ms | 388 ms (0.98x) | 118 ms (Zig, 4 threads: 181 ms) |
-| Gabor presets, index and query | 0.86 to 1.33 s | 1.04x to 1.07x | |
-| Browser module: match 12 min live, in node | 405 ms | 445 ms (1.10x) | |
-| Engine binary, stripped | 230 KiB | 619 KiB | |
-| Browser module | 69 KiB | 173 KiB | |
+| Engine: index 12 min of audio (`olaf_c` vs `olaf_rs`) | 379 ms | 214 ms (0.56x) | 60 ms |
+| Engine: query 16 excerpts | 125 ms | 67 ms (0.54x) | 26 ms |
+| Desktop CLI: decode and index 16 tracks (Zig vs Rust) | 1.56 s | 1.45 s (0.93x) | 420 ms (Zig, 4 threads: 811 ms) |
+| Desktop CLI: decode and query 16 excerpts | 529 ms | 449 ms (0.85x) | 175 ms (Zig, 4 threads: 262 ms) |
+| Gabor presets: index (all three), query (`robust`) | 0.64 to 1.66 s | 0.75x to 0.83x | |
+| Browser module: match 12 min live, in node | 509 ms | 464 ms (0.91x) | |
+| Engine binary, stripped | 230 KiB | 631 KiB | |
+| Browser module | 69 KiB | 115 KiB | |
 
-In short: the engine needs about 30% less time than C on one core and 4.8x faster
-on four, the desktop CLI is on par on one thread and 1.8x faster on four,
-and the lead holds up to 4 hours of audio. The costs are the Gabor presets
-(4 to 7% slower), the browser module (10% slower) and bigger binaries, since
-Rust links its standard library statically. Memory use is about the same.
+In short: the engine needs 44 to 46% less time than C on one core and
+indexes 6.3x faster on four. The desktop CLI needs 7 to 15% less time on one
+thread and indexes 1.9x faster on four, and the lead holds up to 4 hours of audio.
+The Gabor presets and the browser module are faster than C too. One case is
+slower: a single short query through the desktop CLI takes 49 ms against
+45 ms. The cost is bigger small binaries, since Rust links its standard
+library statically. Memory use is about the same.
 
 ### Where the speed came from
 
@@ -110,6 +114,10 @@ Rust links its standard library statically. Memory use is about the same.
 5. **Vectorized peak detection**: a branch-free peak mask and order-free
    max-filter tables, with a fallback to the original code for NaN and -0.
    About a third faster than C on one core.
+6. **Peak picking with SSE**, and less allocation and copying in the Gabor
+   presets and the FFT window (0.2.0): 0.54x C's time on one core.
+7. **AVX2 at run time** where the CPU has it (0.2.0): about 8% less CPU time
+   on top.
 
 Rust was not faster by itself: a faithful port of well-optimized C landed at
 the same speed. The gains came from changes the port made easier, safe
@@ -128,7 +136,8 @@ rust/bench/full/full_bench.sh <upstream olaf>  # see the script's header for too
 
 `rust/bench/bench.sh 20` runs only the engine comparison (`olaf_c` against
 `olaf_rs`). An opt-in build for AVX2 CPUs with profile-guided optimization
-(`rust/olaf/build_tuned.sh --avx2 --pgo`) is another 5 to 10% faster.
+(`rust/olaf/build_tuned.sh --avx2 --pgo`) was another 5 to 10%
+faster on 0.1.0, before the normal build used AVX2 at run time.
 
 ## How equivalence is checked
 
