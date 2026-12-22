@@ -3,10 +3,8 @@
   "sha": "60db73f7080d89c51ec797efc7cac44e2eeb0fe0",
   "baseSha": "e8775fcbd0a684b15f838fcd3a844799f45bfd92",
   "preview": null,
-  "problems": [
-    "No \"## Criteria\" section in the description. Add one, or write \"None: <why nothing a visitor sees changes>\" under it when nothing a visitor sees changes."
-  ],
-  "none": null,
+  "problems": [],
+  "none": "only CI and one deploy command's version change.",
   "criteria": [],
   "pages": [
     {
