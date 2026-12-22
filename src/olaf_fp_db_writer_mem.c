@@ -49,7 +49,7 @@ Olaf_FP_DB_Writer * olaf_fp_db_writer_new(Olaf_DB* db,uint32_t audio_file_identi
 
 	Olaf_FP_DB_Writer *db_writer = (Olaf_FP_DB_Writer *) malloc(sizeof(Olaf_FP_DB_Writer));
 	db_writer->hashes_size = 100000;
-	db_writer->hashes = (uint64_t *) calloc(sizeof(uint64_t),db_writer->hashes_size);
+	db_writer->hashes = (uint64_t *) calloc(db_writer->hashes_size, sizeof(uint64_t));
 
 	db_writer->index=0;
 	db_writer->failed=false;
@@ -102,7 +102,7 @@ void olaf_fp_db_writer_destroy(Olaf_FP_DB_Writer * db_writer, bool store){
 		printf("/**The array with fingerprints.*/\n");
 		printf("const uint64_t olaf_db_mem_fps[] = {\n");
 		for(size_t i = 0 ; i < db_writer->index;i++){
-			printf("%llu,\n",db_writer->hashes[i]);
+			printf("%llu,\n",(unsigned long long) db_writer->hashes[i]);
 		}
 		printf("};\n");
 	}
