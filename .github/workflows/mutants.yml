@@ -1,0 +1,145 @@
+name: Mutation testing
+
+# Once a week, not on every pull request: every line of rust/olaf changed since the
+# last run that passed must be caught by a test. The mutants are split over shards
+# that run in parallel, and results from earlier runs are reused while the mutated
+# file and the tests are unchanged (rust/ci/mutants_cache.py). Missed mutants and
+# timeouts always run again. They go into one issue, which a green run closes.
+on:
+  schedule:
+    - cron: '17 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: rust/olaf
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  since:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      base: ${{ steps.since.outputs.base }}
+      changed: ${{ steps.changed.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: since
+        uses: CasHil/cashil.dev/.github/actions/mutation-since@main
+      - id: changed
+        env:
+          BASE: ${{ steps.since.outputs.base }}
+        run: |
+          count=$(git diff --relative --name-only --diff-filter=d "$BASE...HEAD" -- '*.rs' | wc -l)
+          echo "$count changed Rust files"
+          echo "changed=$count" >> "$GITHUB_OUTPUT"
+
+  mutants:
+    needs: since
+    if: needs.since.outputs.changed != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      # Six at a time, so a long run leaves runners free for pull requests.
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    env:
+      # Optimized test builds: the recorded-case tests run several times
+      # faster, which outweighs the slower incremental build per mutant.
+      # Same settings as rust.yml's check job, whose build cache this reuses.
+      CARGO_PROFILE_DEV_OPT_LEVEL: 2
+      CARGO_PROFILE_TEST_OPT_LEVEL: 2
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/olaf
+          shared-key: olaf-opt2
+          save-if: false  # rust.yml's check job saves it
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/mutants-db
+          key: mutants-db-weekly-${{ github.run_id }}
+          restore-keys: |
+            mutants-db-weekly-
+      - name: Reuse earlier results
+        run: python3 ../ci/mutants_cache.py restore "$RUNNER_TEMP/mutants-db/results.tsv"
+      - name: Every changed line is caught by a test
+        env:
+          BASE: ${{ needs.since.outputs.base }}
+          # rust-cache turns incremental builds off; each mutant changes one
+          # function, so an incremental rebuild takes about 3 s, not 18 s.
+          CARGO_INCREMENTAL: 1
+        run: |
+          git diff --relative "$BASE...HEAD" > "$RUNNER_TEMP/changes.diff"
+          # --in-place: build.rs and the tests read files outside the crate (LMDB, rust/app-cases).
+          # --iterate skips the mutants restored above.
+          cargo mutants --in-place --iterate --in-diff "$RUNNER_TEMP/changes.diff" \
+            --shard ${{ matrix.shard }}/12 --sharding round-robin \
+            --timeout 300 --build-timeout 900 --no-shuffle -vV
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutants.out-${{ matrix.shard }}
+          path: rust/olaf/mutants.out
+          if-no-files-found: ignore
+
+  results:
+    # Store what the shards caught for the next run, also when some failed, and
+    # put what they missed in the issue.
+    needs: mutants
+    if: always() && needs.mutants.result != 'skipped'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/mutants-db
+          key: mutants-db-weekly-${{ github.run_id }}
+          restore-keys: |
+            mutants-db-weekly-
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: mutants.out-*
+          path: ${{ runner.temp }}/shards
+      - run: python3 ../ci/mutants_cache.py save "$RUNNER_TEMP/mutants-db/results.tsv" "$RUNNER_TEMP"/shards/*
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/mutants-db
+          key: mutants-db-weekly-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: What no test caught
+        run: |
+          cat "$RUNNER_TEMP"/shards/*/{missed,timeout}.txt 2>/dev/null | sort > "$RUNNER_TEMP/missed.txt" || true
+          test -s "$RUNNER_TEMP/missed.txt" || echo "No missed mutants in the results; see the run for what failed." > "$RUNNER_TEMP/missed.txt"
+          cat "$RUNNER_TEMP/missed.txt"
+      - uses: CasHil/cashil.dev/.github/actions/mutation-issue@main
+        with:
+          outcome: ${{ needs.mutants.result }}
+          report: ${{ runner.temp }}/missed.txt

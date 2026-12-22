@@ -215,11 +215,13 @@ request that touches `rust/`, on the Rust version pinned in
   Dependencies may use any permissive licence that combines with the AGPL
   (MIT, Apache-2.0, BSD, ISC, Zlib, OpenSSL, Unicode and similar), as
   upstream Olaf's own vendored code does. Copyleft licences need a check first.
-- `cargo mutants --in-diff` on the lines the pull request changes: every
-  mutant on a changed line must make a test fail. The mutants are split over
-  12 parallel jobs. Mutants that earlier runs caught are skipped while the
-  mutated file and the tests are unchanged (`rust/ci/mutants_cache.py`, kept
-  in the Actions cache). Missed mutants and timeouts always run again.
+- Once a week, not on pull requests: `cargo mutants --in-diff` on the lines
+  changed since the last weekly run that passed
+  (`.github/workflows/mutants.yml`). Every mutant on a changed line must make a
+  test fail; the ones that don't go into one GitHub issue, which a green run
+  closes. The mutants are split over 12 jobs, and mutants that earlier runs
+  caught are skipped while the mutated file and the tests are unchanged
+  (`rust/ci/mutants_cache.py`, kept in the Actions cache).
 
 `rust/olaf-ffi` gets the same formatting, clippy and `cargo deny` checks,
 and the Python wrapper comparison above (the `python-wrapper` job).

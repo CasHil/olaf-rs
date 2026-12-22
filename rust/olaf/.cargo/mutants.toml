@@ -1,4 +1,4 @@
-# cargo-mutants settings (CI runs it on the lines a pull request changes).
+# cargo-mutants settings (CI runs it once a week, on the lines that changed).
 # Mutants listed here can't be caught by `cargo test` on a desktop; each
 # entry says why and where the code is checked instead.
 
