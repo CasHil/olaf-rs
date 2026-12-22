@@ -17,7 +17,7 @@ FFmpeg 9.1 for source decoding and FFmpeg 8.0 for transformations.
 python3 support/eval/robustness/geometry_study.py --transform-ffmpeg /usr/local/bin/ffmpeg > /tmp/geometry.csv
 ```
 
-The [recorded counts](geometry_study.csv) cover 56 combinations. The script
+The CSV the script prints covers 56 combinations (it is not committed). The script
 first indexes recording 11266 alone, then adds the other nine. It reuses
 the same mono 16 kHz PCM for each index. Queries use seconds 69–89 of that
 recording, unchanged or transformed by playback speed, tempo or pitch at
