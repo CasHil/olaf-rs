@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: CasHil/doubletake/action@5439e7edee4b29e377f6cdcbaa7f5554251f6024
+      - uses: CasHil/doubletake/action@9d240e88305313d0b4443ccfc120a00ff1aa72e8
         with:
           build: (cd rust/wasm && rustup toolchain install) && rust/wasm/build_site.sh site
           build-timeout: "900"
