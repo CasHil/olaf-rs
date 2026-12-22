@@ -39,6 +39,7 @@ Prefer Zig 0.17.1 for build changes. Keep Make targets working and update
 | Demo site (`targets/wasm`, `rust/wasm*`) | The description gets a `## Criteria` section, which `.github/workflows/doubletake.yml` plays: [the steps](https://github.com/CasHil/doubletake/blob/main/docs/pages/criteria.md) |
 | Embedded | `just esp32` compiles all sketches. See [toolchain settings](targets/ESP32/README.md). |
 | Python | `make lib`, then use `uv sync --locked` and the smoke test in the [wrapper guide](docs/source/python-wrapper.md) |
+| A speed claim | Answer the seven questions of the [benchmark checklist](https://github.com/cursor/plugins/blob/d2859bfcc27bfc1c78e53ec5c59d8a6afea225ac/pstack/skills/benchmark-checklist/SKILL.md) first. `node rust/bench/tuned_c.ts` compares with C built as hard as Rust |
 | Documentation | `just docs` builds the Pages artifact in `zig-out/site/` with Pandoc, Doxygen and Zig |
 
 Use an isolated HOME for manual store and query tests. The Zig suite downloads
