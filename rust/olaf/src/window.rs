@@ -1055,7 +1055,8 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(n, &w)| {
-                let x = 2.0 * core::f64::consts::PI * n as f64 / denominator;
+                let x = 2.0 * core::f64::consts::PI * f64::from(u32::try_from(n).unwrap())
+                    / denominator;
                 (f64::from(w) - (0.54 - 0.46 * x.cos())).abs()
             })
             .fold(0.0, f64::max)
@@ -1069,7 +1070,11 @@ mod tests {
     #[test]
     fn table_is_symmetric_and_ends_at_the_hamming_floor() {
         for n in 0..HAMMING_1024.len() / 2 {
-            assert_eq!(HAMMING_1024[n], HAMMING_1024[1023 - n], "index {n}");
+            assert_eq!(
+                HAMMING_1024[n].to_bits(),
+                HAMMING_1024[1023 - n].to_bits(),
+                "index {n}"
+            );
         }
         assert!((HAMMING_1024[0] - 0.08).abs() < 1e-6);
         assert!(HAMMING_1024[511] > 0.99 && HAMMING_1024[511] <= 1.0);
