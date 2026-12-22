@@ -3,6 +3,7 @@
 set -euo pipefail
 
 install_olaf() {
+    # latest on purpose: this installs the newest release for whoever runs it
     local base=https://github.com/JorenSix/Olaf/releases/latest/download
     local dir=${OLAF_INSTALL_DIR:-"$HOME/.local/bin"} os arch asset='' name=olaf status
     case "$(uname -s)" in

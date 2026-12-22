@@ -28,7 +28,7 @@ jobs:
       # Both branches build the same crates, so the second build reuses the first one's.
       CARGO_TARGET_DIR: /tmp/olaf-target
     steps:
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
       - uses: CasHil/doubletake/action@91f56e9d7f0938afe9b75959149092ca89e595c4

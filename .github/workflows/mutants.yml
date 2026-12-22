@@ -34,7 +34,7 @@ jobs:
       base: ${{ steps.since.outputs.base }}
       changed: ${{ steps.changed.outputs.changed }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - id: since
@@ -67,20 +67,20 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_PROFILE_TEST_DEBUG: line-tables-only
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-mutants@27.1.0
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust/olaf
           shared-key: olaf-opt2
           save-if: false  # rust.yml's check job saves it
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/mutants-db
           key: mutants-db-weekly-${{ github.run_id }}
@@ -102,7 +102,7 @@ jobs:
             --shard ${{ matrix.shard }}/12 --sharding round-robin \
             --timeout 300 --build-timeout 900 --no-shuffle -vV
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutants.out-${{ matrix.shard }}
           path: rust/olaf/mutants.out
@@ -118,19 +118,19 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache/restore@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/mutants-db
           key: mutants-db-weekly-${{ github.run_id }}
           restore-keys: |
             mutants-db-weekly-
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           pattern: mutants.out-*
           path: ${{ runner.temp }}/shards
       - run: python3 ../ci/mutants_cache.py save "$RUNNER_TEMP/mutants-db/results.tsv" "$RUNNER_TEMP"/shards/*
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/mutants-db
           key: mutants-db-weekly-${{ github.run_id }}-${{ github.run_attempt }}
