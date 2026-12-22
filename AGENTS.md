@@ -36,6 +36,7 @@ Prefer Zig 0.17.1 for build changes. Keep Make targets working and update
 | Core or CLI | `zig build`, `zig build test --summary all` |
 | C pipeline | `make test`, `make mem`, `zig build -Dgabor=false`, `python3 support/test/run_v4_tests.py` |
 | Browser | `zig build web web-inspector test-web-inspector`, `node targets/wasm/olaf_wasm_test.mjs` |
+| Demo site (`targets/wasm`, `rust/wasm*`) | The description gets a `## Criteria` section, which `.github/workflows/doubletake.yml` plays: [the steps](https://github.com/CasHil/doubletake/blob/main/docs/pages/criteria.md) |
 | Embedded | `just esp32` compiles all sketches. See [toolchain settings](targets/ESP32/README.md). |
 | Python | `make lib`, then use `uv sync --locked` and the smoke test in the [wrapper guide](docs/source/python-wrapper.md) |
 | Documentation | `just docs` builds the Pages artifact in `zig-out/site/` with Pandoc, Doxygen and Zig |
