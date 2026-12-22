@@ -1,0 +1,47 @@
+name: Doubletake
+
+# A pull request that can change the demo site (olaf.cashil.dev) shows it: the criteria in
+# its description, played on the base branch and on the pull request, and the pages below,
+# compared on both. One comment has the clips and the pages that look different.
+# https://github.com/CasHil/doubletake
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths: ["targets/wasm/**", "rust/wasm/**", "rust/wasm-next/**", "rust/wasm-inspector/**", ".github/workflows/doubletake.yml"]
+
+concurrency:
+  group: doubletake-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  # contents: the clips go on the doubletake-clips branch; pull-requests: the comment.
+  contents: write
+  pull-requests: write
+
+jobs:
+  doubletake:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Both branches build the same crates, so the second build reuses the first one's.
+      CARGO_TARGET_DIR: /tmp/olaf-target
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: CasHil/doubletake/action@5439e7edee4b29e377f6cdcbaa7f5554251f6024
+        with:
+          build: (cd rust/wasm && rustup toolchain install) && rust/wasm/build_site.sh site
+          build-timeout: "900"
+          start: python3 -m http.server "$PORT" --directory site
+          pages: |
+            /
+            / (phone)
+            /basic.html
+            /basic.html (phone)
+            /spectrogram.html
+            /spectrogram.html (phone)
+            /inspector/
+            /inspector/ (phone)
