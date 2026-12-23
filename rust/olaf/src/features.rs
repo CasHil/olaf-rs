@@ -197,3 +197,101 @@ impl Features {
         &self.fp.fingerprints
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn features() -> Features {
+        Features::new(&Config::default_desktop(), false)
+    }
+
+    fn silence() -> [f32; BINS] {
+        [0.0; BINS]
+    }
+
+    #[test]
+    fn waits_for_input_until_closed() {
+        let mut f = features();
+        assert_eq!(f.next(), Status::NeedInput);
+        f.push(&silence());
+        // A silent frame finds no peaks, so another frame is needed.
+        assert_eq!(f.next(), Status::NeedInput);
+        assert_eq!(f.totals().frames, 1);
+        assert_eq!(f.totals().peaks, 0);
+        assert!(f.fingerprints().is_empty());
+    }
+
+    #[test]
+    fn closing_without_peaks_ends_the_stream_and_stays_ended() {
+        let mut f = features();
+        f.push(&silence());
+        f.close();
+        assert_eq!(f.next(), Status::Eof);
+        assert_eq!(f.next(), Status::Eof);
+        assert_eq!(f.totals().fingerprints, 0);
+    }
+
+    #[test]
+    fn a_failed_input_is_an_error_and_stays_one() {
+        let mut f = features();
+        f.push(&silence());
+        f.fail();
+        assert_eq!(f.next(), Status::Error);
+        f.close();
+        assert_eq!(f.next(), Status::Error);
+        assert_eq!(
+            f.totals().frames,
+            0,
+            "no frame is processed after a failure"
+        );
+    }
+
+    #[test]
+    fn the_frame_counter_stops_at_i32_max() {
+        let mut f = features();
+        f.skip_to_frame(i32::MAX as usize);
+        f.push(&silence());
+        assert_eq!(f.next(), Status::Error);
+        assert_eq!(f.next(), Status::Error);
+    }
+
+    #[test]
+    fn peaks_are_kept_only_on_request() {
+        let mut f = features();
+        assert!(f.peaks().is_empty());
+        f.keep_peaks();
+        assert!(f.peaks().is_empty());
+        f.push(&silence());
+        f.next();
+        assert!(f.peaks().is_empty());
+    }
+
+    #[test]
+    fn a_spectrum_with_peaks_yields_a_batch_and_totals() {
+        let mut f = features();
+        f.keep_peaks();
+        let mut ready = 0;
+        let mut kept = 0;
+        for frame in 0..200usize {
+            let mut p = silence();
+            // A moving tone: the peak shifts, so the maximum filter sees new peaks.
+            p[40 + (frame * 7) % 300] = 1000.0 + frame as f32;
+            p[100 + (frame * 3) % 200] = 500.0;
+            f.push(&p);
+            if f.next() == Status::Ready {
+                ready += 1;
+            }
+            kept += f.peaks().len();
+        }
+        f.close();
+        while f.next() == Status::Ready {
+            ready += 1;
+        }
+        assert_eq!(f.totals().frames, 200);
+        assert!(ready > 0);
+        assert!(f.totals().peaks > 0, "{:?}", f.totals());
+        assert_eq!(kept, f.totals().peaks, "kept peaks match the totals");
+        assert_eq!(f.next(), Status::Eof);
+    }
+}
