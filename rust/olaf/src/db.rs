@@ -461,7 +461,8 @@ pub struct Stats {
     pub total_fingerprints: i64,
 }
 
-/// An open index with one transaction, read-only for queries.
+/// An open index with one transaction, read-only for queries. Only open index
+/// files you trust.
 pub struct Db {
     env: *mut MDB_env,
     txn: *mut MDB_txn,

@@ -49,9 +49,9 @@ ffmpeg -i clip.mp3 -ac 1 -ar 16000 -f f32le clip.raw
 target/release/olaf_rs query clip.raw clip.mp3
 ```
 
-The index lives in `~/.olaf/db/`. `store`, `query` and `print` use all cores
-by default; `--threads 1` behaves exactly like the original. More on the
-port is in [rust/README.md](rust/README.md).
+The index lives in `~/.olaf/db/`. Only open index files you trust. `store`,
+`query` and `print` use all cores by default; `--threads 1` behaves exactly
+like the original. More on the port is in [rust/README.md](rust/README.md).
 
 ## What is ported
 
