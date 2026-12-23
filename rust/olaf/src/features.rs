@@ -215,7 +215,6 @@ mod tests {
         let mut f = features();
         assert_eq!(f.next(), Status::NeedInput);
         f.push(&silence());
-        // A silent frame finds no peaks, so another frame is needed.
         assert_eq!(f.next(), Status::NeedInput);
         assert_eq!(f.totals().frames, 1);
         assert_eq!(f.totals().peaks, 0);
@@ -275,7 +274,6 @@ mod tests {
         let mut kept = 0;
         for frame in 0..200u8 {
             let mut p = silence();
-            // A moving tone: the peak shifts, so the maximum filter sees new peaks.
             p[40 + (usize::from(frame) * 7) % 300] = 1000.0 + f32::from(frame);
             p[100 + (usize::from(frame) * 3) % 200] = 500.0;
             f.push(&p);
