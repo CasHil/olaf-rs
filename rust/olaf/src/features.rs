@@ -273,11 +273,11 @@ mod tests {
         f.keep_peaks();
         let mut ready = 0;
         let mut kept = 0;
-        for frame in 0..200usize {
+        for frame in 0..200u8 {
             let mut p = silence();
             // A moving tone: the peak shifts, so the maximum filter sees new peaks.
-            p[40 + (frame * 7) % 300] = 1000.0 + frame as f32;
-            p[100 + (frame * 3) % 200] = 500.0;
+            p[40 + (usize::from(frame) * 7) % 300] = 1000.0 + f32::from(frame);
+            p[100 + (usize::from(frame) * 3) % 200] = 500.0;
             f.push(&p);
             if f.next() == Status::Ready {
                 ready += 1;
