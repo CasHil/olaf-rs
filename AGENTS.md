@@ -26,6 +26,14 @@ and the README in the target you are changing. Run commands from the repository 
   Keep the optional REST UI in `ui/` and the browser inspector in `targets/wasm/inspector/`.
 - Preserve license notices and the [README](README.md) patent advisory.
 
+## Comments
+
+No comments in new Rust, TypeScript, Python or shell code: change the code until it's
+clear without one. These may stay: `///` on a `pub` item, `// SAFETY:`, a licence header,
+and one with a link to what the code can't show, such as the line of C it follows. CI
+fails on new ones; old ones go when you change that code. The original Olaf
+(`.allow-comments`) is left alone.
+
 ## Build and verification
 
 Prefer Zig 0.17.1 for build changes. Keep Make targets working and update

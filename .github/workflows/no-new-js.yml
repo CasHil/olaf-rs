@@ -1,4 +1,4 @@
-name: No new JavaScript or loose versions
+name: No new JavaScript, loose versions or comments
 
 # TypeScript, not JavaScript: a PR may not add .js/.mjs/.cjs/.jsx files.
 # See .github/scripts/no_new_js.py.
@@ -28,3 +28,5 @@ jobs:
       # release says "# latest on purpose: <reason>".
       - name: Everything installed has a fixed version
         uses: CasHil/cashil.dev/.github/actions/pinned@57889c76b8804b686eebcfe7238774256e6ed6ed # main
+      - name: No new code comments
+        uses: CasHil/cashil.dev/.github/actions/no-new-comments@f1614b460f72eb8b3cef95b6b3c5ab41de133c58 # main
