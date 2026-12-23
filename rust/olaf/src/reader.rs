@@ -173,4 +173,93 @@ mod tests {
         assert!(reader.failed);
         assert_eq!(reader.total_samples_read(), 6);
     }
+
+    struct Script {
+        steps: Vec<io::Result<Vec<u8>>>,
+    }
+
+    impl Read for Script {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.steps.is_empty() {
+                return Ok(0);
+            }
+            self.steps.remove(0).map(|bytes| {
+                buf[..bytes.len()].copy_from_slice(&bytes);
+                bytes.len()
+            })
+        }
+    }
+
+    fn scripted(hop: usize, steps: Vec<io::Result<Vec<u8>>>) -> Reader {
+        let mut reader = Reader::from_pcm(hop, Box::new(|_| 0));
+        reader.pcm = None;
+        reader.bytes = vec![0; hop * 4];
+        reader.source = Box::new(Script { steps });
+        reader
+    }
+
+    fn le_bytes(values: &[f32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+
+    #[test]
+    fn missing_file_is_an_error() {
+        let path = std::env::temp_dir().join("olaf-reader-test-does-not-exist.raw");
+        let error = Reader::new(4, path.to_str()).err().unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp, reason = "exact expected values")]
+    fn file_is_read_one_hop_at_a_time() {
+        let path =
+            std::env::temp_dir().join(format!("olaf-reader-test-{}.raw", std::process::id()));
+        let mut bytes = le_bytes(&[0.5, -1.0, 2.0, 3.0, 4.0, 5.0]);
+        bytes.extend_from_slice(&[1, 2, 3]);
+        std::fs::write(&path, bytes).unwrap();
+        let mut reader = Reader::new(4, path.to_str()).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let mut samples = [0.0f32; 4];
+        assert_eq!(reader.read_samples(&mut samples), 4);
+        assert_eq!(samples, [0.5, -1.0, 2.0, 3.0]);
+        assert!(!reader.end_of_file_reached);
+        assert_eq!(reader.read_samples(&mut samples), 2);
+        assert_eq!(samples[..2], [4.0, 5.0]);
+        assert!(reader.end_of_file_reached && !reader.failed());
+        assert_eq!(reader.total_samples_read(), 6);
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp, reason = "exact expected values")]
+    fn short_and_interrupted_reads_fill_the_hop() {
+        let mut reader = scripted(
+            2,
+            vec![
+                Ok(le_bytes(&[1.0])[..3].to_vec()),
+                Err(io::ErrorKind::Interrupted.into()),
+                Ok(le_bytes(&[1.0])[3..].to_vec()),
+                Ok(le_bytes(&[2.0])),
+            ],
+        );
+        let mut samples = [0.0f32; 2];
+        assert_eq!(reader.read_samples(&mut samples), 2);
+        assert_eq!(samples, [1.0, 2.0]);
+        assert!(!reader.end_of_file_reached && !reader.failed());
+        assert_eq!(reader.read_samples(&mut samples), 0);
+        assert!(reader.end_of_file_reached && !reader.failed());
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp, reason = "exact expected values")]
+    fn read_error_keeps_the_samples_read_so_far() {
+        let mut reader = scripted(
+            2,
+            vec![Ok(le_bytes(&[7.0])), Err(io::ErrorKind::BrokenPipe.into())],
+        );
+        let mut samples = [0.0f32; 2];
+        assert_eq!(reader.read_samples(&mut samples), 1);
+        assert_eq!(samples[0], 7.0);
+        assert!(reader.failed() && reader.end_of_file_reached);
+        assert_eq!(reader.total_samples_read(), 1);
+    }
 }
