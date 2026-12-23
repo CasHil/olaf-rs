@@ -8,4 +8,4 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 "$here/build_site.sh" "$here/site"
 cd "$here"
-npx --yes wrangler@4 deploy "$@"
+npx --yes wrangler@4.175.0 deploy "$@"

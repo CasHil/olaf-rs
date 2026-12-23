@@ -11,10 +11,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           submodules: true
-      - uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: '0.17.1'
       - name: Install pinned Cosmopolitan toolchain
@@ -45,7 +45,7 @@ jobs:
           unzip -p zig-out/bin/olaf.com payload/openbsd-x86_64 > "$RUNNER_TEMP/olaf"
           chmod +x "$RUNNER_TEMP/olaf"
           tar -czf olaf_cli-openbsd-x86_64.tar.gz -C "$RUNNER_TEMP" olaf -C "$GITHUB_WORKSPACE/src/vendored/lmdb" LMDB-COPYRIGHT LMDB-LICENSE -C "$GITHUB_WORKSPACE" LICENSE src/vendored/gbr/LICENSE src/vendored/gbr/NOTICE targets/cli/vendored/ffmpeg/COPYING.LGPLv2.1 targets/cli/vendored/ffmpeg/README.md
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: olaf-cosmopolitan
           path: |
@@ -61,10 +61,10 @@ jobs:
       matrix:
         release: ['7.8', '8.0']
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: olaf-cosmopolitan
-      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3
+      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with:
           release: ${{ matrix.release }}
           copyback: false
