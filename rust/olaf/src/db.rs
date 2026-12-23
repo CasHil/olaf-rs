@@ -25,6 +25,8 @@
 //!   integer keys with sorted fixed-size duplicates;
 //! * `olaf_resource_map`: recording id -> [`Metadata`] (528 bytes, C layout);
 //! * `olaf_profile`: the extraction profile marker.
+//!
+//! Only open index files you trust.
 
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
 use std::ptr;
