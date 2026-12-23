@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Ratchet for clippy::pedantic findings in rust/olaf.
+"""Ratchet for clippy::pedantic and deep nesting in rust/olaf.
 
-Counts pedantic findings per file and lint and compares them with
+Counts findings per file and lint and compares them with
 rust/ci/clippy-baseline.json. A count may never go up. When one goes down the
 check also fails until the baseline is lowered, so the ratchet only tightens.
 
@@ -11,6 +11,7 @@ check also fails until the baseline is lowered, so the ratchet only tightens.
 Never raise the baseline to get green: fix the finding the message names.
 """
 import json
+import os
 import subprocess
 import sys
 from collections import Counter
@@ -24,8 +25,8 @@ BASELINE = RUST / "ci" / "clippy-baseline.json"
 def findings() -> tuple[Counter, list[tuple[str, str]]]:
     out = subprocess.run(
         ["cargo", "clippy", "--all-targets", "--message-format=json", "--quiet",
-         "--", "-W", "clippy::pedantic"],
-        cwd=CRATE, capture_output=True, text=True, check=False,
+         "--", "-W", "clippy::pedantic", "-W", "clippy::excessive_nesting"],
+        cwd=CRATE, env={**os.environ, "CLIPPY_CONF_DIR": str(RUST / "ci")}, capture_output=True, text=True, check=False,
     )
     counts: Counter = Counter()
     seen: set[tuple] = set()
@@ -80,7 +81,7 @@ def main() -> int:
             print(f"DOWN {k}: {was} -> {now}")
         print("Findings went down. Run `python3 rust/ci/clippy_ratchet.py --update` and commit the baseline.")
         return 1
-    print(f"clippy ratchet: {sum(counts.values())} pedantic findings, none new")
+    print(f"clippy ratchet: {sum(counts.values())} findings, none new")
     return 0
 
 
