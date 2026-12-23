@@ -1,0 +1,5 @@
+# The original Olaf, kept as close to its own repo as it can be
+src/**
+targets/**
+support/**
+docs/**
