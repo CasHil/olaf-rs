@@ -1,0 +1,9 @@
+/.github/ @CasHil
+/.claude/ @CasHil
+/AGENTS.md @CasHil
+/.allow-comments @CasHil
+/.gitmodules @CasHil
+/rust/ci/ @CasHil
+/rust/**/.cargo/ @CasHil
+/rust/**/deny.toml @CasHil
+/rust/**/rust-toolchain.toml @CasHil
