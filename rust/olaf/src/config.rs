@@ -365,6 +365,8 @@ fn no_home_message() {
 mod tests {
     use super::*;
 
+    type Setter = fn(&mut Config, f32);
+
     #[test]
     fn check_reports_invalid_settings() {
         let mut c = Config::esp_32();
@@ -372,5 +374,156 @@ mod tests {
         c.audio_block_size = 512;
         assert!(c.error().is_some());
         assert!(!c.check());
+    }
+
+    fn error_after(change: impl FnOnce(&mut Config)) -> Option<&'static str> {
+        let mut c = Config::default_desktop();
+        assert_eq!(c.error(), None);
+        change(&mut c);
+        c.error()
+    }
+
+    fn rejected(change: impl FnOnce(&mut Config), field: &str) {
+        let message = error_after(change).unwrap_or_else(|| panic!("{field} accepted"));
+        assert!(message.starts_with(field), "{field}: {message}");
+    }
+
+    #[test]
+    fn audio_settings_are_bounded() {
+        rejected(|c| c.audio_block_size = 0, "audioBlockSize");
+        rejected(|c| c.bytes_per_audio_sample = 2, "bytesPerAudioSample");
+        rejected(|c| c.audio_step_size = 0, "audioStepSize");
+        rejected(
+            |c| c.audio_step_size = c.audio_block_size + 1,
+            "audioStepSize",
+        );
+        assert_eq!(error_after(|c| c.audio_step_size = 1), None);
+        assert_eq!(
+            error_after(|c| c.audio_step_size = c.audio_block_size),
+            None
+        );
+        rejected(|c| c.audio_sample_rate = 0, "audioSampleRate");
+    }
+
+    #[test]
+    fn extraction_settings_are_bounded() {
+        rejected(|c| c.max_event_points = 0, "maxEventPoints");
+        rejected(|c| c.event_point_threshold = -1, "eventPointThreshold");
+        rejected(
+            |c| c.event_point_threshold = c.max_event_points,
+            "eventPointThreshold",
+        );
+        assert_eq!(error_after(|c| c.event_point_threshold = 0), None);
+        assert_eq!(
+            error_after(|c| c.event_point_threshold = c.max_event_points - 1),
+            None
+        );
+        assert_eq!(
+            error_after(|c| {
+                c.filter_size_time = 2;
+                c.half_filter_size_time = 1;
+            }),
+            None
+        );
+        assert_eq!(error_after(|c| c.min_frequency_bin = 0), None);
+        assert_eq!(
+            error_after(|c| {
+                c.min_frequency_bin = 9;
+                c.max_frequency_bin = 9;
+            }),
+            None
+        );
+        assert_eq!(error_after(|c| c.min_event_point_magnitude = 0.0), None);
+        rejected(|c| c.filter_size_time = 1, "filterSizeTime");
+        rejected(|c| c.half_filter_size_time += 1, "halfFilterSizeTime");
+        rejected(|c| c.filter_size_frequency = 0, "filterSizeFrequency");
+        rejected(
+            |c| c.half_filter_size_frequency += 1,
+            "halfFilterSizeFrequency",
+        );
+        rejected(|c| c.min_frequency_bin = -1, "minFrequencyBin");
+        rejected(|c| c.min_frequency_bin = 512, "minFrequencyBin");
+        rejected(|c| c.max_frequency_bin = 8, "maxFrequencyBin");
+        rejected(|c| c.max_frequency_bin = 512, "maxFrequencyBin");
+        rejected(
+            |c| {
+                c.min_frequency_bin = 100;
+                c.max_frequency_bin = 99;
+            },
+            "maxFrequencyBin",
+        );
+        assert_eq!(error_after(|c| c.max_frequency_bin = 511), None);
+        rejected(
+            |c| c.min_event_point_magnitude = -1.0,
+            "minEventPointMagnitude",
+        );
+        rejected(
+            |c| c.min_event_point_magnitude = f32::NAN,
+            "minEventPointMagnitude",
+        );
+    }
+
+    #[test]
+    fn fingerprint_settings_are_bounded() {
+        rejected(|c| c.number_of_eps_per_fp = 4, "numberOfEPsPerFP");
+        rejected(|c| c.min_time_distance = 0, "minTimeDistance");
+        rejected(
+            |c| c.max_time_distance = c.min_time_distance - 1,
+            "minTimeDistance",
+        );
+        assert_eq!(
+            error_after(|c| c.max_time_distance = c.min_time_distance),
+            None
+        );
+        rejected(|c| c.min_freq_distance = -1, "minFreqDistance");
+        rejected(
+            |c| c.max_freq_distance = c.min_freq_distance - 1,
+            "minFreqDistance",
+        );
+        assert_eq!(
+            error_after(|c| c.max_freq_distance = c.min_freq_distance),
+            None
+        );
+        assert_eq!(error_after(|c| c.min_freq_distance = 0), None);
+        rejected(|c| c.max_fingerprints = 0, "maxFingerprints");
+        assert_eq!(error_after(|c| c.max_fingerprints = 1), None);
+        rejected(|c| c.max_event_point_usages = 0, "maxEventPointUsages");
+        rejected(
+            |c| {
+                c.max_event_point_usages = 10;
+                c.max_fingerprints = i32::MAX as usize - 9;
+            },
+            "maxEventPointUsages",
+        );
+    }
+
+    #[test]
+    fn matcher_settings_are_bounded() {
+        rejected(|c| c.max_results = 0, "maxResults");
+        assert_eq!(error_after(|c| c.max_results = 1), None);
+        rejected(|c| c.max_db_collisions = 0, "maxDBCollisions");
+        rejected(|c| c.search_range = -1, "searchRange");
+        assert_eq!(error_after(|c| c.search_range = 0), None);
+        rejected(|c| c.min_pair_frame_runs = 6, "minPairFrameRuns");
+        assert_eq!(error_after(|c| c.min_pair_frame_runs = 5), None);
+        rejected(|c| c.min_match_count = 0, "minMatchCount");
+        assert_eq!(error_after(|c| c.min_match_count = 1), None);
+        rejected(|c| c.min_match_time_diff = -0.5, "minMatchTimeDiff");
+        rejected(
+            |c| c.min_match_time_diff = f32::INFINITY,
+            "minMatchTimeDiff",
+        );
+        assert_eq!(error_after(|c| c.min_match_time_diff = 0.0), None);
+        let setters: [(&str, Setter); 2] = [
+            ("keepMatchesFor", |c, v| c.keep_matches_for = v),
+            ("printResultEvery", |c, v| c.print_result_every = v),
+        ];
+        for (field, set) in setters {
+            rejected(|c| set(c, -1.0), field);
+            rejected(|c| set(c, f32::NAN), field);
+            rejected(|c| set(c, 1e12), field);
+            assert_eq!(error_after(|c| set(c, 0.0)), None);
+            assert_eq!(error_after(|c| set(c, 10.0)), None);
+        }
     }
 }
