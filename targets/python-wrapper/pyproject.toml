@@ -13,7 +13,7 @@ name = "python-wrapper"
 version = "0.1.0"
 description = "Python bindings for the Olaf acoustic fingerprinting library"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "cffi>=1.15",
     "librosa>=0.10",
