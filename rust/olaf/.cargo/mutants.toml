@@ -21,7 +21,7 @@ exclude_re = [
     "(replace (cpu_clock|thread_cpu_clock) -> f64 with|in cpu_clock$)",
     "replace [-+] with [-+*/] in (Extracted::store|run)$",
     # Bit flags and (time << 32) | id combine disjoint bits, so ^ is the same.
-    "replace \\| with \\^ in (open_environment|Db::import)$",
+    "replace \\| with \\^ in (open_tables|Db::import)$",
     # Cleanup after LMDB failed to open an environment (no disk space,
     # permissions), which the tests can't cause portably: aborting a null
     # transaction is a no-op in LMDB, and a missed close only leaks.
