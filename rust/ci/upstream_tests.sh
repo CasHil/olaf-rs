@@ -45,14 +45,22 @@ PY
 # Zig's own fetch fails TLS set-up on some hosts (TlsInitializationFailed);
 # check the pinned dependencies out with git and point build.zig.zon at them.
 python3 - "$work" <<'PY'
-import re, subprocess, sys
+import re, subprocess, sys, time
 work = sys.argv[1]
+WAITS_BEFORE_RETRY = [15, 30, 60, 120, 240]
 zon_path = f"{work}/build.zig.zon"
 zon = open(zon_path).read()
+def clone(url, dest):
+    for wait in WAITS_BEFORE_RETRY:
+        if subprocess.run(["git", "clone", "-q", url, dest]).returncode == 0:
+            return
+        print(f"cloning {url} failed, next try in {wait} s", flush=True)
+        time.sleep(wait)
+    subprocess.run(["git", "clone", "-q", url, dest], check=True)
 def local(m):
     name, url, commit = m.group(1), m.group(2), m.group(3)
     dest = f"{work}/deps/{name}"
-    subprocess.run(["git", "clone", "-q", url, dest], check=True)
+    clone(url, dest)
     subprocess.run(["git", "-C", dest, "checkout", "-q", commit], check=True)
     return f'.{name} = .{{ .path = "deps/{name}" }}'
 zon = re.sub(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",\s*\}', local, zon)
