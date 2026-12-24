@@ -160,89 +160,112 @@ impl EpExtractor {
     )]
     #[inline(always)]
     fn extract_body(&mut self, frame: i32) {
-        let rows = self.rows;
-        let max_bin = self.max_bin;
+        self.record_spectrum();
+        self.head = (self.head + 1) % self.rows;
+        self.filled = (self.filled + 1).min(self.rows);
+        if self.filled == self.rows {
+            self.collect_peaks(frame);
+        }
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
+    fn record_spectrum(&mut self) {
+        let (first, max_bin) = (self.first, self.max_bin);
+        let row = &mut self.maxes[self.head * BINS..(self.head + 1) * BINS];
+        let mask = &mut self.masks[self.head * MASK_BYTES..(self.head + 1) * MASK_BYTES];
+        // Only bins first..=max_bin of the row and their mask bytes are
+        // read, and the filter and the loop below write all of them; the
+        // rest stays zero from the start.
+        self.filter.apply(&self.latest, max_bin + 1, row);
+        // A bin is a peak when it is loud enough and equals its
+        // neighbourhood maximum. Built 8 bins at a time without branches.
+        let (lo, hi) = (first / 8, max_bin / 8 + 1);
+        let bins = lo * 8..hi * 8;
+        for ((m, values), maxes) in mask[lo..hi]
+            .iter_mut()
+            .zip(self.latest[bins.clone()].chunks_exact(8))
+            .zip(row[bins.clone()].chunks_exact(8))
         {
-            let row = &mut self.maxes[self.head * BINS..(self.head + 1) * BINS];
-            let mask = &mut self.masks[self.head * MASK_BYTES..(self.head + 1) * MASK_BYTES];
-            // Only bins first..=max_bin of the row and their mask bytes are
-            // read, and the filter and the loop below write all of them; the
-            // rest stays zero from the start.
-            self.filter.apply(&self.latest, max_bin + 1, row);
-            // A bin is a peak when it is loud enough and equals its
-            // neighbourhood maximum. Built 8 bins at a time without branches.
-            let (first, min) = (self.first, self.min_magnitude);
-            let (lo, hi) = (first / 8, max_bin / 8 + 1);
-            let bins = lo * 8..hi * 8;
-            for ((m, values), maxes) in mask[lo..hi]
-                .iter_mut()
-                .zip(self.latest[bins.clone()].chunks_exact(8))
-                .zip(row[bins.clone()].chunks_exact(8))
-            {
-                *m = peak_bits(values, maxes, min);
-            }
-            // Only bins first..=max_bin take part.
-            mask[lo] &= 0xff << (first - lo * 8);
-            mask[hi - 1] &= 0xff >> (7 - (max_bin - (hi - 1) * 8));
-            // Peaks keep the input's own value: a maximum that only equals
-            // it (0.0 for an input of -0.0) loses its sign. Peaks are few.
-            for ((&peaks, values), maxes) in mask[lo..hi]
-                .iter()
-                .zip(self.latest[bins.clone()].chunks_exact(8))
-                .zip(row[bins].chunks_exact_mut(8))
-            {
-                let mut left = peaks;
-                while left != 0 {
-                    let k = left.trailing_zeros() as usize;
-                    maxes[k] = values[k];
-                    left &= left - 1;
-                }
+            *m = peak_bits(values, maxes, self.min_magnitude);
+        }
+        // Only bins first..=max_bin take part.
+        mask[lo] &= 0xff << (first - lo * 8);
+        mask[hi - 1] &= 0xff >> (7 - (max_bin - (hi - 1) * 8));
+        // Peaks keep the input's own value: a maximum that only equals
+        // it (0.0 for an input of -0.0) loses its sign. Peaks are few.
+        for ((&peaks, values), maxes) in mask[lo..hi]
+            .iter()
+            .zip(self.latest[bins.clone()].chunks_exact(8))
+            .zip(row[bins].chunks_exact_mut(8))
+        {
+            for k in set_bits(peaks) {
+                maxes[k] = values[k];
             }
         }
+    }
 
-        self.head += 1;
-        if self.head == rows {
-            self.head = 0;
-        }
-        if self.filled < rows {
-            self.filled += 1;
-        }
-        if self.filled < rows {
-            return;
-        }
-
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
+    fn collect_peaks(&mut self, frame: i32) {
         // head now points to the oldest row. With an even window the legacy
         // timestamp precedes the physical centre by one hop.
-        let center = (self.head + self.half_time as usize) % rows;
-        let mask_at = center * MASK_BYTES;
-        let row_at = center * BINS;
+        let center = (self.head + self.half_time as usize) % self.rows;
         for byte in 0..MASK_BYTES {
-            let mut bits = u32::from(self.masks[mask_at + byte]);
-            while bits != 0 {
-                let j = byte * 8 + bits.trailing_zeros() as usize;
-                bits &= bits - 1;
-                // C takes the column's maximum over time, starting from
-                // -10000000, and compares it with this value. The column
-                // holds this value, so the two are equal exactly when no
-                // entry is larger and the value is at least the start
-                // (NaN fails both tests, as it fails C's).
-                let value = self.maxes[row_at + j];
-                if value >= -10000000.0 && !self.maxes.chunks_exact(BINS).any(|row| row[j] > value)
-                {
-                    if self.event_points.len() == self.max_event_points {
-                        self.overflows += 1;
-                    } else {
-                        self.event_points.push(EventPoint {
-                            frequency_bin: j as i32,
-                            time_index: frame - self.half_time,
-                            magnitude: value,
-                            usages: 0,
-                        });
-                    }
+            for k in set_bits(self.masks[center * MASK_BYTES + byte]) {
+                let bin = byte * 8 + k;
+                let value = self.maxes[center * BINS + bin];
+                if self.is_loudest_over_time(bin, value) {
+                    self.add_peak(bin, frame - self.half_time, value);
                 }
             }
         }
     }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
+    fn is_loudest_over_time(&self, bin: usize, value: f32) -> bool {
+        // C takes the column's maximum over time, starting from
+        // -10000000, and compares it with this value. The column
+        // holds this value, so the two are equal exactly when no
+        // entry is larger and the value is at least the start
+        // (NaN fails both tests, as it fails C's).
+        value >= -10000000.0 && !self.maxes.chunks_exact(BINS).any(|row| row[bin] > value)
+    }
+
+    fn add_peak(&mut self, bin: usize, time_index: i32, magnitude: f32) {
+        if self.event_points.len() == self.max_event_points {
+            self.overflows += 1;
+            return;
+        }
+        self.event_points.push(EventPoint {
+            frequency_bin: bin as i32,
+            time_index,
+            magnitude,
+            usages: 0,
+        });
+    }
+}
+
+#[inline]
+fn set_bits(mut bits: u8) -> impl Iterator<Item = usize> {
+    core::iter::from_fn(move || {
+        if bits == 0 {
+            return None;
+        }
+        let lowest = bits.trailing_zeros() as usize;
+        bits &= bits - 1;
+        Some(lowest)
+    })
 }
 
 #[cfg(test)]

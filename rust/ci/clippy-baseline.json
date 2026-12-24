@@ -13,7 +13,7 @@
  "src/ep_extractor.rs clippy::cast_possible_truncation": 1,
  "src/ep_extractor.rs clippy::cast_possible_wrap": 1,
  "src/ep_extractor.rs clippy::cast_sign_loss": 6,
- "src/ep_extractor.rs clippy::excessive_nesting": 9,
+ "src/ep_extractor.rs clippy::excessive_nesting": 8,
  "src/ep_extractor.rs clippy::float_cmp": 1,
  "src/ep_extractor.rs clippy::must_use_candidate": 2,
  "src/ep_extractor.rs clippy::unreadable_literal": 1,
