@@ -1,5 +1,5 @@
 name: Cache for rust/cli
-description: Restores the crates and the FFmpeg libraries that rust/cli links, and keeps FFmpeg until its sources change.
+description: Restores the crates and the FFmpeg libraries that rust/cli links, and keeps FFmpeg until its sources or the installed Zig change.
 
 runs:
   using: composite
@@ -10,7 +10,8 @@ runs:
       run: |
         inputs=(rust/cli/build.rs targets/cli/audio targets/cli/vendored/ffmpeg)
         find "${inputs[@]}" -exec touch --no-dereference --date=2020-01-01 {} +
-        echo "key=ffmpeg-$(git rev-parse "${inputs[@]/#/HEAD:}" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        zig=$(${OLAF_ZIG:-zig} version)
+        echo "key=ffmpeg-$(git rev-parse "${inputs[@]/#/HEAD:}" | sha256sum | cut -c1-16)-zig-$zig" >> "$GITHUB_OUTPUT"
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: rust/cli

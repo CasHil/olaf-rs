@@ -176,9 +176,9 @@ jobs:
         working-directory: .
         run: git submodule update --init --depth 1 targets/cli/vendored/ffmpeg/upstream
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
-      - uses: ./rust/ci/cli-cache
       - name: Zig, whose clang builds FFmpeg as upstream's build does
         run: pip install ziglang==0.17.1 && echo "OLAF_ZIG=python3 -m ziglang" >> "$GITHUB_ENV"
+      - uses: ./rust/ci/cli-cache
       - name: Format the Rust files this change touches
         run: |
           base=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
