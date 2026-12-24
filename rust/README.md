@@ -206,9 +206,10 @@ request that touches `rust/`, on the Rust version pinned in
 - `rustfmt --check` on every Rust file the change touches (older files get
   formatted when they are next edited) and `cargo clippy -- -D warnings`.
   Every `unsafe` block needs a `// SAFETY:` comment (`[lints]` in `Cargo.toml`).
-- `rust/ci/clippy_ratchet.py`: `clippy::pedantic` findings per file and lint may
-  never go up, and when they go down the baseline must be lowered with
-  `--update`. Fix a new finding instead of raising the baseline.
+- `rust/ci/clippy_ratchet.py`: `clippy::pedantic` findings and blocks nested more
+  than four deep (`rust/ci/clippy.toml`) per file and lint may never
+  go up, and when they go down the baseline must be lowered with `--update`. Fix
+  a new finding instead of raising the baseline.
 - `cargo test`, which includes `tests/golden.rs`: all 63 cases recorded from the
   C binary, byte for byte. Needs `ffmpeg`.
 - `cargo deny check` (`deny.toml`): known vulnerabilities, licences, sources.
