@@ -16,7 +16,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "cffi>=1.15",
-    "librosa>=0.10",
+    "librosa>=0.10,<1",
     "matplotlib>=3.7",
     "numpy>=1.22",
 ]
