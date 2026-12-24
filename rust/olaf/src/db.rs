@@ -109,6 +109,7 @@ impl SharedEnv {
     /// A read-only handle with its own read transaction on the shared
     /// environment. Dropping it ends the transaction but keeps the
     /// environment open.
+    #[must_use]
     pub fn read_view(&self) -> Db {
         let mut txn = ptr::null_mut();
         // SAFETY: env is open for the lifetime of the owning Db.
@@ -136,6 +137,7 @@ impl Db {
     /// `data.mdb`; any failure prints the C diagnostics and exits. Handles
     /// on one folder share its environment; a writable handle waits until
     /// other writers in this process have finished.
+    #[must_use]
     pub fn new(folder: &str, readonly: bool) -> Db {
         let (path, identity) = match directory(folder) {
             Ok(found) => found,
@@ -268,7 +270,12 @@ impl Db {
     }
 
     /// The environment, for read views on other threads (see
-    /// [`SharedEnv::read_view`]). Only for read-only handles.
+    /// [`SharedEnv::read_view`]).
+    ///
+    /// # Panics
+    ///
+    /// When the handle is writable.
+    #[must_use]
     pub fn share(&self) -> SharedEnv {
         assert!(self.readonly && self.shared.is_some());
         SharedEnv {

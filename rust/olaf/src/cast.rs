@@ -22,6 +22,15 @@ macro_rules! to_f32 {
 }
 to_f32!(i32, u64, usize, f64);
 
+#[cfg(feature = "std")]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "rounds to the nearest: https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast"
+)]
+pub(crate) fn to_f64(value: usize) -> f64 {
+    value as f64
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "saturates: https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast"
