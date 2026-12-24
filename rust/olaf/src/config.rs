@@ -414,6 +414,26 @@ mod tests {
             "eventPointThreshold",
         );
         assert_eq!(error_after(|c| c.event_point_threshold = 0), None);
+        assert_eq!(
+            error_after(|c| c.event_point_threshold = c.max_event_points - 1),
+            None
+        );
+        assert_eq!(
+            error_after(|c| {
+                c.filter_size_time = 2;
+                c.half_filter_size_time = 1;
+            }),
+            None
+        );
+        assert_eq!(error_after(|c| c.min_frequency_bin = 0), None);
+        assert_eq!(
+            error_after(|c| {
+                c.min_frequency_bin = 9;
+                c.max_frequency_bin = 9;
+            }),
+            None
+        );
+        assert_eq!(error_after(|c| c.min_event_point_magnitude = 0.0), None);
         rejected(|c| c.filter_size_time = 1, "filterSizeTime");
         rejected(|c| c.half_filter_size_time += 1, "halfFilterSizeTime");
         rejected(|c| c.filter_size_frequency = 0, "filterSizeFrequency");
@@ -464,7 +484,9 @@ mod tests {
             error_after(|c| c.max_freq_distance = c.min_freq_distance),
             None
         );
+        assert_eq!(error_after(|c| c.min_freq_distance = 0), None);
         rejected(|c| c.max_fingerprints = 0, "maxFingerprints");
+        assert_eq!(error_after(|c| c.max_fingerprints = 1), None);
         rejected(|c| c.max_event_point_usages = 0, "maxEventPointUsages");
         rejected(
             |c| {
@@ -478,6 +500,7 @@ mod tests {
     #[test]
     fn matcher_settings_are_bounded() {
         rejected(|c| c.max_results = 0, "maxResults");
+        assert_eq!(error_after(|c| c.max_results = 1), None);
         rejected(|c| c.max_db_collisions = 0, "maxDBCollisions");
         rejected(|c| c.search_range = -1, "searchRange");
         assert_eq!(error_after(|c| c.search_range = 0), None);
