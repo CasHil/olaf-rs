@@ -44,9 +44,9 @@ open(path, "w").write(s.replace(old, new))
 PY
 # Zig's own fetch fails TLS set-up on some hosts (TlsInitializationFailed);
 # check the pinned dependencies out with git and point build.zig.zon at them.
-python3 - "$work" <<'PY'
-import re, subprocess, sys, time
-work = sys.argv[1]
+python3 - "$work" "${OLAF_UPSTREAM_DEPS:-$work/checkouts}" <<'PY'
+import os, re, shutil, subprocess, sys, time
+work, checkouts = sys.argv[1:]
 WAITS_BEFORE_RETRY = [15, 30, 60, 120, 240]
 zon_path = f"{work}/build.zig.zon"
 zon = open(zon_path).read()
@@ -59,9 +59,14 @@ def clone(url, dest):
     subprocess.run(["git", "clone", "-q", url, dest], check=True)
 def local(m):
     name, url, commit = m.group(1), m.group(2), m.group(3)
-    dest = f"{work}/deps/{name}"
-    clone(url, dest)
-    subprocess.run(["git", "-C", dest, "checkout", "-q", commit], check=True)
+    checkout = f"{checkouts}/{name}-{commit}"
+    if not os.path.isdir(checkout):
+        unfinished = f"{checkout}.unfinished"
+        shutil.rmtree(unfinished, ignore_errors=True)
+        clone(url, unfinished)
+        subprocess.run(["git", "-C", unfinished, "checkout", "-q", commit], check=True)
+        os.rename(unfinished, checkout)
+    shutil.copytree(checkout, f"{work}/deps/{name}", symlinks=True)
     return f'.{name} = .{{ .path = "deps/{name}" }}'
 zon = re.sub(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",\s*\}', local, zon)
 assert ".url" not in zon, "build.zig.zon has a dependency this script can't check out"
