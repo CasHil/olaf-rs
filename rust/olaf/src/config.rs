@@ -489,14 +489,11 @@ mod tests {
             "minMatchTimeDiff",
         );
         assert_eq!(error_after(|c| c.min_match_time_diff = 0.0), None);
-        for field in ["keepMatchesFor", "printResultEvery"] {
-            let set = |c: &mut Config, v: f32| {
-                if field == "keepMatchesFor" {
-                    c.keep_matches_for = v;
-                } else {
-                    c.print_result_every = v;
-                }
-            };
+        let setters: [(&str, fn(&mut Config, f32)); 2] = [
+            ("keepMatchesFor", |c, v| c.keep_matches_for = v),
+            ("printResultEvery", |c, v| c.print_result_every = v),
+        ];
+        for (field, set) in setters {
             rejected(|c| set(c, -1.0), field);
             rejected(|c| set(c, f32::NAN), field);
             rejected(|c| set(c, 1e12), field);
