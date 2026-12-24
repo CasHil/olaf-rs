@@ -310,6 +310,14 @@ fn session(
     db.destroy();
 }
 
+const LOOKUPS: [Lookup; 5] = [
+    Lookup::Broad,
+    Lookup::AnchorWindow,
+    Lookup::ExactGeometry,
+    Lookup::RatioWindow,
+    Lookup::Bounded,
+];
+
 #[test]
 #[allow(
     clippy::too_many_lines,
@@ -405,29 +413,17 @@ fn store_query_and_delete_match_c() {
             ..FILE
         };
         session(&mut out, &folder, preset, Mode::Query, &fast, candidates);
-        if preset == "robust" {
-            for lookup in [
-                Lookup::Broad,
-                Lookup::AnchorWindow,
-                Lookup::ExactGeometry,
-                Lookup::RatioWindow,
-                Lookup::Bounded,
-            ] {
-                let run = Run {
-                    lookup: Some(lookup),
-                    ..FILE
-                };
-                for (clip, x, fast, y) in &clips {
-                    session(
-                        &mut out,
-                        &folder,
-                        preset,
-                        Mode::Query,
-                        &[(clip, x), (fast, y)],
-                        run,
-                    );
-                }
-            }
+        let lookups: &[Lookup] = if preset == "robust" { &LOOKUPS } else { &[] };
+        for (lookup, (clip, x, fast, y)) in lookups
+            .iter()
+            .flat_map(|l| clips.iter().map(move |clip| (*l, clip)))
+        {
+            let run = Run {
+                lookup: Some(lookup),
+                ..FILE
+            };
+            let recordings: [(&str, &[f32]); 2] = [(clip, x), (fast, y)];
+            session(&mut out, &folder, preset, Mode::Query, &recordings, run);
         }
         session(
             &mut out,

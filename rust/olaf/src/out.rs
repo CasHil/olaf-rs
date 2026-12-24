@@ -41,14 +41,18 @@ pub fn write_fmt(args: std::fmt::Arguments<'_>) {
     if captured {
         return;
     }
-    let mut out = stdout().lock().unwrap_or_else(|e| e.into_inner());
+    let mut out = stdout()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     // A closed pipe is ignored, as printf ignores EPIPE once SIGPIPE is handled.
     let _ = out.write_fmt(args);
 }
 
 /// Flush the shared standard output buffer.
 pub fn flush() {
-    let mut out = stdout().lock().unwrap_or_else(|e| e.into_inner());
+    let mut out = stdout()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _ = out.flush();
 }
 
@@ -76,7 +80,9 @@ pub fn write_bytes(bytes: &[u8]) {
     if captured {
         return;
     }
-    let mut out = stdout().lock().unwrap_or_else(|e| e.into_inner());
+    let mut out = stdout()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _ = out.write_all(bytes);
 }
 
@@ -130,7 +136,7 @@ pub fn eprint_line(args: std::fmt::Arguments<'_>) {
             buf.stderr.push('\n');
         }
         None => eprintln!("{args}"),
-    })
+    });
 }
 
 #[cfg(test)]

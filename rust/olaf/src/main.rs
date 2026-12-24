@@ -30,8 +30,10 @@
 //! after the command) says otherwise. Output and the index come out the same
 //! as with one thread.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStrExt;
+use std::sync::mpsc;
 
 use olaf::cfmt::fx;
 use olaf::config::Config;
@@ -111,7 +113,7 @@ fn take_threads(args: &mut Vec<OsString>) -> usize {
         args.drain(2..4);
         return n;
     }
-    std::thread::available_parallelism().map_or(1, |n| n.get())
+    std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
 }
 
 /// The outcome of one recording, computed on a worker thread.
@@ -126,14 +128,52 @@ enum Outcome {
     Done,
 }
 
+type Job<'j> = (Option<&'j str>, &'j [u8]);
+
+type Done = (usize, Outcome, out::Captured);
+
+fn work_off<'j>(
+    next: impl Fn() -> Option<(usize, &'j Job<'j>)>,
+    work: impl Fn(&str, &[u8]) -> Outcome,
+    tx: &mpsc::Sender<Done>,
+) {
+    while let Some((i, &(raw, orig))) = next() {
+        let raw = raw.expect("parallel jobs read files, not stdin"); // INFALLIBLE: stdin is a single job
+        let (outcome, output) = out::capture(|| work(raw, orig));
+        if tx.send((i, outcome, output)).is_err() {
+            break;
+        }
+    }
+}
+
+fn receive(
+    rx: &mpsc::Receiver<Done>,
+    pending: &mut BTreeMap<usize, (Outcome, out::Captured)>,
+    i: usize,
+) -> (Outcome, out::Captured) {
+    loop {
+        if let Some(done) = pending.remove(&i) {
+            return done;
+        }
+        let (j, outcome, output) = rx.recv().expect("a worker owns every job"); // INFALLIBLE: workers send each job they take
+        pending.insert(j, (outcome, output));
+    }
+}
+
+fn without_warning(stderr: &str) -> String {
+    stderr
+        .lines()
+        .filter(|l| !l.starts_with(RESULTS_FULL))
+        .flat_map(|l| [l, "\n"])
+        .collect()
+}
+
 /// Processes `jobs` on `threads` workers. The main thread writes each
 /// recording's output (and, for `store`, its index entries) in argument
 /// order, so stdout, stderr, the index and the error handling are the same
 /// as one recording after the other. Only reported CPU times differ.
-fn run_parallel(mut runner: Runner<Db>, jobs: &[(Option<&str>, &[u8])], threads: usize) -> ! {
-    use std::collections::BTreeMap;
+fn run_parallel(mut runner: Runner<Db>, jobs: &[Job<'_>], threads: usize) -> ! {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::mpsc;
 
     let mode = runner.mode;
     let config = runner.config.clone();
@@ -158,7 +198,7 @@ fn run_parallel(mut runner: Runner<Db>, jobs: &[(Option<&str>, &[u8])], threads:
         let mut local = Runner {
             config: config.clone(),
             mode,
-            db: shared.as_ref().map(|s| s.read_view()),
+            db: shared.as_ref().map(olaf::db::SharedEnv::read_view),
         };
         match process(&mut local, Some(raw), orig) {
             Err(e) => Outcome::OpenFailed(e),
@@ -167,19 +207,16 @@ fn run_parallel(mut runner: Runner<Db>, jobs: &[(Option<&str>, &[u8])], threads:
         }
     };
 
+    let next = || {
+        let i = next_job.fetch_add(1, Ordering::Relaxed);
+        Some((i, jobs.get(i)?))
+    };
+
     std::thread::scope(|scope| {
         for _ in 0..threads.min(jobs.len()) {
-            let (tx, next_job, work) = (tx.clone(), &next_job, &work);
-            scope.spawn(move || loop {
-                let i = next_job.fetch_add(1, Ordering::Relaxed);
-                let Some(&(raw, orig)) = jobs.get(i) else {
-                    break;
-                };
-                let raw = raw.expect("parallel jobs read files, not stdin"); // INFALLIBLE: stdin is a single job
-                let (outcome, output) = out::capture(|| work(raw, orig));
-                if tx.send((i, outcome, output)).is_err() {
-                    break;
-                }
+            let (tx, next, work) = (tx.clone(), &next, &work);
+            scope.spawn(move || {
+                work_off(next, work, &tx);
             });
         }
         drop(tx);
@@ -188,24 +225,12 @@ fn run_parallel(mut runner: Runner<Db>, jobs: &[(Option<&str>, &[u8])], threads:
         // The index handle warns about full results once per process.
         let mut warned = false;
         for i in 0..jobs.len() {
-            let (outcome, mut output) = loop {
-                if let Some(done) = pending.remove(&i) {
-                    break done;
-                }
-                let (j, outcome, output) = rx.recv().expect("a worker owns every job"); // INFALLIBLE: workers send each job they take
-                pending.insert(j, (outcome, output));
-            };
-            if output.stderr.contains(RESULTS_FULL) {
-                if warned {
-                    output.stderr = output
-                        .stderr
-                        .lines()
-                        .filter(|l| !l.starts_with(RESULTS_FULL))
-                        .map(|l| format!("{l}\n"))
-                        .collect();
-                }
-                warned = true;
+            let (outcome, mut output) = receive(&rx, &mut pending, i);
+            let full = output.stderr.contains(RESULTS_FULL);
+            if full && warned {
+                output.stderr = without_warning(&output.stderr);
             }
+            warned |= full;
             output.emit();
             match outcome {
                 Outcome::OpenFailed(e) => {
@@ -243,7 +268,7 @@ fn main() {
         b"delete" => Mode::Delete,
         b"print" => Mode::Print,
         b"name_to_id" => {
-            let name = args.get(2).map(|a| a.as_bytes()).unwrap_or(b"");
+            let name = args.get(2).map_or(&b""[..], |a| a.as_bytes());
             cprint!("{}\n", identifier_id(name));
             out::exit(0)
         }

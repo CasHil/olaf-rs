@@ -56,6 +56,44 @@ fn dominated(back: f32, new: f32) -> bool {
     back < new
 }
 
+fn direct_maxima(maxima: &mut [f32], power: &[f32], radius: usize) {
+    let n = power.len();
+    maxima.copy_from_slice(power);
+    // Maxima are only compared, so which zero `max` keeps of 0 and
+    // -0 doesn't matter.
+    for k in 1..=radius {
+        for i in k..n {
+            maxima[i] = maxima[i].max(power[i - k]);
+        }
+        for i in 0..n - k {
+            maxima[i] = maxima[i].max(power[i + k]);
+        }
+    }
+}
+
+fn sliding_maxima(maxima: &mut [f32], power: &[f32], radius: usize, deque: &mut [usize]) {
+    let n = power.len();
+    let (mut head, mut tail, mut right) = (0, 0, 0);
+    for (i, maximum) in maxima.iter_mut().enumerate() {
+        while right < n && right <= i + radius {
+            while head < tail && dominated(power[deque[tail - 1]], power[right]) {
+                tail -= 1;
+            }
+            deque[tail] = right;
+            tail += 1;
+            right += 1;
+        }
+        // C drops indices left of the window before adding new ones,
+        // checking that the deque isn't empty. Dropping them after
+        // gives the same maxima, and the deque then always holds
+        // `right - 1`, which is at least `i`, so it can't run empty.
+        while deque[head] + radius < i {
+            head += 1;
+        }
+        *maximum = power[deque[head]];
+    }
+}
+
 impl LogPeaks {
     /// `olaf_log_peaks_new`: `width` is a positive odd neighbourhood width
     /// of at most `bins`, `time` at least two frames, and peaks must be
@@ -102,46 +140,14 @@ impl LogPeaks {
     /// Frequency maxima of `power` into ring row `row`. `false` for a
     /// negative or non-finite value.
     fn filter(&mut self, row: usize, power: &[f32]) -> bool {
-        let n = self.bins;
-        if self.radius <= DIRECT_RADIUS {
-            if power.iter().any(|p| !p.is_finite() || *p < 0.0) {
-                return false;
-            }
-            let out = &mut self.maxima[row * n..(row + 1) * n];
-            out.copy_from_slice(power);
-            // Maxima are only compared, so which zero `max` keeps of 0 and
-            // -0 doesn't matter.
-            for k in 1..=self.radius {
-                for i in k..n {
-                    out[i] = out[i].max(power[i - k]);
-                }
-                for i in 0..n - k {
-                    out[i] = out[i].max(power[i + k]);
-                }
-            }
-            return true;
+        if power.iter().any(|p| !p.is_finite() || *p < 0.0) {
+            return false;
         }
-        let (mut head, mut tail, mut right) = (0, 0, 0);
-        for i in 0..n {
-            while right < n && right <= i + self.radius {
-                if !power[right].is_finite() || power[right] < 0.0 {
-                    return false;
-                }
-                while head < tail && dominated(power[self.deque[tail - 1]], power[right]) {
-                    tail -= 1;
-                }
-                self.deque[tail] = right;
-                tail += 1;
-                right += 1;
-            }
-            // C drops indices left of the window before adding new ones,
-            // checking that the deque isn't empty. Dropping them after
-            // gives the same maxima, and the deque then always holds
-            // `right - 1`, which is at least `i`, so it can't run empty.
-            while self.deque[head] + self.radius < i {
-                head += 1;
-            }
-            self.maxima[row * n + i] = power[self.deque[head]];
+        let maxima = &mut self.maxima[row * self.bins..(row + 1) * self.bins];
+        if self.radius <= DIRECT_RADIUS {
+            direct_maxima(maxima, power, self.radius);
+        } else {
+            sliding_maxima(maxima, power, self.radius, &mut self.deque);
         }
         true
     }
@@ -155,22 +161,16 @@ impl LogPeaks {
         for k in 0..self.past + self.pending {
             let offset = ((self.first + k) % self.length) * self.bins;
             let max = self.maxima[offset + bin];
-            if max > value || (max == value && k < self.past) {
+            let row = &self.power[offset + lo..=offset + hi];
+            if max > value
+                || (max == value && k < self.past)
+                || (k == self.past && row[..bin - lo].contains(&value))
+            {
                 return false;
             }
             // C also sets contrast when max < value. The maxima cover the
             // same window, so the scan below finds that contrast anyway.
-            if k == self.past || !contrast {
-                for i in lo..=hi {
-                    let x = self.power[offset + i];
-                    if k == self.past && i < bin && x == value {
-                        return false;
-                    }
-                    if x < value {
-                        contrast = true;
-                    }
-                }
-            }
+            contrast = contrast || row.iter().any(|&x| x < value);
         }
         contrast
     }
@@ -268,14 +268,77 @@ mod tests {
         f
     }
 
+    struct Signal {
+        state: u32,
+        ramps: bool,
+        v: f32,
+        dir: f32,
+    }
+
+    impl Signal {
+        fn next(&mut self) -> f32 {
+            self.state ^= self.state << 13;
+            self.state ^= self.state >> 17;
+            self.state ^= self.state << 5;
+            let r = self.state % 64;
+            match r {
+                _ if self.ramps => self.ramp(r),
+                63 => -0.0,
+                0..48 => (r % 6) as f32 / 8.0,
+                _ => (r - 40) as f32,
+            }
+        }
+
+        fn ramp(&mut self, r: u32) -> f32 {
+            match r {
+                0..3 => self.dir = -self.dir,
+                3..5 => self.v = r as f32,
+                5 => self.dir = if self.dir == 0.0 { 0.125 } else { 0.0 },
+                _ => {}
+            }
+            self.v += self.dir;
+            if self.v < 0.0 {
+                self.v = 0.0;
+                self.dir = 0.125;
+            }
+            if self.v > 30.0 {
+                self.v = 30.0;
+                self.dir = -0.125;
+            }
+            self.v
+        }
+    }
+
+    type Settings = (usize, i32, i32, f32, bool);
+
+    fn record(out: &mut String, c: usize, (bins, width, time, threshold, ramps): Settings) {
+        use std::fmt::Write as _;
+        let mut signal = Signal {
+            state: 2_463_534_242u32 + c as u32,
+            ramps,
+            v: 4.0,
+            dir: 0.125,
+        };
+        let mut p = LogPeaks::new(bins, width, time, threshold).unwrap();
+        writeln!(out, "config {c}").unwrap();
+        let mut print = |t: i64, b: i32, v: f32| {
+            writeln!(out, "{t} {b} {:08x}", v.to_bits()).unwrap();
+            true
+        };
+        for t in 0..40 {
+            let power: Vec<f32> = (0..bins).map(|_| signal.next()).collect();
+            assert!(p.feed(&power, t, &mut print), "config {c}");
+        }
+        assert!(p.flush(&mut print));
+    }
+
     /// The spectra `rust/bench/gabor/log_peaks_cases.c` generates: ties,
     /// plateaus, zeros and negative zeros, and ramps whose maxima sit at the
     /// window edges. Recorded from C in `rust/gabor-cases/log_peaks.txt`.
     #[test]
     fn match_c_on_ties_plateaus_zeros_and_ramps() {
         crate::test_util::time_limited(|| {
-            use std::fmt::Write as _;
-            let configs: [(usize, i32, i32, f32, bool); 16] = [
+            let configs: [Settings; 16] = [
                 (20, 3, 2, 0.0, false),
                 (20, 5, 4, 0.25, false),
                 (40, 9, 6, 0.5, false),
@@ -294,52 +357,8 @@ mod tests {
                 (200, 101, 4, 0.0, true),
             ];
             let mut out = String::new();
-            for (c, &(bins, width, time, threshold, ramps)) in configs.iter().enumerate() {
-                let mut state = 2_463_534_242u32 + c as u32;
-                let mut p = LogPeaks::new(bins, width, time, threshold).unwrap();
-                writeln!(out, "config {c}").unwrap();
-                let mut print = |t: i64, b: i32, v: f32| {
-                    writeln!(out, "{t} {b} {:08x}", v.to_bits()).unwrap();
-                    true
-                };
-                let (mut v, mut dir) = (4.0f32, 0.125f32);
-                for t in 0..40 {
-                    let power: Vec<f32> = (0..bins)
-                        .map(|_| {
-                            state ^= state << 13;
-                            state ^= state >> 17;
-                            state ^= state << 5;
-                            let r = state % 64;
-                            if ramps {
-                                if r < 3 {
-                                    dir = -dir;
-                                } else if r < 5 {
-                                    v = r as f32;
-                                } else if r == 5 {
-                                    dir = if dir == 0.0 { 0.125 } else { 0.0 };
-                                }
-                                v += dir;
-                                if v < 0.0 {
-                                    v = 0.0;
-                                    dir = 0.125;
-                                }
-                                if v > 30.0 {
-                                    v = 30.0;
-                                    dir = -0.125;
-                                }
-                                v
-                            } else if r == 63 {
-                                -0.0
-                            } else if r < 48 {
-                                (r % 6) as f32 / 8.0
-                            } else {
-                                (r - 40) as f32
-                            }
-                        })
-                        .collect();
-                    assert!(p.feed(&power, t, &mut print), "config {c}");
-                }
-                assert!(p.flush(&mut print));
+            for (c, &config) in configs.iter().enumerate() {
+                record(&mut out, c, config);
             }
             let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../gabor-cases/log_peaks.txt");
             assert_eq!(out, std::fs::read_to_string(path).unwrap());
@@ -408,14 +427,8 @@ mod tests {
         crate::test_util::time_limited(|| {
             let f = frames(6, 10, &[(1, 3, 2.0), (2, 8, 2.0)]);
             let mut p = LogPeaks::new(10, 3, 2, 0.5).unwrap();
-            let mut stopped = false;
-            for (t, x) in f.iter().enumerate() {
-                if !p.feed(x, t as i64, &mut |_, _, _| false) {
-                    stopped = true;
-                    break;
-                }
-            }
-            assert!(stopped);
+            let mut stop = |_: i64, _: i32, _: f32| false;
+            assert!((0..).zip(&f).any(|(t, x)| !p.feed(x, t, &mut stop)));
             assert!(!p.flush(&mut |_, _, _| true));
         });
     }

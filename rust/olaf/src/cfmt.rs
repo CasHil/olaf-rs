@@ -35,7 +35,7 @@ impl fmt::Display for Fixed {
         if v.is_infinite() {
             return f.write_str(if v < 0.0 { "-inf" } else { "inf" });
         }
-        write!(f, "{:.*}", p, v)
+        write!(f, "{v:.p$}")
     }
 }
 
@@ -89,9 +89,7 @@ pub fn strtod(s: &[u8]) -> (f64, usize) {
             } else if let Some(d) = (c as char).to_digit(16) {
                 value = value * 16.0 + f64::from(d);
                 any_digit = true;
-                if dot {
-                    scale -= 4;
-                }
+                scale -= 4 * i32::from(dot);
             } else {
                 break;
             }

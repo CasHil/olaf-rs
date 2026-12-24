@@ -140,6 +140,52 @@ enum Pipeline {
     Gabor(Frontend, LogPeaks, Geometry),
 }
 
+struct FftTime {
+    frame: i64,
+    hop: i64,
+}
+
+fn print_fft(
+    out: &mut dyn Write,
+    s: &mut Spectral,
+    features: &mut Features,
+    spectra: bool,
+    time: &mut FftTime,
+) -> bool {
+    while let Some(power) = s.next() {
+        if spectra && !spectrum(out, power, time.frame, time.frame * time.hop) {
+            return false;
+        }
+        time.frame += 1;
+        if !print_features(out, features, Some(power)) {
+            return false;
+        }
+    }
+    true
+}
+
+fn print_gabor(
+    out: &mut dyn Write,
+    front: &mut Frontend,
+    peaks: &mut LogPeaks,
+    geometry: &mut Geometry,
+    spectra: bool,
+) -> bool {
+    while let Some(f) = front.next() {
+        if spectra && !spectrum(out, f.power, f.frame_index, f.sample_time) {
+            return false;
+        }
+        let ok = peaks.feed(f.power, f.frame_index, &mut |t, b, v| {
+            peak(out, t, b, v)
+                && geometry.peak(t, b, v, &mut |k, fr, _: &[Point]| fingerprint(out, k, fr))
+        });
+        if !ok {
+            return false;
+        }
+    }
+    !front.failed()
+}
+
 /// `olaf_diagnostics_print_index`: writes JSON Lines for the PCM from
 /// `read` to `out`. `profile` must start with 64 hexadecimal digits.
 /// `preset` is `olaf`, `olaf-lite`, `gabor-pair`, `gabor-triplet` or
@@ -265,7 +311,10 @@ pub fn print_index(
         return false;
     }
     let mut sample_count: u64 = 0;
-    let mut fft_index: i64 = 0;
+    let mut fft_time = FftTime {
+        frame: 0,
+        hop: i64::from(hop),
+    };
     let mut samples = [0.0f32; 1024];
     loop {
         let n = read(&mut samples);
@@ -281,42 +330,19 @@ pub fn print_index(
         }
         sample_count += count as u64;
         let done = count < 1024;
-        match &mut pipeline {
+        let printed = match &mut pipeline {
             Pipeline::Gabor(front, peaks, geometry) => {
-                if done && !front.flush() {
-                    return false;
-                }
-                while let Some(f) = front.next() {
-                    if spectra && !spectrum(out, f.power, f.frame_index, f.sample_time) {
-                        return false;
-                    }
-                    let ok = peaks.feed(f.power, f.frame_index, &mut |t, b, v| {
-                        peak(out, t, b, v)
-                            && geometry
-                                .peak(t, b, v, &mut |k, fr, _: &[Point]| fingerprint(out, k, fr))
-                    });
-                    if !ok {
-                        return false;
-                    }
-                }
-                if front.failed() {
-                    return false;
-                }
+                (!done || front.flush()) && print_gabor(out, front, peaks, geometry, spectra)
             }
             Pipeline::Fft(s, features) => {
                 if done {
                     s.flush();
                 }
-                while let Some(power) = s.next() {
-                    if spectra && !spectrum(out, power, fft_index, fft_index * i64::from(hop)) {
-                        return false;
-                    }
-                    fft_index += 1;
-                    if !print_features(out, features, Some(power)) {
-                        return false;
-                    }
-                }
+                print_fft(out, s, features, spectra, &mut fft_time)
             }
+        };
+        if !printed {
+            return false;
         }
         if done {
             break;
@@ -464,38 +490,37 @@ mod tests {
         }
     }
 
+    fn run_failing_at(fail: usize, preset: &str) -> (bool, Vec<String>) {
+        let mut left = 4000;
+        let mut tone = |buf: &mut [f32]| {
+            let n = buf.len().min(left);
+            for (i, v) in buf[..n].iter_mut().enumerate() {
+                *v = f32::from(u8::from((i * 7) % 37 < 18)) - 0.5;
+            }
+            left -= n;
+            i32::try_from(n).unwrap()
+        };
+        let mut out = Writes {
+            seen: Vec::new(),
+            fail,
+        };
+        let (config, profile) = (Config::default_desktop(), "0".repeat(64));
+        let ok = print_index(
+            &config, &mut tone, preset, &profile, 48, 100, 4000, 440, 0, false, &mut out,
+        );
+        (ok, out.seen)
+    }
+
     #[test]
     fn a_failed_write_at_the_end_fails_the_run() {
         crate::test_util::time_limited(|| {
-            let config = Config::default_desktop();
-            let profile = "0".repeat(64);
             for preset in ["olaf", "gabor-triplet"] {
-                let run = |fail: usize| {
-                    let mut left = 4000;
-                    let mut tone = |buf: &mut [f32]| {
-                        let n = buf.len().min(left);
-                        for (i, v) in buf[..n].iter_mut().enumerate() {
-                            *v = if (i * 7) % 37 < 18 { 0.5 } else { -0.5 };
-                        }
-                        left -= n;
-                        i32::try_from(n).unwrap()
-                    };
-                    let mut out = Writes {
-                        seen: Vec::new(),
-                        fail,
-                    };
-                    let ok = print_index(
-                        &config, &mut tone, preset, &profile, 48, 100, 4000, 440, 0, false,
-                        &mut out,
-                    );
-                    (ok, out.seen)
-                };
-                let (ok, seen) = run(0);
+                let (ok, seen) = run_failing_at(0, preset);
                 assert!(ok, "{preset}");
                 // The last write before the end line comes from flushing the
                 // pipeline once the input ran out.
                 let end = seen.iter().position(|w| w.contains("\"end\"")).unwrap();
-                assert!(!run(end).0, "{preset}");
+                assert!(!run_failing_at(end, preset).0, "{preset}");
             }
         });
     }

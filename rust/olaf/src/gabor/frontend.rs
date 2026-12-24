@@ -248,9 +248,8 @@ mod tests {
                 let fp = p.next().unwrap();
                 assert_eq!((fp.frame_index, fp.sample_time), (index, time));
                 assert_eq!(time, index * 128);
-                for (x, y) in amp.iter().zip(fp.power) {
-                    assert_eq!(x * x, *y);
-                }
+                let squares: Vec<f32> = amp.iter().map(|x| x * x).collect();
+                assert_eq!(squares, fp.power);
                 n += 1;
             }
             assert_eq!(n, 40000 / 128 + 1);

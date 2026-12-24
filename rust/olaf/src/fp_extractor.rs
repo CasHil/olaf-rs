@@ -66,6 +66,37 @@ impl core::fmt::Display for Fingerprint {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Reach {
+    min_time: i32,
+    max_time: i32,
+    min_freq: i32,
+    max_freq: i32,
+}
+
+impl Reach {
+    fn joins(self, dt: i32, df: i32) -> bool {
+        dt >= self.min_time && df >= self.min_freq && df <= self.max_freq
+    }
+
+    fn partners<'e>(
+        self,
+        from: &'e EventPoint,
+        later: &'e [EventPoint],
+    ) -> impl Iterator<Item = (usize, &'e EventPoint)> {
+        later
+            .iter()
+            .enumerate()
+            .take_while(move |(_, to)| to.time_index - from.time_index <= self.max_time)
+            .filter(move |(_, to)| {
+                self.joins(
+                    to.time_index - from.time_index,
+                    (to.frequency_bin - from.frequency_bin).abs(),
+                )
+            })
+    }
+}
+
 impl Fingerprint {
     fn from_points(a: &EventPoint, b: &EventPoint, c: &EventPoint) -> Fingerprint {
         Fingerprint {
@@ -99,6 +130,7 @@ impl Fingerprint {
 /// | 28–33 | \|fC - fB\| / 4                        |
 ///
 /// See `olaf_fp_extractor_hash` in `src/olaf_fp_extractor.c` for the rationale.
+#[must_use]
 pub fn hash(f: &Fingerprint) -> u64 {
     let (a, b, c) = (f.frequency_bin1, f.frequency_bin2, f.frequency_bin3);
     let ab = (b - a).abs();
@@ -106,10 +138,10 @@ pub fn hash(f: &Fingerprint) -> u64 {
     let first = f.time_index2 - f.time_index1;
     let second = f.time_index3 - f.time_index2;
 
-    let mut key = (first.wrapping_add(second) as u64) & 63;
-    key |= ((a > b) as u64) << 6;
-    key |= ((b > c) as u64) << 7;
-    key |= ((c > a) as u64) << 8;
+    let mut key = u64::from(first.wrapping_add(second).cast_unsigned()) & 63;
+    key |= u64::from(a > b) << 6;
+    key |= u64::from(b > c) << 7;
+    key |= u64::from(c > a) << 8;
     if second > 0 && a == c {
         if f.magnitude1 > 4.0 * f.magnitude3 {
             key |= 1 << 9;
@@ -118,13 +150,13 @@ pub fn hash(f: &Fingerprint) -> u64 {
         }
     }
     if second > 0 && a < 16 {
-        key |= (((ab >> 1) & 1) as u64) << 11;
+        key |= u64::from(((ab >> 1) & 1).cast_unsigned()) << 11;
     }
-    key |= ((first > second) as u64) << 12;
-    key |= ((ab > bc) as u64) << 13;
-    key |= (((a >> 1) & 255) as u64) << 14;
-    key |= (((ab >> 2) & 63) as u64) << 22;
-    key |= (((bc >> 2) & 63) as u64) << 28;
+    key |= u64::from(first > second) << 12;
+    key |= u64::from(ab > bc) << 13;
+    key |= u64::from(((a >> 1) & 255).cast_unsigned()) << 14;
+    key |= u64::from(((ab >> 2) & 63).cast_unsigned()) << 22;
+    key |= u64::from(((bc >> 2) & 63).cast_unsigned()) << 28;
     key
 }
 
@@ -193,6 +225,7 @@ fn compact_zig(points: &mut Vec<EventPoint>, slots: usize, keep: impl Fn(&EventP
 impl FpExtractor {
     /// An extractor that keeps `triplet_limit` triplets per anchor. Warnings
     /// are off, as in the streaming feature pipeline.
+    #[must_use]
     pub fn new(c: &Config, triplet_limit: usize) -> FpExtractor {
         FpExtractor {
             triplet_limit,
@@ -221,68 +254,69 @@ impl FpExtractor {
         }
     }
 
+    fn reach(&self) -> Reach {
+        Reach {
+            min_time: self.min_time,
+            max_time: self.max_time,
+            min_freq: self.min_freq,
+            max_freq: self.max_freq,
+        }
+    }
+
     fn extract_triplets(&mut self, events: &[EventPoint], frame: i32) {
-        let n = events.len();
-        for i in 0..n {
-            let a = &events[i];
+        for (i, a) in events.iter().enumerate() {
             if a.time_index > frame - self.max_time {
                 break;
             }
             let start = self.fingerprints.len();
-            for j in i + 1..n {
-                let b = &events[j];
-                let dt = b.time_index - a.time_index;
-                if dt > self.max_time {
-                    break;
-                }
-                let df = (b.frequency_bin - a.frequency_bin).abs();
-                if dt < self.min_time || df < self.min_freq || df > self.max_freq {
-                    continue;
-                }
-                for d in &events[j + 1..n] {
-                    let dt2 = d.time_index - b.time_index;
-                    if dt2 > self.max_time {
-                        break;
-                    }
-                    let df2 = (d.frequency_bin - b.frequency_bin).abs();
-                    if dt2 < self.min_time || df2 < self.min_freq || df2 > self.max_freq {
-                        continue;
-                    }
-                    let mut slot = self.fingerprints.len();
-                    let fp = Fingerprint::from_points(a, b, d);
-                    if slot - start < self.triplet_limit && slot < self.max_fingerprints {
-                        self.fingerprints.push(fp);
-                        continue;
-                    }
-                    if slot - start < self.triplet_limit {
-                        self.overflows += 1;
-                    }
-                    self.warn_overflow(slot);
-                    if slot == start {
-                        return;
-                    }
-                    let mut weakest = start;
-                    let mut low = f32::INFINITY;
-                    for (k, f) in self.fingerprints[start..slot].iter().enumerate() {
-                        let score = f.magnitude2 * f.magnitude3;
-                        if score < low {
-                            weakest = start + k;
-                            low = score;
-                        }
-                    }
-                    if b.magnitude * d.magnitude <= low {
-                        continue;
-                    }
-                    slot = weakest;
-                    self.fingerprints[slot] = fp;
-                }
+            if !self.extract_triplets_of(a, &events[i + 1..], start) {
+                return;
             }
             if self.verbose {
-                for f in &self.fingerprints[start..] {
-                    crate::ceprintln!("{f}");
-                }
+                self.fingerprints[start..]
+                    .iter()
+                    .for_each(|f| crate::ceprintln!("{f}"));
             }
         }
+    }
+
+    fn extract_triplets_of(&mut self, a: &EventPoint, later: &[EventPoint], start: usize) -> bool {
+        let reach = self.reach();
+        reach.partners(a, later).all(|(j, b)| {
+            reach
+                .partners(b, &later[j + 1..])
+                .all(|(_, d)| self.keep_strongest(start, Fingerprint::from_points(a, b, d)))
+        })
+    }
+
+    fn keep_strongest(&mut self, start: usize, fp: Fingerprint) -> bool {
+        let slot = self.fingerprints.len();
+        let anchor_has_room = slot - start < self.triplet_limit;
+        if anchor_has_room && slot < self.max_fingerprints {
+            self.fingerprints.push(fp);
+            return true;
+        }
+        if anchor_has_room {
+            self.overflows += 1;
+        }
+        self.warn_overflow(slot);
+        if slot == start {
+            return false;
+        }
+        let mut weakest = start;
+        let mut low = f32::INFINITY;
+        for (k, f) in self.fingerprints[start..].iter().enumerate() {
+            let score = f.magnitude2 * f.magnitude3;
+            if score < low {
+                weakest = start + k;
+                low = score;
+            }
+        }
+        if fp.magnitude2 * fp.magnitude3 <= low {
+            return true;
+        }
+        self.fingerprints[weakest] = fp;
+        true
     }
 
     fn extract_pairs(&mut self, events: &mut [EventPoint], frame: i32) {
@@ -302,43 +336,42 @@ impl FpExtractor {
             if t1 > frame - self.max_time {
                 break;
             }
-            for j in i + 1..n {
-                let (t2, f2, u2) = (
-                    events[j].time_index,
-                    events[j].frequency_bin,
-                    events[j].usages,
-                );
-                let f_diff = (f1 - f2).abs();
-                let t_diff = t2 - t1;
-                if u2 > self.max_usages {
-                    break;
-                }
-                if t_diff > self.max_time {
-                    break;
-                }
-                if t_diff >= self.min_time
-                    && t_diff <= self.max_time
-                    && f_diff >= self.min_freq
-                    && f_diff <= self.max_freq
-                {
-                    if self.fingerprints.len() == self.max_fingerprints {
-                        self.overflows += 1;
-                        if self.warn {
-                            crate::ceprintln!("Warning: Fingerprint maximum index {} reached, fingerprints are ignored, consider increasing config->maxFingerprints if you see this often. ", self.fingerprints.len());
-                            self.warn = false;
-                        }
-                    } else {
-                        let (a, b) = (events[i], events[j]);
-                        let fp = Fingerprint::from_points(&a, &b, &b);
-                        self.fingerprints.push(fp);
-                        events[i].usages += 1;
-                        events[j].usages += 1;
-                        if self.verbose {
-                            crate::ceprintln!("{fp}");
-                        }
-                    }
-                }
+            self.extract_pairs_of(events, i);
+        }
+    }
+
+    fn extract_pairs_of(&mut self, events: &mut [EventPoint], i: usize) {
+        let (t1, f1) = (events[i].time_index, events[i].frequency_bin);
+        for j in i + 1..events.len() {
+            let (t2, f2, u2) = (
+                events[j].time_index,
+                events[j].frequency_bin,
+                events[j].usages,
+            );
+            if u2 > self.max_usages || t2 - t1 > self.max_time {
+                break;
             }
+            if self.reach().joins(t2 - t1, (f1 - f2).abs()) {
+                self.push_pair(events, i, j);
+            }
+        }
+    }
+
+    fn push_pair(&mut self, events: &mut [EventPoint], i: usize, j: usize) {
+        if self.fingerprints.len() == self.max_fingerprints {
+            self.overflows += 1;
+            if self.warn {
+                crate::ceprintln!("Warning: Fingerprint maximum index {} reached, fingerprints are ignored, consider increasing config->maxFingerprints if you see this often. ", self.fingerprints.len());
+                self.warn = false;
+            }
+            return;
+        }
+        let fp = Fingerprint::from_points(&events[i], &events[j], &events[j]);
+        self.fingerprints.push(fp);
+        events[i].usages += 1;
+        events[j].usages += 1;
+        if self.verbose {
+            crate::ceprintln!("{fp}");
         }
     }
 

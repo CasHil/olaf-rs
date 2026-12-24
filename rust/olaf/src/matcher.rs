@@ -20,6 +20,7 @@
 
 use alloc::{vec, vec::Vec};
 
+use crate::cast::ToF32;
 use crate::config::Config;
 use crate::fp_extractor::{hash, Fingerprint};
 use crate::hash_table::HashTable;
@@ -40,6 +41,7 @@ struct MatchResult {
 
 /// Lookup radius for a key. Equal quantised gaps produce crowded triplet
 /// ranges, so those search a narrower interval.
+#[must_use]
 pub fn radius(c: &Config, key: u64) -> i32 {
     if c.number_of_eps_per_fp != 3 {
         return c.search_range;
@@ -71,6 +73,17 @@ fn sort_by_count(results: &mut [MatchResult]) {
 
 fn sort_by_count_zig(results: &mut [MatchResult]) {
     crate::zig_sort::sort(results, |a, b| a.match_count > b.match_count);
+}
+
+fn keep_best(best: &mut Vec<MatchResult>, max: usize, m: MatchResult) {
+    if best.len() < max {
+        best.push(m);
+        return;
+    }
+    sort_by_count(best);
+    if m.match_count > best[max - 1].match_count {
+        best[max - 1] = m;
+    }
 }
 
 /// One reported match, the arguments of `Olaf_FP_Matcher_Result_Callback`.
@@ -134,7 +147,7 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
 
     fn tally(&mut self, query_t1: i32, reference_t1: i32, id: u32, allow_new: bool) {
         let time_diff = query_t1.wrapping_sub(reference_t1) >> 2;
-        let key = ((time_diff as u32 as u64) << 32).wrapping_add(id as u64);
+        let key = (u64::from(time_diff.cast_unsigned()) << 32).wrapping_add(u64::from(id));
         if let Some(m) = self.results.get_mut(key) {
             if m.frame_runs < 5 && m.query_t1 != query_t1 {
                 m.frame_runs += 1;
@@ -162,8 +175,8 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
 
     fn match_single<I: Index + ?Sized>(&mut self, db: &mut I, query_t1: u32, key: u64) {
         let range = radius(self.config, key);
-        let lo = key.wrapping_sub(range as i64 as u64);
-        let hi = key.wrapping_add(range as i64 as u64);
+        let lo = key.wrapping_sub(i64::from(range).cast_unsigned());
+        let hi = key.wrapping_add(i64::from(range).cast_unsigned());
         let mut results = core::mem::take(&mut self.db_results);
         let n = db.find(lo, hi, &mut results);
         let max = self.config.max_db_collisions;
@@ -176,14 +189,19 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
         let allow_new = self.config.number_of_eps_per_fp != 3 || n <= 1024;
         for &value in results.iter().take(n.min(max)) {
             let reference_t1 = (value >> 32) as u32;
-            let id = value as u32;
+            let id = (value & 0xFFFF_FFFF) as u32;
             if self.config.verbose {
-                let delta = query_t1 as i32 - reference_t1 as i32;
+                let delta = query_t1.cast_signed() - reference_t1.cast_signed();
                 crate::ceprintln!(
                     "\taudio id: {id}\n\tref t1: {reference_t1} \n\tdelta qt1-ft1: {delta} "
                 );
             }
-            self.tally(query_t1 as i32, reference_t1 as i32, id, allow_new);
+            self.tally(
+                query_t1.cast_signed(),
+                reference_t1.cast_signed(),
+                id,
+                allow_new,
+            );
         }
         self.db_results = results;
     }
@@ -208,7 +226,7 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
         fingerprints: &[Fingerprint],
     ) {
         for f in fingerprints {
-            self.match_single(db, f.time_index1 as u32, hash(f));
+            self.match_single(db, f.time_index1.cast_unsigned(), hash(f));
         }
         let Some(last) = fingerprints.last() else {
             return;
@@ -246,7 +264,7 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
         let required_runs = if c.number_of_eps_per_fp == 3 {
             3.min(c.min_match_count)
         } else {
-            c.min_pair_frame_runs as i32
+            i32::from(c.min_pair_frame_runs)
         };
         let max = c.max_results;
         let mut best: Vec<MatchResult> = Vec::with_capacity(max);
@@ -256,29 +274,22 @@ impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
             } else {
                 *m
             };
-            if m.frame_runs < required_runs as u32 || m.match_count < c.min_match_count {
+            if m.frame_runs < required_runs.cast_unsigned() || m.match_count < c.min_match_count {
                 continue;
             }
-            if best.len() == max {
-                sort_by_count(&mut best);
-                if m.match_count > best[max - 1].match_count {
-                    best[max - 1] = *m;
-                }
-            } else {
-                best.push(*m);
-            }
+            keep_best(&mut best, max, *m);
         }
         if !best.is_empty() {
             sort_by_count(&mut best);
         }
-        let seconds_per_block = c.audio_step_size as f32 / c.audio_sample_rate as f32;
+        let seconds_per_block = c.audio_step_size.to_f32() / c.audio_sample_rate.to_f32();
         for m in &best {
-            let time_delta = seconds_per_block * (m.query_t1 - m.reference_t1) as f32;
-            let reference_start = m.first_reference_t1 as f32 * seconds_per_block;
-            let reference_stop = m.last_reference_t1 as f32 * seconds_per_block;
+            let time_delta = seconds_per_block * (m.query_t1 - m.reference_t1).to_f32();
+            let reference_start = m.first_reference_t1.to_f32() * seconds_per_block;
+            let reference_stop = m.last_reference_t1.to_f32() * seconds_per_block;
             if reference_stop - reference_start >= c.min_match_time_diff {
-                let query_start = m.first_reference_t1 as f32 * seconds_per_block + time_delta;
-                let query_stop = m.last_reference_t1 as f32 * seconds_per_block + time_delta;
+                let query_start = m.first_reference_t1.to_f32() * seconds_per_block + time_delta;
+                let query_stop = m.last_reference_t1.to_f32() * seconds_per_block + time_delta;
                 let id = m.id;
                 let path = db
                     .find_meta_data(id)
@@ -435,13 +446,16 @@ mod tests {
     }
 
     #[cfg(feature = "std")]
+    fn ignore(_: &Match<'_>) {}
+
+    #[cfg(feature = "std")]
     #[test]
     fn verbose_matching_prints_the_time_difference() {
         crate::test_util::time_limited(|| {
             let mut config = Config::esp_32();
             config.verbose = true;
             let ((), captured) = crate::out::capture(|| {
-                let mut matcher = Matcher::new(&config, |_: &Match<'_>| {});
+                let mut matcher = Matcher::new(&config, ignore);
                 matcher.match_single(&mut OneHit, 25, 1000);
                 // The inspector's entry point matches the same way.
                 matcher.match_single_fingerprint(&mut OneHit, 31, 1000);

@@ -43,9 +43,30 @@
 use alloc::{vec, vec::Vec};
 
 const PRIMES: [u32; 24] = [
-    193, 389, 769, 1543, 3079, 6151, 12289, 24593, 49157, 98317, 196613, 393241, 786433, 1572869,
-    3145739, 6291469, 12582917, 25165843, 50331653, 100663319, 201326611, 402653189, 805306457,
-    1610612741,
+    193,
+    389,
+    769,
+    1543,
+    3079,
+    6151,
+    12_289,
+    24_593,
+    49_157,
+    98_317,
+    196_613,
+    393_241,
+    786_433,
+    1_572_869,
+    3_145_739,
+    6_291_469,
+    12_582_917,
+    25_165_843,
+    50_331_653,
+    100_663_319,
+    201_326_611,
+    402_653_189,
+    805_306_457,
+    1_610_612_741,
 ];
 
 /// No entry: the end of a chain, or an empty bucket.
@@ -143,7 +164,7 @@ fn node_id(i: usize) -> u32 {
 
 #[inline]
 fn hash(key: u64) -> u32 {
-    (key as u32) ^ ((key >> 32) as u32)
+    ((key ^ (key >> 32)) & 0xFFFF_FFFF) as u32
 }
 
 impl<V> Default for HashTable<V> {
@@ -154,6 +175,7 @@ impl<V> Default for HashTable<V> {
 
 impl<V> HashTable<V> {
     /// An empty table of 193 buckets.
+    #[must_use]
     pub fn new() -> HashTable<V> {
         Self::with_spread(3)
     }
@@ -178,7 +200,7 @@ impl<V> HashTable<V> {
     }
 
     fn index(&self, key: u64) -> usize {
-        (hash(key) % self.heads.len() as u32) as usize
+        (hash(key) % node_id(self.heads.len())) as usize
     }
 
     fn enlarge(&mut self) {
@@ -247,44 +269,48 @@ impl<V> HashTable<V> {
     /// Visits every entry in C iteration order: bucket by bucket, each chain
     /// from its head.
     pub fn iter(&self) -> impl Iterator<Item = (u64, &V)> {
-        self.heads.iter().flat_map(move |&head| {
-            let mut n = head;
-            core::iter::from_fn(move || {
-                if n == NIL {
-                    return None;
-                }
-                let node = &self.nodes[n as usize];
-                n = node.next;
-                Some((node.key(), &node.value))
-            })
-        })
+        let node = |n: u32| (n != NIL).then(|| &self.nodes[n as usize]);
+        self.heads
+            .iter()
+            .flat_map(move |&head| core::iter::successors(node(head), move |at| node(at.next)))
+            .map(|at| (at.key(), &at.value))
     }
 
     /// Removes the entries for which `remove` returns true.
     pub fn remove_where(&mut self, mut remove: impl FnMut(&V) -> bool) {
-        for b in 0..self.heads.len() {
-            let mut prev = NIL;
-            let mut n = self.heads[b];
-            while n != NIL {
-                let next = self.nodes[n as usize].next;
-                if remove(&self.nodes[n as usize].value) {
-                    if prev == NIL {
-                        self.heads[b] = next;
-                    } else {
-                        self.nodes[prev as usize].next = next;
-                    }
-                    self.nodes[n as usize].next = self.free;
-                    self.free = n;
-                    self.entries -= 1;
-                } else {
-                    prev = n;
-                }
-                n = next;
-            }
+        for bucket in 0..self.heads.len() {
+            self.remove_from(bucket, &mut remove);
         }
     }
 
+    fn remove_from(&mut self, bucket: usize, remove: &mut impl FnMut(&V) -> bool) {
+        let mut prev = NIL;
+        let mut n = self.heads[bucket];
+        while n != NIL {
+            let next = self.nodes[n as usize].next;
+            if remove(&self.nodes[n as usize].value) {
+                self.unlink(bucket, prev, n);
+            } else {
+                prev = n;
+            }
+            n = next;
+        }
+    }
+
+    fn unlink(&mut self, bucket: usize, prev: u32, n: u32) {
+        let next = self.nodes[n as usize].next;
+        if prev == NIL {
+            self.heads[bucket] = next;
+        } else {
+            self.nodes[prev as usize].next = next;
+        }
+        self.nodes[n as usize].next = self.free;
+        self.free = n;
+        self.entries -= 1;
+    }
+
     /// Number of entries.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries as usize
     }
@@ -296,6 +322,7 @@ impl<V> HashTable<V> {
     }
 
     /// Whether the table is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries == 0
     }
@@ -346,14 +373,19 @@ mod tests {
         });
     }
 
+    fn filled(spread: u32, entries: u64) -> HashTable<u64> {
+        let mut t = HashTable::with_spread(spread);
+        for key in 0..entries {
+            t.insert_new(key, key);
+        }
+        t
+    }
+
     #[test]
     fn spread_sets_when_the_table_grows() {
         crate::test_util::time_limited(|| {
-            for (spread, grows_at) in [(3u32, 65usize), (1, 193)] {
-                let mut t = HashTable::with_spread(spread);
-                for key in 0..grows_at as u64 {
-                    t.insert_new(key, key);
-                }
+            for (spread, grows_at) in [(3, 65), (1, 193)] {
+                let mut t = filled(spread, grows_at);
                 assert_eq!(t.heads.len(), 193, "spread {spread}");
                 t.insert_new(1000, 0);
                 assert_eq!(t.heads.len(), 389, "spread {spread}");

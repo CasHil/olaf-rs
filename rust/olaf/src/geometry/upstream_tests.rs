@@ -149,9 +149,7 @@ fn extraction() {
                 peaks.push((i * 100, 30, 1.0));
                 peaks.push((i * 100, 30, 1.0));
                 peaks.push((i * 100 + 15, 42, 2.0));
-                if strategy != PAIR {
-                    peaks.push((i * 100 + 30, 35, 3.0));
-                }
+                peaks.extend((strategy != PAIR).then_some((i * 100 + 30, 35, 3.0)));
             }
             store(&mut g, &mut db, &peaks);
             assert_eq!(db.rows.len(), 10, "strategy {strategy}");
@@ -180,7 +178,7 @@ fn query_fanout() {
     time_limited(|| {
         assert!(Geometry::invariant(36, 0).is_none());
         assert!(Geometry::invariant(36, 11).is_none());
-        let mut ranked = [0u64; 10];
+        let mut ranked = Vec::new();
         for k in (0..=10).rev() {
             let mut db = Oracle::default();
             let mut g = if k > 0 {
@@ -190,17 +188,13 @@ fn query_fanout() {
             };
             let peaks: Vec<_> = (0..10).map(|i| (i * 5, i as i32, 1.0 + i as f32)).collect();
             store(&mut g, &mut db, &peaks);
-            let mut n = 0;
-            while n < db.rows.len() && db.rows[n].value >> 32 == 0 {
-                assert!(n < 10);
-                if k == 10 {
-                    ranked[n] = db.rows[n].key;
-                } else {
-                    assert_eq!(db.rows[n].key, ranked[n], "fanout {k}, rank {n}");
-                }
-                n += 1;
+            let first = db.rows.iter().take_while(|r| r.value >> 32 == 0);
+            let first: Vec<u64> = first.map(|r| r.key).collect();
+            assert_eq!(first.len(), if k > 0 { k as usize } else { 5 });
+            if k == 10 {
+                ranked.clone_from(&first);
             }
-            assert_eq!(n, if k > 0 { k as usize } else { 5 });
+            assert_eq!(first, ranked[..first.len()], "fanout {k}");
         }
     });
 }
@@ -436,6 +430,12 @@ fn repeated_material_is_flagged() {
 // build for the same inputs.
 
 impl Oracle {
+    fn saturate(&mut self, key: u64, from: u32) {
+        for i in 0..1025 {
+            self.index(key, from + i);
+        }
+    }
+
     fn sort(&mut self) {
         self.rows.sort_unstable_by_key(|h| (h.key, h.value));
     }
@@ -449,13 +449,9 @@ fn bounded_spans_and_budget() {
         for extra in [false, true] {
             let mut db = Oracle::default();
             let key = encode(30, 42, 35, 20, 40);
-            for i in 0..1025 {
-                db.index(encode(30, 42, 35, 40, 80), i);
-            }
+            db.saturate(encode(30, 42, 35, 40, 80), 0);
             if extra {
-                for i in 0..1025 {
-                    db.index(encode(30, 42, 35, 33, 64), 2000 + i);
-                }
+                db.saturate(encode(30, 42, 35, 33, 64), 2000);
             }
             // Same cell, but a span below the tolerance.
             db.index(encode(30, 42, 35, 5, 10), 7);
@@ -566,17 +562,12 @@ fn bounded_budget_with_narrow_bands() {
         for (extra, scans) in [(0, 10), (1, 17), (2, 17)] {
             let mut db = Oracle::default();
             let key = encode(30, 42, 35, 20, 40);
-            let fill = |db: &mut Oracle, t: u64, base: u32| {
-                for i in 0..1025 {
-                    db.index(t, base + i);
-                }
-            };
-            fill(&mut db, encode(30, 42, 35, 40, 80), 0);
+            db.saturate(encode(30, 42, 35, 40, 80), 0);
             if extra > 0 {
-                fill(&mut db, encode(30, 42, 35, 33, 64), 2000);
+                db.saturate(encode(30, 42, 35, 33, 64), 2000);
             }
             if extra > 1 {
-                fill(&mut db, encode(30, 42, 35, 31, 64), 4000);
+                db.saturate(encode(30, 42, 35, 31, 64), 4000);
             }
             db.index(key, 123);
             db.sort();

@@ -191,10 +191,8 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
         loop {
             match status {
                 Status::Ready => {
-                    let fingerprints = self.features.fingerprints();
-                    if !fingerprints.is_empty() {
-                        self.matcher.match_fingerprints(&mut self.db, fingerprints);
-                    }
+                    self.matcher
+                        .match_fingerprints(&mut self.db, self.features.fingerprints());
                 }
                 Status::Error => {
                     self.failed = true;

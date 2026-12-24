@@ -206,6 +206,29 @@ fn choose_plan(a: &Analyzer, size: i64, fat_size: u32) -> usize {
     i
 }
 
+struct Span {
+    from: i64,
+    to: i64,
+    slice: i64,
+    signal: i64,
+}
+
+fn weigh(tmp: &mut [f32], spectrum: &[f32], kernel: &[f32], start: i32, fftsize: u32) {
+    if start >= 0 && up_to_nyquist(start + kernel.len() as i32, fftsize) {
+        let s = &spectrum[2 * start as usize..];
+        for ((t, c), &k) in tmp.chunks_exact_mut(2).zip(s.chunks_exact(2)).zip(kernel) {
+            t[0] = c[0] * k;
+            t[1] = c[1] * k;
+        }
+    } else {
+        for (i, &k) in kernel.iter().enumerate() {
+            let (re, im) = real_spectrum_coef(spectrum, start + i as i32, fftsize);
+            tmp[2 * i] = re * k;
+            tmp[2 * i + 1] = im * k;
+        }
+    }
+}
+
 impl Analyzer {
     /// `process_spectrum`: every band of octave `oct` from one slice
     /// spectrum.
@@ -228,25 +251,8 @@ impl Analyzer {
             let bpl = &bp.plans[pno];
             let sftsize = bpl.sftsize as usize;
             let start = bpl.fq_offset_int;
-            let end = start + sftsize as i32;
             let tmp = &mut bufs.tmp[..2 * sftsize];
-            if start >= 0 && up_to_nyquist(end, fftsize) {
-                let s = &bufs.spectrum[2 * start as usize..];
-                for ((t, c), &k) in tmp
-                    .chunks_exact_mut(2)
-                    .zip(s.chunks_exact(2))
-                    .zip(&bpl.kernel)
-                {
-                    t[0] = c[0] * k;
-                    t[1] = c[1] * k;
-                }
-            } else {
-                for (i, &k) in bpl.kernel.iter().enumerate() {
-                    let (re, im) = real_spectrum_coef(&bufs.spectrum, start + i as i32, fftsize);
-                    tmp[2 * i] = re * k;
-                    tmp[2 * i + 1] = im * k;
-                }
-            }
+            weigh(tmp, &bufs.spectrum, &bpl.kernel, start, fftsize);
             let (step, time_support) = (bp.step_log2, bp.time_support);
             let fft = &mut self.ffts[bpl.sft].1;
             fft.transform_ordered(tmp, &mut bufs.band[..2 * sftsize], Direction::Backward);
@@ -268,6 +274,37 @@ impl Analyzer {
             // Coefs::add skips the band when ii1 <= ii0.
             let at = 2 * (ii0 - ii) as usize;
             out.add(obno as i32 + n_bands_above, ii0, ii1, &bufs.coefbuf, at);
+        }
+    }
+
+    fn decimate(&mut self, bufs: &mut Buffers, pno: usize, span: &Span, dsbuf: &mut [f32]) {
+        let plan = &self.plans[pno];
+        let ds_sftsize = plan.ds_sftsize as usize;
+        let half = ds_sftsize >> 1;
+        for (i, &k) in plan.ds_kernel[half..].iter().enumerate() {
+            bufs.tmp[2 * i] = bufs.spectrum[2 * i] * k;
+            bufs.tmp[2 * i + 1] = bufs.spectrum[2 * i + 1] * k;
+        }
+        // The Nyquist bin; C also zeroes its imaginary part, which
+        // rfft_inverse never reads.
+        bufs.tmp[2 * half] = 0.0;
+        let rsft = plan.ds_rsft;
+        rfft_inverse(
+            &mut self.rffts[rsft].1,
+            &bufs.tmp,
+            &mut bufs.packed,
+            &mut bufs.ddata[..ds_sftsize],
+        );
+        let from = span.from.max(span.slice).max(span.signal);
+        let to = span
+            .to
+            .min(span.slice + ds_sftsize as i64)
+            .min(span.signal + dsbuf.len() as i64);
+        for i in from..to {
+            accumulate(
+                &mut dsbuf[(i - span.signal) as usize],
+                bufs.ddata[(i - span.slice) as usize],
+            );
         }
     }
 
@@ -328,36 +365,13 @@ impl Analyzer {
             );
             self.process_spectrum(bufs, oct, pno, slice_t0 - fat as i64, t0, t1, out);
             if recurse {
-                let plan = &self.plans[pno];
-                let ds_sftsize = plan.ds_sftsize as usize;
-                let half = ds_sftsize >> 1;
-                let mut ii0 = (slice_t0_noalign >> 1) - ds_full_support;
-                let mut ii1 = (slice_t1 >> 1) + 1 + ds_full_support;
-                let ddata_idx = (slice_t0 - fat as i64) >> 1;
-                ii0 = ii0.max(ddata_idx).max(dst0a);
-                ii1 = ii1
-                    .min(ddata_idx + ds_sftsize as i64)
-                    .min(dst0a + dsbuf_len);
-                for (i, &k) in plan.ds_kernel[half..].iter().enumerate() {
-                    bufs.tmp[2 * i] = bufs.spectrum[2 * i] * k;
-                    bufs.tmp[2 * i + 1] = bufs.spectrum[2 * i + 1] * k;
-                }
-                // The Nyquist bin; C also zeroes its imaginary part, which
-                // rfft_inverse never reads.
-                bufs.tmp[2 * half] = 0.0;
-                let rsft = plan.ds_rsft;
-                rfft_inverse(
-                    &mut self.rffts[rsft].1,
-                    &bufs.tmp,
-                    &mut bufs.packed,
-                    &mut bufs.ddata[..ds_sftsize],
-                );
-                for ii in ii0..ii1 {
-                    accumulate(
-                        &mut dsbuf[(ii - dst0a) as usize],
-                        bufs.ddata[(ii - ddata_idx) as usize],
-                    );
-                }
+                let span = Span {
+                    from: (slice_t0_noalign >> 1) - ds_full_support,
+                    to: (slice_t1 >> 1) + 1 + ds_full_support,
+                    slice: (slice_t0 - fat as i64) >> 1,
+                    signal: dst0a,
+                };
+                self.decimate(bufs, pno, &span, &mut dsbuf);
             }
             slice_t0 = slice_t1;
             slice_t0_noalign = slice_t0;
