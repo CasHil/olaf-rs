@@ -18,9 +18,12 @@
 //! Tests of the shared environments, the profile check, cache imports and
 //! the metadata and storage reports.
 
+use super::cache::{cache_row, CacheLines};
+use super::environment::{environments, open_environment};
 use super::ffi::*;
 use super::*;
 use crate::test_util::{temp_dir, time_limited};
+use std::ffi::{c_uint, c_void, CString};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
