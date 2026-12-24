@@ -18,9 +18,12 @@
 //! Tests of the shared environments, the profile check, cache imports and
 //! the metadata and storage reports.
 
+use super::cache::{cache_row, CacheLines};
+use super::environment::{environments, open_environment};
 use super::ffi::*;
 use super::*;
 use crate::test_util::{temp_dir, time_limited};
+use std::ffi::{c_uint, c_void, CString};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -477,6 +480,57 @@ fn metadata_reports() {
         assert!(storage.file_bytes > 0);
         db.destroy();
     });
+}
+
+#[test]
+fn a_missing_metadata_row_is_reported_and_a_short_one_is_not_read() {
+    time_limited(|| {
+        let dir = temp_dir("meta-rows");
+        let mut db = Db::new(&dir, false);
+        let id = 7u32;
+        let (missing, notice) = crate::out::capture(|| db.find_meta_data(id));
+        assert!(missing.is_none());
+        assert_eq!(notice.stdout, b"No meta data with key 7 \n");
+
+        let short = [0u8; METADATA_BYTES - 1];
+        let (mut key, mut value) = (val(&id), super::lmdb::bytes_val(&short));
+        // SAFETY: the transaction is open; key and value point to live buffers.
+        let stored =
+            unsafe { mdb_put(db.txn, db.dbi_resource_map, &raw mut key, &raw mut value, 0) };
+        assert_eq!(stored, 0);
+        let (short, notice) = crate::out::capture(|| db.find_meta_data(id));
+        assert!(short.is_none());
+        assert!(notice.stdout.is_empty());
+        db.destroy();
+    });
+}
+
+#[test]
+fn full_results_are_reported_once() {
+    time_limited(|| {
+        let dir = temp_dir("results-full");
+        let mut db = Db::new(&dir, false);
+        db.store(&[5, 5, 5], &[10, 11, 12]);
+        let mut hits = [0u64; 2];
+        let ((), once) = crate::out::capture(|| {
+            db.find(5, 5, &mut hits);
+            db.find(5, 5, &mut hits);
+        });
+        assert_eq!(once.stderr.matches("Warning: Results full").count(), 1);
+        db.destroy();
+    });
+}
+
+#[test]
+fn error_codes_match_lmdb() {
+    for (code, name) in [
+        (MDB_NOTFOUND, "MDB_NOTFOUND"),
+        (MDB_CORRUPTED, "MDB_CORRUPTED"),
+        (MDB_VERSION_MISMATCH, "MDB_VERSION_MISMATCH"),
+        (MDB_INVALID, "MDB_INVALID"),
+    ] {
+        assert!(strerror(code).starts_with(name), "{}", strerror(code));
+    }
 }
 
 /// Postings of one hash are kept as integers, in numeric order (C opens

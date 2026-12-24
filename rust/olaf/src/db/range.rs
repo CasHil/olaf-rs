@@ -17,12 +17,9 @@
 
 //! `olaf_db_range`: index entries with their keys, for the Gabor matcher.
 
-use std::ptr;
-
-use super::ffi::{
-    mdb_cursor_close, mdb_cursor_get, mdb_cursor_open, MDB_NEXT, MDB_NOTFOUND, MDB_SET_RANGE,
-};
-use super::{val, Db};
+use super::ffi::{MDB_NEXT, MDB_NOTFOUND};
+use super::lmdb::Cursor;
+use super::Db;
 use crate::geometry::{DbHit, RangeIndex};
 
 impl Db {
@@ -33,41 +30,22 @@ impl Db {
         if lo > hi {
             return Some(0);
         }
-        let mut cursor = ptr::null_mut();
-        // SAFETY: plain LMDB cursor calls on this handle's transaction; key
-        // and value point into the map or to `lo` while they are read.
-        unsafe {
-            if mdb_cursor_open(self.txn, self.dbi_fps, &raw mut cursor) != 0 {
-                return None;
+        let mut cursor = Cursor::open(self.txn, self.dbi_fps).ok()?;
+        let mut found = 0;
+        let mut rc = cursor.seek(&lo);
+        while rc == 0 {
+            let (key, value) = cursor.posting()?;
+            if key > hi {
+                break;
             }
-            let zero = 0u64;
-            let mut key = val(&lo);
-            let mut value = val(&zero);
-            let mut n = 0;
-            let mut rc = mdb_cursor_get(cursor, &raw mut key, &raw mut value, MDB_SET_RANGE);
-            while rc == 0 {
-                if key.mv_size != 8 || value.mv_size != 8 {
-                    mdb_cursor_close(cursor);
-                    return None;
-                }
-                let current = (key.mv_data as *const u64).read_unaligned();
-                if current > hi {
-                    break;
-                }
-                if n == out.len() {
-                    n += 1;
-                    break;
-                }
-                out[n] = DbHit {
-                    key: current,
-                    value: (value.mv_data as *const u64).read_unaligned(),
-                };
-                n += 1;
-                rc = mdb_cursor_get(cursor, &raw mut key, &raw mut value, MDB_NEXT);
+            if found == out.len() {
+                return Some(found + 1);
             }
-            mdb_cursor_close(cursor);
-            (rc == 0 || rc == MDB_NOTFOUND).then_some(n)
+            out[found] = DbHit { key, value };
+            found += 1;
+            rc = cursor.step(MDB_NEXT);
         }
+        (rc == 0 || rc == MDB_NOTFOUND).then_some(found)
     }
 }
 
