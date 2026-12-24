@@ -14,8 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! The LMDB functions the index calls, as `lmdb.h` declares them.
-
 use std::ffi::{c_char, c_int, c_uint, c_void};
 
 pub type MDB_dbi = c_uint;

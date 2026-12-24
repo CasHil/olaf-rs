@@ -14,8 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! What the index holds, printed (`olaf stats`) or as numbers.
-
 use std::ffi::c_int;
 
 use super::lmdb::{strerror, table_stat};

@@ -14,9 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! LMDB calls as the index uses them: errors as `Result`s, transactions that
-//! always end and cursors that always close.
-
 use std::ffi::{c_int, c_uint, CStr};
 use std::marker::PhantomData;
 use std::ptr;
@@ -160,9 +157,6 @@ impl Drop for Cursor<'_> {
     }
 }
 
-/// # Safety
-///
-/// `v` must hold `mv_size` readable bytes that live as long as the result.
 pub(super) unsafe fn bytes_of<'a>(v: &MDB_val) -> &'a [u8] {
     if v.mv_size == 0 {
         return &[];

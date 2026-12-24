@@ -14,8 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! The extraction profile marker: which settings an index was built with.
-
 use super::ffi::{mdb_put, MDB_NOOVERWRITE, MDB_NOTFOUND};
 use super::lmdb::{bytes_val, table_stat};
 use super::Db;

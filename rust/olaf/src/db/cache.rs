@@ -14,9 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! Reading the fingerprint cache files that cache mode writes
-//! (`olaf_db_import`).
-
 use super::Db;
 
 impl Db {

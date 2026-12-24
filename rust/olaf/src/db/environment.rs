@@ -14,9 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! The LMDB environments of the index folders in use, each opened once per
-//! process and shared by its handles (`Olaf_DB_Environment`).
-
 use std::ffi::{c_int, CStr, CString};
 use std::ptr;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -106,8 +103,6 @@ impl Environment {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Creates the profile table of an index that a read-only open found
-    /// without one, in a transaction of its own.
     pub(super) fn ensure_profile_table(&self) -> Result<(), c_int> {
         if self.dbi_profile.load(Ordering::Acquire) != 0 {
             return Ok(());

@@ -14,8 +14,6 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 
-//! The metadata table: one row per recording, in the layout C writes.
-
 use std::ffi::c_int;
 use std::ptr;
 
