@@ -365,6 +365,8 @@ fn no_home_message() {
 mod tests {
     use super::*;
 
+    type Setter = fn(&mut Config, f32);
+
     #[test]
     fn check_reports_invalid_settings() {
         let mut c = Config::esp_32();
@@ -489,7 +491,7 @@ mod tests {
             "minMatchTimeDiff",
         );
         assert_eq!(error_after(|c| c.min_match_time_diff = 0.0), None);
-        let setters: [(&str, fn(&mut Config, f32)); 2] = [
+        let setters: [(&str, Setter); 2] = [
             ("keepMatchesFor", |c, v| c.keep_matches_for = v),
             ("printResultEvery", |c, v| c.print_result_every = v),
         ];
