@@ -115,13 +115,16 @@ SPI flash, so the port uses GPIO2, the LED of most development boards.
   `rust/nostd-check listen`, the same loop on the `no_std` Rust crate. Every
   corpus track, whole and as an excerpt, against five references: 160 cases,
   all identical, including diagnostics.
-- `rust/bench/esp32_qemu_check.sh` runs the `selftest` firmware for the
-  ESP32-C3 in [Espressif's QEMU](https://github.com/espressif/qemu) and
-  compares the serial output with the host: identical. The matcher peaks at
+- `CHIP=esp32 rust/bench/esp32_qemu_check.sh` (or `CHIP=esp32c3`) runs the
+  `selftest` firmware in
+  [Espressif's QEMU](https://github.com/espressif/qemu) and compares the
+  serial output with the host: identical for ten seconds of every corpus
+  track on both chips, and against a packed index of all of them
+  (`LIBRARY=1`). QEMU starts as revision 0 of the ESP32, which the bootloader
+  refuses; the script gives it the eFuses of revision 3. The matcher peaks at
   about 80 KB of heap; the firmware reserves 128 KB, plus 64 KB with the
   `packed` feature for a library's candidates.
-- The classic ESP32 firmware builds, but Espressif's Xtensa QEMU faults in
-  in the floating-point code shortly after start, so it has not been run. It needs a test on
-  a real board.
+- QEMU shows that the results are right, not how long they take: neither chip
+  has run on a real board yet.
 - The Wi-Fi microphone builds for both chips. QEMU has no Wi-Fi, so it needs
   a board too.

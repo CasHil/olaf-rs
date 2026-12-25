@@ -1,7 +1,7 @@
 # Testing the firmware on real boards
 
-The ESP32 firmware has only run in an emulator (ESP32-C3) or not at all
-(classic ESP32, Wi-Fi). This is the checklist for the first test on real
+The ESP32 firmware has only run in an emulator (the matcher) or not at all
+(Wi-Fi). This is the checklist for the first test on real
 hardware: an **ESP32-DevKitC-32E** (classic ESP32, Xtensa) and an
 **ESP32-C3-DevKitM-1** (RISC-V).
 

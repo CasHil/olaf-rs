@@ -55,8 +55,10 @@ static ALLOCATOR: Counting = Counting;
 use olaf::config::Config;
 use olaf::features::{Features, Status};
 use olaf::fp_extractor::hash;
+use olaf::index::Index;
 use olaf::matcher::{Match, Matcher};
 use olaf::mem::{reference, MemDb};
+use olaf::packed::PackedDb;
 use olaf::spectral::Spectral;
 
 fn diag(args: std::fmt::Arguments<'_>) {
@@ -68,25 +70,30 @@ fn diag_to_stdout(args: std::fmt::Arguments<'_>) {
     print!("{args}");
 }
 
-/// `olaf-nostd-check listen < audio.s16`: the sketch's audio loop
-/// ([`olaf::listener::Listener`]) on signed 16-bit samples, amplified 40 times.
-fn listen() {
-    use std::io::Read;
+fn listen(packed_index: Option<&str>) {
     olaf::diag::set_sink(diag_to_stdout);
+    let Some(path) = packed_index else {
+        return listen_to(&Config::esp_32(), MemDb::new(reference()));
+    };
+    let bytes = std::fs::read(path).expect("packed index file");
+    let db = PackedDb::new(&bytes).expect("packed index");
+    listen_to(&db.settings().config(), db);
+}
+
+fn listen_to(config: &Config, db: impl Index) {
+    use std::io::Read;
     let mut input = Vec::new();
     std::io::stdin().read_to_end(&mut input).expect("audio");
     // Count only what the matcher allocates, not the input.
     let baseline = LIVE.load(Ordering::Relaxed);
     PEAK.store(baseline, Ordering::Relaxed);
-    let config = Config::esp_32();
-    let db = MemDb::new(reference());
     let on_result = |m: &Match<'_>| {
         let mut o = std::io::stdout().lock();
         let _ = write!(o, "{}, {}, {}, ", m.match_count, f(m.query_start, 2), f(m.query_stop, 2));
         let _ = o.write_all(m.path);
         let _ = writeln!(o, ", {}, {}, {}", m.match_identifier, f(m.reference_start, 2), f(m.reference_stop, 2));
     };
-    let Some(mut listener) = olaf::listener::Listener::new(&config, db, on_result) else {
+    let Some(mut listener) = olaf::listener::Listener::new(config, db, on_result) else {
         std::process::exit(1)
     };
     // 64-byte reads, as the sketch's i2s_read.
@@ -113,7 +120,7 @@ fn f(v: f32, p: usize) -> String {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args[1] == "listen" {
-        return listen();
+        return listen(args.get(2).map(String::as_str));
     }
     olaf::diag::set_sink(diag);
     let (mode, path) = (args[1].as_str(), &args[2]);
