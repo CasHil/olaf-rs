@@ -217,12 +217,17 @@ jobs:
         with:
           path: ${{ runner.temp }}/dataset
           key: panako-test-dataset-v1
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/zig-packages
+          key: zig-packages-${{ hashFiles('build.zig.zon') }}
       - name: ffmpeg for the live UI test
         run: rust/ci/install_ffmpeg.sh
       - name: Upstream's tests against the Rust CLI
         env:
           # A fixed scratch path, so Zig's cache (kept by setup-zig) hits.
           OLAF_UPSTREAM_WORK: ${{ runner.temp }}/upstream-tests
+          OLAF_UPSTREAM_DEPS: ${{ runner.temp }}/zig-packages
         run: rust/ci/upstream_tests.sh rust/cli/target/release/olaf "$RUNNER_TEMP/dataset"
 
   # The container image (rust/docker), compared with upstream's image
