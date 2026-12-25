@@ -11,6 +11,8 @@ build = "build.rs"
 default = ["std", "lmdb"]
 # Standard library: files, standard input and output, the CLI helpers.
 std = ["dep:libc"]
+# The microcontrollers' engine (see build.rs) on any computer, to test it.
+lean = []
 # The LMDB index (vendored C, built by build.rs), as the desktop builds use.
 lmdb = ["std", "dep:cc"]
 

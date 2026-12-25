@@ -1,7 +1,10 @@
 #!/bin/bash
 # Compare the ESP32 matcher sketch with the Rust Listener on the host.
 #
-#   rust/bench/esp32_check.sh
+#   rust/bench/esp32_check.sh [features]
+#
+# The features pick the engine: `lean` (the default) is the one the ESP32 runs,
+# `""` the desktop's.
 #
 # rust/esp32/host/sketch_host.c is the sketch's audio path (setup, block
 # processing, the sample loop with its gain) compiled for the host, reading
@@ -13,6 +16,7 @@
 #
 # Needs gcc, cargo, python3 and the corpus (rust/bench/fetch_corpus.sh).
 set -uo pipefail
+features=${1-lean}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 corpus="$here/corpus/raw"
@@ -59,7 +63,7 @@ build() { # header n
 		gcc -o sketch ./*.o -lm
 	) || { echo "C build failed"; exit 2; }
 	OLAF_FP_REF_MEM="$1" CARGO_TARGET_DIR="$work/n-$2" \
-		cargo build -q --release --manifest-path "$root/rust/nostd-check/Cargo.toml" ||
+		cargo build -q --release --features "$features" --manifest-path "$root/rust/nostd-check/Cargo.toml" ||
 		{ echo "Rust build failed"; exit 2; }
 }
 

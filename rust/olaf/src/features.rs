@@ -19,8 +19,12 @@
 //! fingerprint batches out.
 
 use crate::config::Config;
-use crate::ep_extractor::{EpExtractor, EventPoint, BINS};
+#[cfg(not(lean_engine))]
+use crate::ep_extractor::EpExtractor as Extractor;
+use crate::ep_extractor::{EventPoint, BINS};
 use crate::fp_extractor::{Fingerprint, FpExtractor};
+#[cfg(lean_engine)]
+use crate::lean_peaks::LeanExtractor as Extractor;
 use alloc::vec::Vec;
 
 /// Result of one pull.
@@ -48,7 +52,7 @@ pub struct Totals {
 
 /// Feature stream for one recording.
 pub struct Features {
-    ep: EpExtractor,
+    ep: Extractor,
     fp: FpExtractor,
     threshold: usize,
     totals: Totals,
@@ -67,7 +71,7 @@ impl Features {
     #[must_use]
     pub fn new(c: &Config, query: bool) -> Features {
         Features {
-            ep: EpExtractor::new(c),
+            ep: Extractor::new(c),
             fp: FpExtractor::new(c, if query { 4 } else { 2 }),
             threshold: usize::try_from(c.event_point_threshold).unwrap_or(usize::MAX),
             totals: Totals::default(),
@@ -81,8 +85,12 @@ impl Features {
 
     /// Supplies the next power spectrum.
     pub fn push(&mut self, power: &[f32; BINS]) {
-        self.ep.set_input(power);
+        *self.spectrum_mut() = *power;
+    }
+
+    pub(crate) fn spectrum_mut(&mut self) -> &mut [f32; BINS] {
         self.pending = true;
+        self.ep.spectrum_mut()
     }
 
     /// Marks the end of the input.
