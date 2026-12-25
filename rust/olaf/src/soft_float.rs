@@ -37,6 +37,35 @@ impl From<SoftF32> for f32 {
     }
 }
 
+#[cfg(target_arch = "riscv32")]
+mod routines {
+    core::arch::global_asm!(include_str!("../asm/soft_float_riscv32.S"));
+
+    macro_rules! routine {
+        ($name:ident, $symbol:literal) => {
+            #[inline(always)]
+            pub fn $name(a: u32, b: u32) -> u32 {
+                let result;
+                // SAFETY: the routine changes only a0 and the registers named here.
+                unsafe {
+                    core::arch::asm!(
+                        concat!("call ", $symbol),
+                        inlateout("a0") a => result,
+                        in("a1") b,
+                        out("ra") _, out("t0") _, out("t1") _, out("t2") _, out("t3") _,
+                        out("t4") _, out("t5") _, out("t6") _,
+                    );
+                }
+                result
+            }
+        };
+    }
+
+    routine!(add, "olaf_soft_add");
+    routine!(multiply, "olaf_soft_multiply");
+}
+
+#[cfg(not(target_arch = "riscv32"))]
 mod routines {
     use super::SIGN;
 

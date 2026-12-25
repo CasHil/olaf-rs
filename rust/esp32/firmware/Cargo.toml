@@ -25,6 +25,15 @@ required-features = ["selftest"]
 test = false
 bench = false
 
+# Compares the ESP32-C3's float routines (rust/olaf/asm/soft_float_riscv32.S)
+# with the chip's own, for an emulator (QEMU) or a board.
+[[bin]]
+name = "soft_float_check"
+path = "src/bin/soft_float_check.rs"
+required-features = ["esp32c3"]
+test = false
+bench = false
+
 # The Wi-Fi microphone: sends the amplified microphone signal as 32-bit float
 # samples over UDP. Set the network at build time:
 # OLAF_WIFI_SSID=... OLAF_WIFI_PASSWORD=... OLAF_UDP_TARGET=192.168.88.253:3000 \
