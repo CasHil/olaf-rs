@@ -38,6 +38,7 @@ extern crate alloc;
 #[macro_use]
 pub mod diag;
 
+pub(crate) mod cast;
 pub mod cfmt;
 pub mod config;
 #[cfg(all(feature = "std", target_arch = "x86_64"))]

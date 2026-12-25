@@ -148,6 +148,14 @@ fn bits(out: &mut String, name: &str, v: f64) {
     let _ = write!(out, " {name}={:016x}", v.to_bits());
 }
 
+fn evidence_hash(a: &Alignment, r: &AlignmentResult) -> u64 {
+    let mut h = FNV;
+    a.evidence(r, &mut |q, key, frame| {
+        h = fnv(fnv(fnv(h, u64::from(q)), key), u64::from(frame));
+    });
+    h
+}
+
 fn result(out: &mut String, r: &AlignmentResult) {
     let _ = write!(
         out,
@@ -302,16 +310,14 @@ fn case(c: u32) -> String {
         if mode == 0 && !query.is_empty() {
             for _ in 0..=rng.below(3) {
                 let key = query[rng.below(query.len() as u32) as usize].0;
-                for i in (1..=1025 + rng.below(200)).rev() {
-                    db.rows.push(row(key, u64::from(i), 98));
-                }
+                let hops = (1..=1025 + rng.below(200)).rev();
+                db.rows.extend(hops.map(|i| row(key, u64::from(i), 98)));
             }
         } else if mode == 1 {
             for (i, &(key, _)) in query.iter().enumerate().take(140) {
-                for j in 0..520u32 {
-                    db.rows
-                        .push(row(key, i as u64 * 7 + u64::from(j % 3), 1000 + j));
-                }
+                let hop = i as u64 * 7;
+                db.rows
+                    .extend((0..520).map(|j| row(key, hop + u64::from(j % 3), 1000 + j)));
             }
         }
         if mode < 2 {
@@ -333,9 +339,7 @@ fn case(c: u32) -> String {
                 usize::MAX
             };
             for (i, &(key, frame)) in query.iter().enumerate() {
-                if i == fail_at {
-                    db.fail = true;
-                }
+                db.fail |= i == fail_at;
                 let r = a.add_traced(&mut db, key, frame, i as u32);
                 ah = fnv(ah, u64::from(r));
             }
@@ -356,11 +360,7 @@ fn case(c: u32) -> String {
             let _ = writeln!(out, "  results cap={cap} n={n}");
             for r in &results[..n] {
                 result(&mut out, r);
-                let mut eh = FNV;
-                a.evidence(r, &mut |q, key, frame| {
-                    eh = fnv(fnv(fnv(eh, u64::from(q)), key), u64::from(frame));
-                });
-                let _ = writeln!(out, "  evidence 1 {eh:016x}");
+                let _ = writeln!(out, "  evidence 1 {:016x}", evidence_hash(&a, r));
             }
             let step = f64::from(1 + rng.below(20)) / 1000.0;
             let minimum = rng.below(12);

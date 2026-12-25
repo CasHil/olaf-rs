@@ -206,10 +206,14 @@ impl Config {
         c
     }
 
+    fn blocks(&self, seconds: f32) -> f64 {
+        f64::from(seconds) * f64::from(self.audio_sample_rate) / f64::from(self.audio_step_size)
+    }
+
     /// Converts seconds to analysis hops (`olaf_config_duration_blocks`).
     #[must_use]
     pub fn duration_blocks(&self, seconds: f32) -> i32 {
-        (seconds as f64 * self.audio_sample_rate as f64 / self.audio_step_size as f64) as i32
+        crate::cast::to_i32(self.blocks(seconds))
     }
 
     fn audio_error(&self) -> Option<&'static str> {
@@ -285,7 +289,8 @@ impl Config {
             return Some("maxFingerprints must be positive and fit a fingerprint buffer");
         }
         if self.max_event_point_usages <= 0
-            || self.max_fingerprints > (i32::MAX - self.max_event_point_usages) as usize
+            || usize::try_from(i32::MAX - self.max_event_point_usages)
+                .is_ok_and(|room| self.max_fingerprints > room)
         {
             return Some("maxEventPointUsages plus maxFingerprints must fit int");
         }
@@ -293,8 +298,6 @@ impl Config {
     }
 
     fn matcher_error(&self) -> Option<&'static str> {
-        let blocks =
-            |s: f32| s as f64 * self.audio_sample_rate as f64 / self.audio_step_size as f64;
         if self.audio_sample_rate <= 0 || self.audio_step_size <= 0 {
             return Some("audioSampleRate and audioStepSize must be positive");
         }
@@ -318,13 +321,13 @@ impl Config {
         }
         if !self.keep_matches_for.is_finite()
             || self.keep_matches_for < 0.0
-            || blocks(self.keep_matches_for) > i32::MAX as f64
+            || self.blocks(self.keep_matches_for) > f64::from(i32::MAX)
         {
             return Some("keepMatchesFor must be finite, nonnegative and fit int blocks");
         }
         if !self.print_result_every.is_finite()
             || self.print_result_every < 0.0
-            || blocks(self.print_result_every) > i32::MAX as f64
+            || self.blocks(self.print_result_every) > f64::from(i32::MAX)
         {
             return Some("printResultEvery must be finite, nonnegative and fit int blocks");
         }
@@ -341,6 +344,7 @@ impl Config {
 
     /// Prints the problem like `olaf_config_check` and returns whether the
     /// settings are valid.
+    #[must_use]
     pub fn check(&self) -> bool {
         match self.error() {
             None => true,

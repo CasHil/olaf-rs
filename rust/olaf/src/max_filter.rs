@@ -94,6 +94,10 @@ fn van_herk_gil_werman(array: &[f32], maxvalues: &mut [f32]) {
 /// Neighbourhood maxima for bins `9..count` of `array` (10 <= count <= 512).
 /// Bins below 9 of `maxvalues` are left untouched. Ordered reference version:
 /// it decides ties and NaNs exactly like the C code.
+///
+/// # Panics
+///
+/// When `count` is outside 10..=512.
 pub fn max_filter_ordered(array: &[f32], count: usize, maxvalues: &mut [f32]) {
     assert!((10..=512).contains(&count));
     let stop = count.min(TRANSITION);
@@ -185,6 +189,7 @@ fn any_order_dependent(values: &[f32]) -> bool {
 }
 
 impl MaxFilter {
+    #[must_use]
     pub fn new() -> MaxFilter {
         MaxFilter {
             levels: [[0.0; TABLE_END]; LEVELS],
@@ -196,6 +201,10 @@ impl MaxFilter {
     }
 
     /// Same contract as [`max_filter_ordered`].
+    ///
+    /// # Panics
+    ///
+    /// When `count` is outside 10..=512.
     #[allow(
         clippy::inline_always,
         reason = "inlines into the AVX2 copy, which needs the body compiled there"
@@ -304,12 +313,30 @@ impl MaxFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cast::ToF32;
 
     fn lcg(seed: &mut u64) -> f32 {
         *seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        (*seed >> 40) as f32 / (1u64 << 24) as f32
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (*seed >> 40).to_f32() / (1u64 << 24).to_f32()
+    }
+
+    fn disturb(array: &mut [f32], round: usize, count: usize) {
+        if round.is_multiple_of(5) {
+            for v in array.iter_mut() {
+                *v = (*v / 200.0).floor();
+            }
+        }
+        if round.is_multiple_of(7) {
+            array[(round * 13) % count] = f32::INFINITY;
+        }
+        if round.is_multiple_of(11) {
+            array[(round * 17) % count] = f32::NAN;
+        }
+        if round.is_multiple_of(13) {
+            array[(round * 19) % count] = -0.0;
+        }
     }
 
     #[test]
@@ -321,18 +348,7 @@ mod tests {
         ] {
             for round in 0..50 {
                 let mut array: Vec<f32> = (0..512).map(|_| lcg(&mut seed) * 1000.0).collect();
-                if round % 5 == 0 {
-                    array.iter_mut().for_each(|v| *v = (*v / 200.0).floor());
-                }
-                if round % 7 == 0 {
-                    array[(round * 13) % count] = f32::INFINITY;
-                }
-                if round % 11 == 0 {
-                    array[(round * 17) % count] = f32::NAN;
-                }
-                if round % 13 == 0 {
-                    array[(round * 19) % count] = -0.0;
-                }
+                disturb(&mut array, round, count);
                 let mut want = vec![-1.0f32; 512];
                 let mut got = vec![-1.0f32; 512];
                 max_filter_ordered(&array, count, &mut want);

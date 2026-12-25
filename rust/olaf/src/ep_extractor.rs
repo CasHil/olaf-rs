@@ -18,6 +18,7 @@
 //! Spectral peak detection on the linear FFT grid (`olaf_ep_extractor.c`).
 
 use alloc::{vec, vec::Vec};
+use core::cmp::Ordering;
 
 use crate::config::Config;
 use crate::max_filter::MaxFilter;
@@ -77,7 +78,9 @@ fn peak_bits(values: &[f32], maxes: &[f32], min: f32) -> u8 {
 fn peak_bits_scalar(values: &[f32], maxes: &[f32], min: f32) -> u8 {
     let mut bits = 0u8;
     for k in 0..8 {
-        bits |= u8::from(values[k] >= min && values[k] == maxes[k]) << k;
+        bits |=
+            u8::from(values[k] >= min && values[k].partial_cmp(&maxes[k]) == Some(Ordering::Equal))
+                << k;
     }
     bits
 }
@@ -104,27 +107,29 @@ pub struct EpExtractor {
 
 impl EpExtractor {
     /// A detector for these settings.
+    #[must_use]
     pub fn new(c: &Config) -> EpExtractor {
-        let rows = c.filter_size_time as usize;
+        let rows = c.filter_size_time.cast_unsigned() as usize;
         EpExtractor {
             rows,
             maxes: vec![0.0; rows * BINS],
             masks: vec![0; rows * MASK_BYTES],
             latest: [0.0; BINS],
             filter: MaxFilter::new(),
-            event_points: Vec::with_capacity(c.max_event_points as usize),
+            event_points: Vec::with_capacity(c.max_event_points.cast_unsigned() as usize),
             head: 0,
             filled: 0,
             overflows: 0,
-            first: c.min_frequency_bin.max(9) as usize,
-            max_bin: c.max_frequency_bin as usize,
+            first: c.min_frequency_bin.max(9).cast_unsigned() as usize,
+            max_bin: c.max_frequency_bin.cast_unsigned() as usize,
             half_time: c.half_filter_size_time,
             min_magnitude: c.min_event_point_magnitude,
-            max_event_points: c.max_event_points as usize,
+            max_event_points: c.max_event_points.cast_unsigned() as usize,
         }
     }
 
     /// The most recent spectrum.
+    #[must_use]
     pub fn magnitudes(&self) -> &[f32; BINS] {
         &self.latest
     }
@@ -216,15 +221,23 @@ impl EpExtractor {
     fn collect_peaks(&mut self, frame: i32) {
         // head now points to the oldest row. With an even window the legacy
         // timestamp precedes the physical centre by one hop.
-        let center = (self.head + self.half_time as usize) % self.rows;
+        let center = (self.head + self.half_time.cast_unsigned() as usize) % self.rows;
         for byte in 0..MASK_BYTES {
             for k in set_bits(self.masks[center * MASK_BYTES + byte]) {
                 let bin = byte * 8 + k;
-                let value = self.maxes[center * BINS + bin];
-                if self.is_loudest_over_time(bin, value) {
-                    self.add_peak(bin, frame - self.half_time, value);
-                }
+                self.add_if_loudest(bin, frame, self.maxes[center * BINS + bin]);
             }
+        }
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "inlines into the AVX2 copy, which needs the body compiled there"
+    )]
+    #[inline(always)]
+    fn add_if_loudest(&mut self, bin: usize, frame: i32, value: f32) {
+        if self.is_loudest_over_time(bin, value) {
+            self.add_peak(bin, frame - self.half_time, value);
         }
     }
 
@@ -239,7 +252,7 @@ impl EpExtractor {
         // holds this value, so the two are equal exactly when no
         // entry is larger and the value is at least the start
         // (NaN fails both tests, as it fails C's).
-        value >= -10000000.0 && !self.maxes.chunks_exact(BINS).any(|row| row[bin] > value)
+        value >= -10_000_000.0 && !self.maxes.chunks_exact(BINS).any(|row| row[bin] > value)
     }
 
     fn add_peak(&mut self, bin: usize, time_index: i32, magnitude: f32) {
@@ -248,7 +261,7 @@ impl EpExtractor {
             return;
         }
         self.event_points.push(EventPoint {
-            frequency_bin: bin as i32,
+            frequency_bin: i32::try_from(bin).unwrap_or(i32::MAX),
             time_index,
             magnitude,
             usages: 0,
@@ -301,12 +314,12 @@ mod tests {
             let mut row = vec![0f32; BINS];
             max_filter_ordered(spectrum, max_bin + 1, &mut row);
             let mut mask = vec![false; BINS];
-            for j in first..=max_bin {
-                let v = spectrum[j];
-                if v >= c.min_event_point_magnitude && v == row[j] {
-                    mask[j] = true;
-                    row[j] = v;
-                }
+            let loud =
+                |&j: &usize| spectrum[j] >= c.min_event_point_magnitude && spectrum[j] == row[j];
+            let peaks: Vec<usize> = (first..=max_bin).filter(loud).collect();
+            for j in peaks {
+                mask[j] = true;
+                row[j] = spectrum[j];
             }
             self.rows.push(row);
             self.masks.push(mask);
@@ -319,32 +332,38 @@ mod tests {
                 return;
             }
             let center = c.half_filter_size_time as usize;
-            for j in first..=max_bin {
-                if !self.masks[center][j] {
-                    continue;
-                }
-                let column: Vec<f32> = self.rows.iter().map(|r| r[j]).collect();
-                let mut max = -10000000.0f32;
-                for &v in &column {
-                    if v > max {
-                        max = v;
-                    }
-                }
-                let value = self.rows[center][j];
-                if value == max {
-                    if self.points.len() == c.max_event_points as usize {
-                        self.overflows += 1;
-                    } else {
-                        self.points.push(EventPoint {
-                            frequency_bin: j as i32,
-                            time_index: frame - c.half_filter_size_time,
-                            magnitude: value,
-                            usages: 0,
-                        });
-                    }
-                }
+            let loudest = |&j: &usize| {
+                let column = self.rows.iter().map(|r| r[j]);
+                self.masks[center][j] && self.rows[center][j] == largest(column)
+            };
+            let peaks: Vec<usize> = (first..=max_bin).filter(loudest).collect();
+            for j in peaks {
+                self.add(c, j, frame - c.half_filter_size_time, self.rows[center][j]);
             }
         }
+
+        fn add(&mut self, c: &Config, bin: usize, time_index: i32, magnitude: f32) {
+            if self.points.len() == c.max_event_points as usize {
+                self.overflows += 1;
+                return;
+            }
+            self.points.push(EventPoint {
+                frequency_bin: bin as i32,
+                time_index,
+                magnitude,
+                usages: 0,
+            });
+        }
+    }
+
+    fn largest(column: impl Iterator<Item = f32>) -> f32 {
+        let mut max = -10000000.0f32;
+        for v in column {
+            if v > max {
+                max = v;
+            }
+        }
+        max
     }
 
     fn lcg(seed: &mut u64) -> u32 {
@@ -354,11 +373,86 @@ mod tests {
         (*seed >> 33) as u32
     }
 
+    fn agrees_with_the_reference(
+        round: usize,
+        (low, high, keep, min): (i32, i32, i32, f32),
+        seed: &mut u64,
+    ) {
+        let mut c = Config::default_desktop();
+        c.min_frequency_bin = low;
+        c.max_frequency_bin = high;
+        c.max_event_points = keep;
+        c.min_event_point_magnitude = min;
+        let mut ep = EpExtractor::new(&c);
+        // The baseline copy, which `extract` skips on AVX2 CPUs.
+        let mut plain = EpExtractor::new(&c);
+        let mut reference = Reference {
+            rows: Vec::new(),
+            masks: Vec::new(),
+            points: Vec::new(),
+            overflows: 0,
+        };
+        for frame in 0..120i32 {
+            let mut spectrum = [0f32; BINS];
+            for v in &mut spectrum {
+                // Coarse values give ties, some below the threshold,
+                // and zeros of both signs.
+                let r = lcg(seed) % 48;
+                *v = match r {
+                    40..44 => 0.0,
+                    44.. => -0.0,
+                    _ => r as f32 / 8.0 * 0.001,
+                };
+            }
+            if frame as usize % 7 == round % 3 {
+                spectrum[(lcg(seed) as usize) % BINS] = -0.0;
+            }
+            if frame % 11 == 3 {
+                spectrum[(lcg(seed) as usize) % BINS] = f32::NAN;
+            }
+            ep.set_input(&spectrum);
+            ep.extract(frame);
+            plain.set_input(&spectrum);
+            plain.extract_body(frame);
+            reference.extract(&c, &spectrum, frame);
+            let bits = |p: &[EventPoint]| {
+                p.iter()
+                    .map(|e| (e.frequency_bin, e.time_index, e.magnitude.to_bits()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                bits(&ep.event_points),
+                bits(&reference.points),
+                "round {round} frame {frame}"
+            );
+            assert_eq!(
+                bits(&plain.event_points),
+                bits(&reference.points),
+                "baseline, round {round} frame {frame}"
+            );
+            assert_eq!(
+                ep.overflows, reference.overflows,
+                "round {round} frame {frame}"
+            );
+            assert_eq!(plain.overflows, reference.overflows);
+            // Let the list drain sometimes, as the fingerprinter does.
+            if frame % 9 == 0 {
+                ep.event_points.clear();
+                plain.event_points.clear();
+                reference.points.clear();
+            }
+        }
+        assert!(
+            reference.overflows > 0 || keep >= 60,
+            "round {round} overflows"
+        );
+    }
+
     #[test]
     fn matches_the_bin_by_bin_detector() {
         crate::test_util::time_limited(|| {
             let mut seed = 5;
-            for (round, (low, high, keep, min)) in [
+            for (round, settings) in [
                 (9, 470, 60, 0.001),
                 (20, 255, 60, 0.001),
                 (37, 100, 4, 0.001),
@@ -368,74 +462,7 @@ mod tests {
             .into_iter()
             .enumerate()
             {
-                let mut c = Config::default_desktop();
-                c.min_frequency_bin = low;
-                c.max_frequency_bin = high;
-                c.max_event_points = keep;
-                c.min_event_point_magnitude = min;
-                let mut ep = EpExtractor::new(&c);
-                // The baseline copy, which `extract` skips on AVX2 CPUs.
-                let mut plain = EpExtractor::new(&c);
-                let mut reference = Reference {
-                    rows: Vec::new(),
-                    masks: Vec::new(),
-                    points: Vec::new(),
-                    overflows: 0,
-                };
-                for frame in 0..120i32 {
-                    let mut spectrum = [0f32; BINS];
-                    for v in &mut spectrum {
-                        // Coarse values give ties, some below the threshold,
-                        // and zeros of both signs.
-                        let r = lcg(&mut seed) % 48;
-                        *v = match r {
-                            40..44 => 0.0,
-                            44.. => -0.0,
-                            _ => r as f32 / 8.0 * 0.001,
-                        };
-                    }
-                    if frame as usize % 7 == round % 3 {
-                        spectrum[(lcg(&mut seed) as usize) % BINS] = -0.0;
-                    }
-                    if frame % 11 == 3 {
-                        spectrum[(lcg(&mut seed) as usize) % BINS] = f32::NAN;
-                    }
-                    ep.set_input(&spectrum);
-                    ep.extract(frame);
-                    plain.set_input(&spectrum);
-                    plain.extract_body(frame);
-                    reference.extract(&c, &spectrum, frame);
-                    let bits = |p: &[EventPoint]| {
-                        p.iter()
-                            .map(|e| (e.frequency_bin, e.time_index, e.magnitude.to_bits()))
-                            .collect::<Vec<_>>()
-                    };
-                    assert_eq!(
-                        bits(&ep.event_points),
-                        bits(&reference.points),
-                        "round {round} frame {frame}"
-                    );
-                    assert_eq!(
-                        bits(&plain.event_points),
-                        bits(&reference.points),
-                        "baseline, round {round} frame {frame}"
-                    );
-                    assert_eq!(
-                        ep.overflows, reference.overflows,
-                        "round {round} frame {frame}"
-                    );
-                    assert_eq!(plain.overflows, reference.overflows);
-                    // Let the list drain sometimes, as the fingerprinter does.
-                    if frame % 9 == 0 {
-                        ep.event_points.clear();
-                        plain.event_points.clear();
-                        reference.points.clear();
-                    }
-                }
-                assert!(
-                    reference.overflows > 0 || keep >= 60,
-                    "round {round} overflows"
-                );
+                agrees_with_the_reference(round, settings, &mut seed);
             }
         });
     }
@@ -450,11 +477,8 @@ mod tests {
             for k in 0..8 {
                 seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 values[k] = specials[(seed >> 8) as usize % specials.len()];
-                maxes[k] = if seed >> 20 & 1 == 0 {
-                    values[k]
-                } else {
-                    specials[(seed >> 12) as usize % specials.len()]
-                };
+                let other = specials[(seed >> 12) as usize % specials.len()];
+                maxes[k] = [values[k], other][(seed >> 20 & 1) as usize];
             }
             let min = specials[(seed >> 24) as usize % specials.len()];
             let mut want = 0u8;

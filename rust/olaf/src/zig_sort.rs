@@ -65,6 +65,12 @@ struct Range {
     partitioned: bool,
 }
 
+enum Step {
+    Sorted,
+    Again(Range),
+    Split { larger: Range, smaller: Range },
+}
+
 const MAX_INSERTION: usize = 24;
 
 impl<T, L: FnMut(&T, &T) -> bool> Sorter<'_, T, L> {
@@ -81,99 +87,88 @@ impl<T, L: FnMut(&T, &T) -> bool> Sorter<'_, T, L> {
         let max_limit = if b > 0 { b.ilog2() as usize } else { 0 };
         let mut stack = [Range {
             a: 0,
-            b: 0,
-            limit: 0,
-            leftmost: false,
-            balanced: false,
-            partitioned: false,
-        }; usize::BITS as usize];
-        let mut range = Range {
-            a: 0,
             b,
             limit: max_limit,
             leftmost: true,
             balanced: true,
             partitioned: true,
-        };
-        let mut top = 0usize;
-        loop {
-            loop {
-                let len = range.b - range.a;
-                if len <= MAX_INSERTION {
-                    if range.leftmost {
-                        self.insertion(range.a, range.b);
-                    } else {
-                        self.unguarded_insertion(range.a, range.b);
-                    }
-                    break;
+        }; usize::BITS as usize];
+        let mut pending = 1;
+        while pending > 0 {
+            pending -= 1;
+            match self.pdq_step(stack[pending]) {
+                Step::Sorted => {}
+                Step::Again(range) => {
+                    stack[pending] = range;
+                    pending += 1;
                 }
-                if range.limit == 0 {
-                    self.heap(range.a, range.b);
-                    break;
+                Step::Split { larger, smaller } => {
+                    stack[pending] = larger;
+                    stack[pending + 1] = smaller;
+                    pending += 2;
                 }
-                if !range.balanced {
-                    self.break_patterns(range.a, range.b);
-                    range.limit -= 1;
-                }
-                let mut pivot = 0;
-                let mut hint = self.chose_pivot(range.a, range.b, &mut pivot);
-                if hint == Hint::Decreasing {
-                    self.reverse_range(range.a, range.b);
-                    pivot = (range.b - 1) - (pivot - range.a);
-                    hint = Hint::Increasing;
-                }
-                if range.balanced
-                    && range.partitioned
-                    && hint == Hint::Increasing
-                    && self.partial_insertion_sort(range.a, range.b)
-                {
-                    break;
-                }
-                if range.a > 0 && !self.lt(range.a - 1, pivot) {
-                    range.a = self.partition_equal(range.a, range.b, pivot);
-                    continue;
-                }
-                let mut mid = pivot;
-                let was_partitioned = self.partition(range.a, range.b, &mut mid);
-                let left_len = mid - range.a;
-                let right_len = range.b - (mid + 1);
-                let balanced_threshold = len / 8;
-                let left_is_smaller = left_len < right_len;
-                let smaller_len = if left_is_smaller { left_len } else { right_len };
-                let was_balanced = smaller_len >= balanced_threshold;
-                let (smaller_start, larger_start) = if left_is_smaller {
-                    (range.a, mid + 1)
-                } else {
-                    (mid + 1, range.a)
-                };
-                let (smaller_end, larger_end) = if left_is_smaller {
-                    (mid, range.b)
-                } else {
-                    (range.b, mid)
-                };
-                let smaller_is_leftmost = left_is_smaller && range.leftmost;
-                let larger_is_leftmost = !left_is_smaller && range.leftmost;
-                stack[top] = Range {
-                    a: larger_start,
-                    b: larger_end,
-                    limit: range.limit,
-                    leftmost: larger_is_leftmost,
-                    balanced: was_balanced,
-                    partitioned: was_partitioned,
-                };
-                top += 1;
-                range.a = smaller_start;
-                range.b = smaller_end;
-                range.leftmost = smaller_is_leftmost;
-                range.balanced = true;
-                range.partitioned = was_partitioned;
             }
-            let Some(next) = top.checked_sub(1) else {
-                break;
-            };
-            top = next;
-            range = stack[top];
         }
+    }
+
+    fn pdq_step(&mut self, mut range: Range) -> Step {
+        let len = range.b - range.a;
+        if len <= MAX_INSERTION {
+            if range.leftmost {
+                self.insertion(range.a, range.b);
+            } else {
+                self.unguarded_insertion(range.a, range.b);
+            }
+            return Step::Sorted;
+        }
+        if range.limit == 0 {
+            self.heap(range.a, range.b);
+            return Step::Sorted;
+        }
+        if !range.balanced {
+            self.break_patterns(range.a, range.b);
+            range.limit -= 1;
+        }
+        let mut pivot = 0;
+        let mut hint = self.chose_pivot(range.a, range.b, &mut pivot);
+        if hint == Hint::Decreasing {
+            self.reverse_range(range.a, range.b);
+            pivot = (range.b - 1) - (pivot - range.a);
+            hint = Hint::Increasing;
+        }
+        if range.balanced
+            && range.partitioned
+            && hint == Hint::Increasing
+            && self.partial_insertion_sort(range.a, range.b)
+        {
+            return Step::Sorted;
+        }
+        if range.a > 0 && !self.lt(range.a - 1, pivot) {
+            range.a = self.partition_equal(range.a, range.b, pivot);
+            return Step::Again(range);
+        }
+        let mut mid = pivot;
+        let partitioned = self.partition(range.a, range.b, &mut mid);
+        let left = Range {
+            b: mid,
+            partitioned,
+            ..range
+        };
+        let right = Range {
+            a: mid + 1,
+            leftmost: false,
+            partitioned,
+            ..range
+        };
+        let (left_len, right_len) = (left.b - left.a, right.b - right.a);
+        let (mut smaller, mut larger) = if left_len < right_len {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        smaller.balanced = true;
+        larger.balanced = left_len.min(right_len) >= len / 8;
+        Step::Split { larger, smaller }
     }
 
     /// `std.sort.insertionContext`.
@@ -261,14 +256,10 @@ impl<T, L: FnMut(&T, &T) -> bool> Sorter<'_, T, L> {
         let mut start_r = 0usize;
         while i <= j {
             let num_unknown = j + 1 - i;
-            let left_split = if num_l == 0 {
-                BLOCK.min(if num_r == 0 {
-                    num_unknown / 2
-                } else {
-                    num_unknown
-                })
-            } else {
-                0
+            let left_split = match (num_l, num_r) {
+                (0, 0) => BLOCK.min(num_unknown / 2),
+                (0, _) => BLOCK.min(num_unknown),
+                _ => 0,
             };
             let right_split = if num_r == 0 {
                 BLOCK.min(num_unknown - left_split)
@@ -362,25 +353,15 @@ impl<T, L: FnMut(&T, &T) -> bool> Sorter<'_, T, L> {
                 return false;
             }
             self.swap(i, i - 1);
-            if i - a >= 2 {
-                let mut j = i - 1;
-                while j > a {
-                    if !self.lt(j, j - 1) {
-                        break;
-                    }
-                    self.swap(j, j - 1);
-                    j -= 1;
-                }
+            let mut j = i - 1;
+            while j > a && self.lt(j, j - 1) {
+                self.swap(j, j - 1);
+                j -= 1;
             }
-            if b - i >= 2 {
-                let mut j = i + 1;
-                while j < b {
-                    if !self.lt(j, j - 1) {
-                        break;
-                    }
-                    self.swap(j, j - 1);
-                    j += 1;
-                }
+            j = i + 1;
+            while j < b && self.lt(j, j - 1) {
+                self.swap(j, j - 1);
+                j += 1;
             }
         }
         false
@@ -474,6 +455,19 @@ mod tests {
         (kind, words.map(|w| w.parse().expect("number")).collect())
     }
 
+    fn by_key(a: &(i64, i64), b: &(i64, i64)) -> bool {
+        a.0 < b.0
+    }
+
+    fn heap(items: &mut [(i64, i64)], from: usize) {
+        let len = items.len();
+        Sorter {
+            items,
+            less: &mut by_key,
+        }
+        .heap(from, len);
+    }
+
     #[test]
     fn orders_ties_as_zig_does() {
         crate::test_util::time_limited(|| {
@@ -483,18 +477,10 @@ mod tests {
                 let (kind, keys) = numbers(pair[0]);
                 let (_, expected) = numbers(pair[1]);
                 let mut items: Vec<(i64, i64)> = keys.iter().copied().zip(0..).collect();
-                let less = |a: &(i64, i64), b: &(i64, i64)| a.0 < b.0;
-                if kind.starts_with("heap") {
-                    let mut less = less;
-                    let len = items.len();
-                    let from = if kind == "heap3" { 3 } else { 0 };
-                    Sorter {
-                        items: &mut items,
-                        less: &mut less,
-                    }
-                    .heap(from, len);
-                } else {
-                    sort(&mut items, less);
+                match kind {
+                    "heap" => heap(&mut items, 0),
+                    "heap3" => heap(&mut items, 3),
+                    _ => sort(&mut items, by_key),
                 }
                 let order: Vec<i64> = items.iter().map(|i| i.1).collect();
                 assert_eq!(order, expected, "{kind} {} keys", keys.len());
@@ -513,6 +499,10 @@ mod tests {
         *x
     }
 
+    fn fnv(h: u32, b: u8) -> u32 {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    }
+
     /// The inputs of rust/zig-sort-cases/record_generated.zig.
     fn keys(pattern: u64, n: u64, seed: u64) -> Vec<i64> {
         let mut x = 0x9E37_79B9_7F4A_7C15 ^ (seed * 1_000_003 + n * 31 + pattern);
@@ -522,49 +512,19 @@ mod tests {
                 let v = match pattern {
                     0 => r % 4,
                     1 => r % (4 * n + 1),
-                    2 => i,
-                    3 => n - i,
                     4 => (n - i) / 3,
                     5 => i % 8,
                     6 => i.min(n - i),
-                    7 => {
-                        if r.is_multiple_of(16) {
-                            r % (n + 1)
-                        } else {
-                            i
-                        }
-                    }
                     8 => 7,
-                    9 => {
-                        if i % 2 == 0 {
-                            i
-                        } else {
-                            n + i
-                        }
-                    }
-                    10 => {
-                        if i % 7 == 3 {
-                            n - i + 1
-                        } else {
-                            n - i
-                        }
-                    }
                     11 => r % 2,
-                    12 => {
-                        if r.is_multiple_of(3) {
-                            0
-                        } else {
-                            i
-                        }
-                    }
                     13 => (n - i) / 2,
-                    _ => {
-                        if i % 5 == 0 {
-                            n
-                        } else {
-                            n - i
-                        }
-                    }
+                    7 if r.is_multiple_of(16) => r % (n + 1),
+                    9 if i % 2 == 1 => n + i,
+                    10 if i % 7 == 3 => n - i + 1,
+                    12 if r.is_multiple_of(3) => 0,
+                    14 if i % 5 == 0 => n,
+                    2 | 7 | 9 | 12 => i,
+                    _ => n - i,
                 };
                 i64::try_from(v).expect("small")
             })
@@ -587,12 +547,8 @@ mod tests {
                     keys(pattern, n, seed).into_iter().zip(0..).collect();
                 sort(&mut items, |a, b| a.0 < b.0);
                 assert!(items.windows(2).all(|w| w[0].0 <= w[1].0), "{line}");
-                let mut h: u32 = 0x811c_9dc5;
-                for (_, i) in &items {
-                    for b in i.to_le_bytes() {
-                        h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
-                    }
-                }
+                let order = items.iter().flat_map(|(_, i)| i.to_le_bytes());
+                let h = order.fold(0x811c_9dc5, fnv);
                 assert_eq!(h, expected, "pattern {pattern}, {n} items, seed {seed}");
                 checked += 1;
             }

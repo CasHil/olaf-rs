@@ -22,6 +22,7 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 
+use crate::cast::ToF32;
 use crate::cfmt::fx;
 use crate::config::Config;
 use crate::cprint;
@@ -37,8 +38,8 @@ const CAPACITY: usize = 1 << 12;
 /// Index value of a fingerprint of recording `id`: first time index in the
 /// upper half, recording id in the lower half.
 fn posting(id: u32, f: &Fingerprint) -> u64 {
-    let t1 = f.time_index1 as i64 as u64;
-    (t1 << 32).wrapping_add(id as u64)
+    let t1 = i64::from(f.time_index1).cast_unsigned();
+    (t1 << 32).wrapping_add(u64::from(id))
 }
 
 /// Appends the index keys and values of `fingerprints` of recording `id`.
@@ -60,6 +61,7 @@ pub struct DbWriter {
 #[cfg(feature = "lmdb")]
 impl DbWriter {
     /// A writer for recording `id`.
+    #[must_use]
     pub fn new(id: u32) -> DbWriter {
         DbWriter {
             keys: Vec::with_capacity(CAPACITY),
@@ -190,7 +192,7 @@ fn strtoull(text: &[u8]) -> u64 {
     while i < text.len() && text[i].is_ascii_digit() {
         match value
             .checked_mul(10)
-            .and_then(|v| v.checked_add((text[i] - b'0') as u64))
+            .and_then(|v| v.checked_add(u64::from(text[i] - b'0')))
         {
             Some(v) => value = v,
             None => overflow = true,
@@ -215,9 +217,8 @@ const MAX_LINE_LEN: usize = 2048;
 fn fgets(reader: &mut impl BufRead, line: &mut Vec<u8>) -> bool {
     line.clear();
     while line.len() < MAX_LINE_LEN - 1 {
-        let buf = match reader.fill_buf() {
-            Ok(b) => b,
-            Err(_) => break,
+        let Ok(buf) = reader.fill_buf() else {
+            break;
         };
         if buf.is_empty() {
             break;
@@ -227,8 +228,7 @@ fn fgets(reader: &mut impl BufRead, line: &mut Vec<u8>) -> bool {
             .iter()
             .take(room)
             .position(|&b| b == b'\n')
-            .map(|p| p + 1)
-            .unwrap_or(buf.len().min(room));
+            .map_or(buf.len().min(room), |p| p + 1);
         line.extend_from_slice(&buf[..take]);
         reader.consume(take);
         if line.last() == Some(&b'\n') {
@@ -243,7 +243,7 @@ fn fgets(reader: &mut impl BufRead, line: &mut Vec<u8>) -> bool {
 /// recording, so every cache lands under that one id. Every line, the header
 /// included, counts as a fingerprint.
 pub fn store_cached(db: &mut impl Store, config: &Config, csv_filename: &str) {
-    let id: u64 = 0;
+    let id: u32 = 0;
     let mut hashes = Vec::with_capacity(FP_ARRAY_SIZE);
     let mut values = Vec::with_capacity(FP_ARRAY_SIZE);
     let mut counter: i64 = 0;
@@ -257,15 +257,13 @@ pub fn store_cached(db: &mut impl Store, config: &Config, csv_filename: &str) {
             while fgets(&mut reader, &mut line) {
                 let mut hash_value = 0;
                 let mut value = previous_value;
-                let tokens = line.split(|&b| b == b',').filter(|t| !t.is_empty());
-                for (column, token) in tokens.take(2).enumerate() {
-                    if column == 0 {
-                        hash_value = strtoull(token);
-                    } else {
-                        let t = strtoull(token);
-                        last_t1 = t;
-                        value = (t << 32).wrapping_add(id);
-                    }
+                let mut tokens = line.split(|&b| b == b',').filter(|t| !t.is_empty());
+                if let Some(hash) = tokens.next() {
+                    hash_value = strtoull(hash);
+                }
+                if let Some(time) = tokens.next() {
+                    last_t1 = strtoull(time);
+                    value = (last_t1 << 32).wrapping_add(u64::from(id));
                 }
                 previous_value = value;
                 hashes.push(hash_value);
@@ -280,9 +278,9 @@ pub fn store_cached(db: &mut impl Store, config: &Config, csv_filename: &str) {
             db.store(&hashes, &values);
         }
     }
-    let seconds_per_block = config.audio_step_size as f32 / config.audio_sample_rate as f32;
-    let duration = last_t1 as f32 * seconds_per_block;
-    db.store_meta_data(id as u32, &Metadata::new(duration, counter, b"(null)"));
+    let seconds_per_block = config.audio_step_size.to_f32() / config.audio_sample_rate.to_f32();
+    let duration = last_t1.to_f32() * seconds_per_block;
+    db.store_meta_data(id, &Metadata::new(duration, counter, b"(null)"));
 }
 
 #[cfg(test)]

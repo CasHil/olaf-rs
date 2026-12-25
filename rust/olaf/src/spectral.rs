@@ -23,10 +23,18 @@
 
 use alloc::{vec, vec::Vec};
 
+use crate::cast::ToF32;
 use crate::pffft::{Pffft, V4};
 use crate::window::HAMMING_1024;
 
 const FFT_SIZE: usize = 1024;
+
+#[derive(PartialEq)]
+enum Stage {
+    Unprimed,
+    Running,
+    Finished,
+}
 
 /// Per-stream analysis state.
 pub struct Spectral {
@@ -45,13 +53,13 @@ pub struct Spectral {
     pending: Vec<f32>,
     offset: usize,
     count: usize,
-    primed: bool,
-    finished: bool,
+    stage: Stage,
 }
 
 impl Spectral {
     /// A new FFT front end with the given hop. Returns `None` for a hop that is
     /// zero or longer than the FFT.
+    #[must_use]
     pub fn new(hop: usize, sqrt_magnitude: bool) -> Option<Spectral> {
         if hop == 0 || hop > FFT_SIZE {
             return None;
@@ -70,8 +78,7 @@ impl Spectral {
             pending: vec![0.0; hop],
             offset: 0,
             count: 0,
-            primed: false,
-            finished: false,
+            stage: Stage::Unprimed,
         })
     }
 
@@ -144,23 +151,23 @@ impl Spectral {
     )]
     #[inline(always)]
     fn next_body(&mut self) -> Option<&[f32; FFT_SIZE / 2]> {
-        if self.finished {
+        if self.stage == Stage::Finished {
             return None;
         }
         // v3.4 primes with one complete hop. An exact multiple of the hop ends
         // with a final zero-filled read, yielding floor(samples / hop) frames.
-        if !self.primed {
+        if self.stage == Stage::Unprimed {
             if self.count < self.hop {
                 return None;
             }
             self.shift();
-            self.primed = true;
+            self.stage = Stage::Running;
         }
         if self.count < self.hop {
             if !self.flushed {
                 return None;
             }
-            self.finished = true;
+            self.stage = Stage::Finished;
         }
         self.shift();
         for ((x, s), w) in self
@@ -184,8 +191,8 @@ impl Spectral {
             (re * re + im * im).store(p);
         }
         if self.amplitude {
-            for p in self.power.iter_mut() {
-                *p = crate::math::sqrt(*p as f64) as f32;
+            for p in &mut self.power {
+                *p = crate::math::sqrt(f64::from(*p)).to_f32();
             }
         }
         Some(&self.power)
@@ -227,6 +234,30 @@ mod tests {
         out
     }
 
+    fn slides_like_a_shifted_array(hop: usize) {
+        let mut s = Spectral::new(hop, false).unwrap();
+        let samples: Vec<f32> = (0..hop * 40).map(|i| i as f32).collect();
+        assert!(s.feed(&samples));
+        let mut window = [0f32; FFT_SIZE];
+        let mut start = 0;
+        let mut fed = 0;
+        for _ in 0..45 {
+            s.shift();
+            window.copy_within(hop.., 0);
+            for w in &mut window[FFT_SIZE - hop..] {
+                *w = samples.get(fed).copied().unwrap_or(0.0);
+                fed += 1;
+            }
+            start = if start + hop + FFT_SIZE > 2 * FFT_SIZE {
+                0
+            } else {
+                start + hop
+            };
+            assert_eq!(s.start, start, "hop {hop}");
+            assert_eq!(s.history[s.start..s.start + FFT_SIZE], window, "hop {hop}");
+        }
+    }
+
     /// The window slides through its buffer and only moves samples when
     /// the next hop would run past the end, for hops that divide the FFT
     /// size and hops that don't.
@@ -234,29 +265,30 @@ mod tests {
     fn window_slides_like_a_shifted_array() {
         crate::test_util::time_limited(|| {
             for hop in [128, 300, 1000, 1024] {
-                let mut s = Spectral::new(hop, false).unwrap();
-                let samples: Vec<f32> = (0..hop * 40).map(|i| i as f32).collect();
-                assert!(s.feed(&samples));
-                let mut window = [0f32; FFT_SIZE];
-                let mut start = 0;
-                let mut fed = 0;
-                for _ in 0..45 {
-                    s.shift();
-                    window.copy_within(hop.., 0);
-                    for w in &mut window[FFT_SIZE - hop..] {
-                        *w = samples.get(fed).copied().unwrap_or(0.0);
-                        fed += 1;
-                    }
-                    start = if start + hop + FFT_SIZE > 2 * FFT_SIZE {
-                        0
-                    } else {
-                        start + hop
-                    };
-                    assert_eq!(s.start, start, "hop {hop}");
-                    assert_eq!(s.history[s.start..s.start + FFT_SIZE], window, "hop {hop}");
-                }
+                slides_like_a_shifted_array(hop);
             }
         });
+    }
+
+    fn assert_copies_agree(sqrt_magnitude: bool) {
+        let samples: Vec<f32> = (0..4000)
+            .map(|i| ((i * 7919 % 1013) as f32 - 506.0) / 300.0)
+            .collect();
+        let mut fast = Spectral::new(300, sqrt_magnitude).unwrap();
+        let mut plain = Spectral::new(300, sqrt_magnitude).unwrap();
+        assert!(fast.feed(&samples) && plain.feed(&samples));
+        fast.flush();
+        plain.flush();
+        let mut n = 0;
+        while let Some(a) = fast.next() {
+            let a = a.map(f32::to_bits);
+            let b = plain.next_body().expect("same frame count");
+            assert_eq!(a, b.map(f32::to_bits), "frame {n}");
+            n += 1;
+            assert!(n < 30, "too many frames");
+        }
+        assert!(plain.next_body().is_none());
+        assert!(n > 10);
     }
 
     /// `next` (the AVX2 copy on CPUs that have it) and the baseline copy
@@ -265,24 +297,7 @@ mod tests {
     fn dispatched_and_baseline_frames_agree() {
         crate::test_util::time_limited(|| {
             for sqrt_magnitude in [false, true] {
-                let samples: Vec<f32> = (0..4000)
-                    .map(|i| ((i * 7919 % 1013) as f32 - 506.0) / 300.0)
-                    .collect();
-                let mut fast = Spectral::new(300, sqrt_magnitude).unwrap();
-                let mut plain = Spectral::new(300, sqrt_magnitude).unwrap();
-                assert!(fast.feed(&samples) && plain.feed(&samples));
-                fast.flush();
-                plain.flush();
-                let mut n = 0;
-                while let Some(a) = fast.next() {
-                    let a = a.map(f32::to_bits);
-                    let b = plain.next_body().expect("same frame count");
-                    assert_eq!(a, b.map(f32::to_bits), "frame {n}");
-                    n += 1;
-                    assert!(n < 30, "too many frames");
-                }
-                assert!(plain.next_body().is_none());
-                assert!(n > 10);
+                assert_copies_agree(sqrt_magnitude);
             }
         });
     }

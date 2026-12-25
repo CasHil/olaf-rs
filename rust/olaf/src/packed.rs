@@ -657,6 +657,15 @@ fn glibc_probe(len: usize, lo: usize, hi: usize) -> usize {
     }
 }
 
+impl PackedDb<'_> {
+    fn probe(&self, key: u64, buf: &mut [u64; BLOCK]) -> Option<usize> {
+        let c = self.compress(key)?;
+        let lo = self.lower_bound(c << self.hop_bits, buf);
+        let hi = self.lower_bound((c + 1) << self.hop_bits, buf);
+        (lo < hi).then(|| glibc_probe(self.n, lo, hi))
+    }
+}
+
 impl Index for PackedDb<'_> {
     fn find(&mut self, start: u64, stop: u64, results: &mut [u64]) -> usize {
         let mut buf = [0u64; BLOCK];
@@ -666,13 +675,9 @@ impl Index for PackedDb<'_> {
         let mut found = None;
         let mut key = start;
         while key <= stop && key <= limit {
-            if let Some(c) = self.compress(key) {
-                let lo = self.lower_bound(c << self.hop_bits, &mut buf);
-                let hi = self.lower_bound((c + 1) << self.hop_bits, &mut buf);
-                if lo < hi {
-                    found = Some((key, glibc_probe(self.n, lo, hi)));
-                    break;
-                }
+            if let Some(hit) = self.probe(key, &mut buf) {
+                found = Some((key, hit));
+                break;
             }
             key += 1;
         }
@@ -704,10 +709,10 @@ impl Index for PackedDb<'_> {
                 break;
             }
             take(buf[i], &mut n);
+            if i == 0 && block == 0 {
+                break;
+            }
             if i == 0 {
-                if block == 0 {
-                    break;
-                }
                 // Blocks before the last are full.
                 block -= 1;
                 self.decode(block, &mut buf);
@@ -910,27 +915,23 @@ mod tests {
             assert_eq!(db.recording(2).path, b"");
             assert!(bytes.len() < 1900 * 8 / 2, "{} bytes", bytes.len());
             let mut out = vec![0u64; 4096];
-            for r in &recordings {
-                for &(h, t) in r.fingerprints {
-                    let n = db.find(h, h, &mut out);
-                    let want = (u64::from(t) << 32) | u64::from(r.id);
-                    assert!(out[..n].contains(&want), "{h} {t} {}", r.id);
-                    // Every result has this hash.
-                    let all: Vec<u64> = recordings
-                        .iter()
-                        .flat_map(|q| {
-                            q.fingerprints
-                                .iter()
-                                .filter(|f| f.0 == h)
-                                .map(move |f| (u64::from(f.1) << 32) | u64::from(q.id))
-                        })
-                        .collect();
-                    let mut got = out[..n].to_vec();
-                    let mut all = all;
-                    got.sort_unstable();
-                    all.sort_unstable();
-                    assert_eq!(got, all);
-                }
+            let stored = recordings
+                .iter()
+                .flat_map(|r| r.fingerprints.iter().map(move |f| (r.id, *f)));
+            for (id, (h, t)) in stored.clone() {
+                let n = db.find(h, h, &mut out);
+                let want = (u64::from(t) << 32) | u64::from(id);
+                assert!(out[..n].contains(&want), "{h} {t} {id}");
+                // Every result has this hash.
+                let mut all: Vec<u64> = stored
+                    .clone()
+                    .filter(|(_, f)| f.0 == h)
+                    .map(|(id, f)| (u64::from(f.1) << 32) | u64::from(id))
+                    .collect();
+                let mut got = out[..n].to_vec();
+                got.sort_unstable();
+                all.sort_unstable();
+                assert_eq!(got, all);
             }
             let meta = db.find_meta_data(20).expect("stored");
             assert_eq!((meta.duration, meta.fingerprints), (2.0, 900));

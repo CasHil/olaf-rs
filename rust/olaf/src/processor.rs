@@ -18,6 +18,7 @@
 //! Runs extraction and one of the store, query, delete or print actions on a
 //! recording (`olaf_runner.c`, `olaf_stream_processor.c`).
 
+use crate::cast::{to_f64, ToF32};
 use crate::cfmt::fx;
 use crate::config::Config;
 use crate::features::{Features, Status, Totals};
@@ -129,6 +130,7 @@ pub struct Runner<D: Backend> {
 impl<D: Backend> Runner<D> {
     /// Opens the index (read-only for queries, none for printing). Returns
     /// `None` for invalid settings.
+    #[must_use]
     pub fn new(mode: Mode, config: Config) -> Option<Runner<D>> {
         if !config.check() {
             return None;
@@ -196,8 +198,9 @@ fn clock(id: libc::clockid_t) -> f64 {
         tv_nsec: 0,
     };
     // SAFETY: ts is a valid out pointer.
-    unsafe { libc::clock_gettime(id, &mut ts) };
-    ts.tv_sec as f64 + (ts.tv_nsec / 1000) as f64 / 1e6
+    unsafe { libc::clock_gettime(id, &raw mut ts) };
+    let whole = |n| to_f64(usize::try_from(n).unwrap_or(0));
+    whole(ts.tv_sec) + whole(ts.tv_nsec / 1000) / 1e6
 }
 
 /// C's clock() on Windows: time since the process started, in ms.
@@ -247,12 +250,8 @@ impl<'a> Extraction<'a> {
                     self.show_progress();
                     self.supply_frame();
                 }
-                Status::Ready => {
-                    let fingerprints = self.features.fingerprints();
-                    if !fingerprints.is_empty() {
-                        sink(fingerprints);
-                    }
-                }
+                Status::Ready if self.features.fingerprints().is_empty() => {}
+                Status::Ready => sink(self.features.fingerprints()),
                 Status::Eof => return Some(*self.features.totals()),
                 Status::Error => return None,
             }
@@ -321,7 +320,7 @@ fn report_summary(mode: Mode, fingerprints: usize, audio_duration: f64, cpu_time
         Mode::Print => "Printed",
         Mode::Cache => "Cached",
     };
-    let per_second = fingerprints as f64 / audio_duration;
+    let per_second = to_f64(fingerprints) / audio_duration;
     crate::ceprintln!(
         "{} {} fp's from {}s ({} fp/s) in {}s ({} times realtime)",
         verb,
@@ -334,8 +333,11 @@ fn report_summary(mode: Mode, fingerprints: usize, audio_duration: f64, cpu_time
 }
 
 /// Processes one recording read from `raw_path` (standard input for `None`)
-/// and identified by `orig_path`. Returns `Err` when the audio cannot be
-/// opened, `Ok(Err(()))` when reading failed.
+/// and identified by `orig_path`. Returns `Ok(Err(()))` when reading failed.
+///
+/// # Errors
+///
+/// When the audio cannot be opened.
 pub fn process<D: Backend>(
     runner: &mut Runner<D>,
     raw_path: Option<&str>,
@@ -398,12 +400,16 @@ pub fn fingerprint_samples(config: &Config, samples: &[f32]) -> Option<Fingerpri
 
 /// Duration of `samples` at `rate` samples per second.
 fn seconds(samples: usize, rate: i32) -> f64 {
-    samples as f64 / f64::from(rate)
+    to_f64(samples) / f64::from(rate)
 }
 
 /// The metadata row of a processed recording.
 fn recording(audio_duration: f64, fingerprints: usize, path: &[u8]) -> Metadata {
-    Metadata::new(audio_duration as f32, fingerprints as i64, path)
+    Metadata::new(
+        audio_duration.to_f32(),
+        i64::try_from(fingerprints).unwrap_or(i64::MAX),
+        path,
+    )
 }
 
 /// Where [`run`] reports and writes.
@@ -544,6 +550,10 @@ pub struct Extracted {
 /// The index-free half of [`process`] in store mode: reads and fingerprints
 /// one recording, collecting the postings in memory. Safe to run on any
 /// thread. Same results as [`process`] for the same input.
+///
+/// # Errors
+///
+/// When the file cannot be opened.
 pub fn extract_for_store(
     config: &Config,
     raw_path: &str,
@@ -578,6 +588,10 @@ impl Extracted {
     /// Writes the postings and metadata to the index and prints the summary
     /// line, as [`process`] does at the end of a recording. The reported CPU
     /// time is the extracting thread's plus the time spent writing.
+    ///
+    /// # Panics
+    ///
+    /// When `runner` has no index.
     pub fn store<D: Backend>(self, runner: &mut Runner<D>) {
         let write_start = thread_cpu_clock();
         let db = runner.db.as_mut().expect("store mode opens the index"); // INFALLIBLE: Runner::new

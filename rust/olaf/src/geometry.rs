@@ -44,6 +44,7 @@
 
 use alloc::{vec, vec::Vec};
 use core::cmp::Ordering;
+use core::ops::RangeInclusive;
 
 use crate::fp_extractor::{hash, Fingerprint};
 
@@ -225,6 +226,44 @@ fn offer(top: &mut [Candidate], c: Candidate) {
     }
 }
 
+fn triplet_key(a: Peak, b: Peak, c: Peak, bands: i32, invariant: bool) -> Option<u64> {
+    let gap = if invariant { 4 } else { 2 };
+    let ab = b.time.wrapping_sub(a.time) as i32;
+    let ac = c.time.wrapping_sub(a.time) as i32;
+    let bc = ac - ab;
+    let (df, cf) = ((b.bin - a.bin).abs(), (c.bin - b.bin).abs());
+    if bc < gap || cf == 0 || cf > bands {
+        return None;
+    }
+    if invariant {
+        let t = Triplet {
+            a: a.bin,
+            b: b.bin,
+            c: c.bin,
+            middle: ab,
+            span: ac,
+        };
+        return if (c.bin - a.bin).abs() > bands {
+            None
+        } else {
+            t.encode()
+        };
+    }
+    if ab > 33 || bc > 33 || ac > 63 || df > 255 || cf > 255 {
+        return None;
+    }
+    let f = Fingerprint {
+        frequency_bin1: a.bin,
+        frequency_bin2: b.bin,
+        frequency_bin3: c.bin,
+        time_index2: ab,
+        time_index3: ac,
+        ..Fingerprint::default()
+    };
+    // Bit 11 refines linear FFT gaps only.
+    Some(hash(&f) & !(1 << 11))
+}
+
 impl Geometry {
     /// `olaf_geometry_new`: five keys per anchor.
     #[must_use]
@@ -250,90 +289,67 @@ impl Geometry {
         Some(g)
     }
 
+    fn reaches(&self, b: Peak, gap: i32) -> bool {
+        let a = self.peaks[0];
+        let df = (b.bin - a.bin).abs();
+        b.time.wrapping_sub(a.time) as i32 >= gap && df != 0 && df <= self.bands
+    }
+
+    fn offer_pairs(&self, top: &mut [Candidate]) {
+        let a = self.peaks[0];
+        for (i, &b) in self.peaks.iter().enumerate().skip(1) {
+            if !self.reaches(b, 2) {
+                continue;
+            }
+            let ab = b.time.wrapping_sub(a.time) as i32;
+            if ab > 33 {
+                break;
+            }
+            let df = b.bin - a.bin;
+            offer(
+                top,
+                Candidate {
+                    rank: f64::from(b.power),
+                    key: (a.bin as u64) << 20 | ((df + 512) as u64) << 10 | ab as u64,
+                    middle: i,
+                    end: 0,
+                },
+            );
+        }
+    }
+
+    fn offer_triplets(&self, middle: usize, top: &mut [Candidate]) {
+        let (a, b) = (self.peaks[0], self.peaks[middle]);
+        let invariant = self.strategy == INVARIANT;
+        if !self.reaches(b, if invariant { 4 } else { 2 }) {
+            return;
+        }
+        for (end, &c) in self.peaks.iter().enumerate().skip(middle + 1) {
+            let Some(key) = triplet_key(a, b, c, self.bands, invariant) else {
+                continue;
+            };
+            let ac = c.time.wrapping_sub(a.time) as i32;
+            let rank = f64::from(b.power) * f64::from(c.power) * f64::from(ac);
+            offer(
+                top,
+                Candidate {
+                    rank,
+                    key,
+                    middle,
+                    end,
+                },
+            );
+        }
+    }
+
     fn consume_anchor(&mut self, emit: &mut Emit<'_>) -> bool {
         let a = self.peaks[0];
         let mut top = [Candidate::default(); MAX_FANOUT];
         let top = &mut top[..self.fanout];
-        let invariant = self.strategy == INVARIANT;
-        let gap = if invariant { 4 } else { 2 };
-        let n = self.peaks.len();
-        for i in 1..n {
-            let b = self.peaks[i];
-            let ab = b.time.wrapping_sub(a.time) as i32;
-            let df = b.bin - a.bin;
-            if ab < gap || df == 0 || df.abs() > self.bands {
-                continue;
-            }
-            if self.strategy == PAIR {
-                if ab > 33 {
-                    break;
-                }
-                let key = (a.bin as u64) << 20 | ((df + 512) as u64) << 10 | ab as u64;
-                offer(
-                    top,
-                    Candidate {
-                        rank: f64::from(b.power),
-                        key,
-                        middle: i,
-                        end: 0,
-                    },
-                );
-                continue;
-            }
-            // Every peak after b (skip(i + 1) has equivalent mutants: earlier
-            // peaks fail the gap test anyway).
-            for (j, c) in self.peaks.iter().enumerate().skip(i).skip(1) {
-                let ac = c.time.wrapping_sub(a.time) as i32;
-                let bc = ac - ab;
-                if bc < gap || b.bin == c.bin || (c.bin - b.bin).abs() > self.bands {
-                    continue;
-                }
-                let key = if invariant {
-                    if (c.bin - a.bin).abs() > self.bands {
-                        continue;
-                    }
-                    let t = Triplet {
-                        a: a.bin,
-                        b: b.bin,
-                        c: c.bin,
-                        middle: ab,
-                        span: ac,
-                    };
-                    match t.encode() {
-                        Some(k) => k,
-                        None => return false,
-                    }
-                } else {
-                    if ab > 33
-                        || bc > 33
-                        || ac > 63
-                        || df.abs() > 255
-                        || (c.bin - b.bin).abs() > 255
-                    {
-                        continue;
-                    }
-                    let f = Fingerprint {
-                        frequency_bin1: a.bin,
-                        frequency_bin2: b.bin,
-                        frequency_bin3: c.bin,
-                        time_index2: ab,
-                        time_index3: ac,
-                        ..Fingerprint::default()
-                    };
-                    // Bit 11 refines linear FFT gaps only.
-                    hash(&f) & !(1 << 11)
-                };
-                let rank = f64::from(b.power) * f64::from(c.power) * f64::from(ac);
-                offer(
-                    top,
-                    Candidate {
-                        rank,
-                        key,
-                        middle: i,
-                        end: j,
-                    },
-                );
-            }
+        if self.strategy == PAIR {
+            self.offer_pairs(top);
+        } else {
+            (1..self.peaks.len()).for_each(|i| self.offer_triplets(i, top));
         }
         for t in top.iter().take_while(|t| t.rank != 0.0) {
             let (b, c) = (self.peaks[t.middle], self.peaks[t.end]);
@@ -621,6 +637,58 @@ fn refine(hits: &[Hit], chosen: &[usize], m: Model, affine: bool) -> Model {
     m
 }
 
+fn consider(v: &[Hit], trial: Model, model: &mut Model, best: &mut Support) {
+    let s = verify(v, trial, None);
+    if s.n > best.n || (s.n == best.n && s.error < best.error) {
+        *best = s;
+        *model = trial;
+    }
+}
+
+fn through_pair(h: &Hit, other: &Hit) -> Option<Model> {
+    let dt = f64::from(other.q) - f64::from(h.q);
+    if too_close(dt) || !similar_pitch(pitch(other), pitch(h)) {
+        return None;
+    }
+    let a = (f64::from(other.r) - f64::from(h.r)) / dt;
+    (0.87..=1.13).contains(&a).then(|| Model {
+        a,
+        b: f64::from(h.r) - a * f64::from(h.q),
+        k: (pitch(h) + pitch(other)) / 2.0,
+    })
+}
+
+fn best_trial(v: &[Hit], nanchors: usize, affine: bool) -> (Model, Support) {
+    let n = v.len();
+    let seeds = n.min(MAX_TRIALS);
+    let mut best = Support::default();
+    let mut m = Model {
+        a: 1.0,
+        b: 0.0,
+        k: 0.0,
+    };
+    for i in 0..seeds {
+        let h = &v[i * n / seeds];
+        let trial = Model {
+            a: 1.0,
+            b: f64::from(h.r) - f64::from(h.q),
+            k: pitch(h),
+        };
+        consider(v, trial, &mut m, &mut best);
+        let other = match i {
+            0 => n - 1,
+            _ => ((i * 97 + seeds / 2) % seeds) * n / seeds,
+        };
+        if let Some(trial) = through_pair(h, &v[other]).filter(|_| affine) {
+            consider(v, trial, &mut m, &mut best);
+        }
+        if best.n == nanchors && best.error == 0.0 {
+            break;
+        }
+    }
+    (m, best)
+}
+
 /// `vote_offsets`: coarse offset votes over a bounded set of slopes.
 fn vote_offsets(v: &[Hit], model: &mut Model, best: &mut Support) {
     #[derive(Clone, Copy, Default)]
@@ -667,11 +735,7 @@ fn vote_offsets(v: &[Hit], model: &mut Model, best: &mut Support) {
         if maximum < 3 {
             continue;
         }
-        let s = verify(v, trial, None);
-        if s.n > best.n || (s.n == best.n && s.error < best.error) {
-            *best = s;
-            *model = trial;
-        }
+        consider(v, trial, model, best);
     }
 }
 
@@ -712,10 +776,34 @@ fn better(a: &AlignmentResult, b: &AlignmentResult) -> bool {
         .is_gt()
 }
 
+#[derive(Clone, Copy, Default)]
+struct HopCount {
+    last: u16,
+    count: u16,
+}
+
+impl HopCount {
+    fn add(&mut self, hop: u16) {
+        if self.count == 0 || self.last != hop {
+            self.last = hop;
+            self.count = self.count.wrapping_add(1);
+        }
+    }
+}
+
 /// `vote_cell`: one of two staggered 32-hop offset cells.
 fn vote_cell(h: &Hit, stagger: u32) -> usize {
     let offset = h.r.wrapping_sub(h.q).wrapping_add(stagger);
     ((h.id.wrapping_mul(2_654_435_761) ^ (offset >> 5).wrapping_mul(2_246_822_519)) >> 14) as usize
+}
+
+struct Search {
+    frame: u32,
+    q: Triplet,
+    first: i32,
+    last: i32,
+    low_band: i32,
+    high_band: i32,
 }
 
 impl Alignment {
@@ -763,20 +851,11 @@ impl Alignment {
     }
 
     fn compact_history(&mut self) {
-        #[derive(Clone, Copy, Default)]
-        struct Cell {
-            last: u16,
-            count: u16,
-        }
-        let mut cells = vec![Cell::default(); 1 << 18];
+        let mut cells = vec![HopCount::default(); 1 << 18];
         for i in 0..self.size {
             let h = *self.hit(i);
             for shift in [0, 16] {
-                let c = &mut cells[vote_cell(&h, shift)];
-                if c.count == 0 || c.last != h.q as u16 {
-                    c.last = h.q as u16;
-                    c.count = c.count.wrapping_add(1);
-                }
+                cells[vote_cell(&h, shift)].add(h.q as u16);
             }
         }
         let mut kept = 0;
@@ -817,69 +896,115 @@ impl Alignment {
             return true;
         }
         self.stats.hits += n as u64;
-        let radius = self.band_radius();
-        for i in 0..n {
-            let item = self.bucket[i];
-            let mut h = Hit {
-                id: item.value as u32,
-                q: frame,
-                r: (item.value >> 32) as u32,
-                query_fingerprint: self.query_fingerprint,
-                reference_key: item.key,
-                ..Hit::default()
+        (0..n).all(|i| self.record(self.bucket[i], frame, q))
+    }
+
+    fn record(&mut self, item: DbHit, frame: u32, q: Option<&Triplet>) -> bool {
+        let mut h = Hit {
+            id: item.value as u32,
+            q: frame,
+            r: (item.value >> 32) as u32,
+            query_fingerprint: self.query_fingerprint,
+            reference_key: item.key,
+            ..Hit::default()
+        };
+        if let Some(q) = q {
+            let Some(r) = Triplet::decode(item.key) else {
+                return false;
             };
-            if let Some(q) = q {
-                let Some(r) = Triplet::decode(item.key) else {
-                    return false;
-                };
-                if (q.a - r.a).abs() > radius
-                    || f64::from((q.span - r.span).abs()) > 0.13 * f64::from(q.span) + 5.0
-                {
-                    continue;
-                }
-                h.k = [(q.a - r.a) as i16, (q.b - r.b) as i16, (q.c - r.c) as i16];
-                h.qm = q.middle as i16;
-                h.rm = r.middle as i16;
-                h.qs = q.span as i16;
-                h.rs = r.span as i16;
-                if self.size == MAX_HITS && u64::from(frame) >= self.compact_after {
-                    self.compact_history();
-                    self.compact_after = u64::from(frame) + 32;
-                }
+            if (q.a - r.a).abs() > self.band_radius()
+                || f64::from((q.span - r.span).abs()) > 0.13 * f64::from(q.span) + 5.0
+            {
+                return true;
             }
-            if self.size == MAX_HITS {
-                self.start = (self.start + 1) % MAX_HITS;
-                self.stats.dropped_hits += 1;
-                self.size -= 1;
+            h.k = [(q.a - r.a) as i16, (q.b - r.b) as i16, (q.c - r.c) as i16];
+            h.qm = q.middle as i16;
+            h.rm = r.middle as i16;
+            h.qs = q.span as i16;
+            h.rs = r.span as i16;
+            if self.size == MAX_HITS && u64::from(frame) >= self.compact_after {
+                self.compact_history();
+                self.compact_after = u64::from(frame) + 32;
             }
-            let at = (self.start + self.size) % MAX_HITS;
-            self.history[at] = h;
-            self.size += 1;
         }
+        if self.size == MAX_HITS {
+            self.start = (self.start + 1) % MAX_HITS;
+            self.stats.dropped_hits += 1;
+            self.size -= 1;
+        }
+        let at = (self.start + self.size) % MAX_HITS;
+        self.history[at] = h;
+        self.size += 1;
         true
     }
 
-    #[allow(clippy::too_many_arguments, reason = "the C function's arguments")]
     fn scan_ratios(
         &mut self,
         db: &mut dyn RangeIndex,
-        frame: u32,
+        s: &Search,
         prefix: u64,
-        first: i32,
-        last: i32,
-        low_band: i32,
-        high_band: i32,
-        q: &Triplet,
+        mut ratios: RangeInclusive<i32>,
     ) -> bool {
-        for ratio in first..=last {
+        ratios.all(|ratio| {
             let cell = prefix | (ratio as u64) << 19;
-            let lo = cell | (low_band as u64) << 10;
-            let hi = cell | (high_band as u64) << 10 | MAX_SPAN as u64;
-            if !self.scan(db, frame, lo, hi, Some(q)) {
+            let lo = cell | (s.low_band as u64) << 10;
+            let hi = cell | (s.high_band as u64) << 10 | MAX_SPAN as u64;
+            self.scan(db, s.frame, lo, hi, Some(&s.q))
+        })
+    }
+
+    fn scan_bounded(&mut self, db: &mut dyn RangeIndex, s: &Search, prefix: u64, r: i32) -> bool {
+        let mut budget = 21 - (s.last - s.first + 1);
+        let bands = s.high_band - s.low_band + 1;
+        let tolerance = (13 * s.q.span) / 100 + 5;
+        let lo = (s.q.span - tolerance).max(1);
+        let hi = (s.q.span + tolerance).min(MAX_SPAN);
+        for ratio in [r, r - 1, r + 1] {
+            if ratio < s.first || ratio > s.last {
+                continue;
+            }
+            let rejected = self.stats.suppressed_ranges;
+            if !self.scan_ratios(db, s, prefix, ratio..=ratio) {
+                return false;
+            }
+            if self.stats.suppressed_ranges == rejected || budget < bands {
+                continue;
+            }
+            budget -= bands;
+            let row = prefix | (ratio as u64) << 19;
+            let scanned = (s.low_band..=s.high_band).all(|band| {
+                let cell = row | (band as u64) << 10;
+                self.scan(db, s.frame, cell | lo as u64, cell | hi as u64, Some(&s.q))
+            });
+            if !scanned {
                 return false;
             }
         }
         true
+    }
+
+    fn scan_neighbours(
+        &mut self,
+        db: &mut dyn RangeIndex,
+        s: &Search,
+        key: u64,
+        adaptive: bool,
+    ) -> bool {
+        let d0 = (key >> 37) as i32;
+        let e0 = ((key >> 26) & 2047) as i32;
+        let mut shapes = (d0 - 1..=d0 + 1)
+            .filter(|d| (1..=1023).contains(d))
+            .flat_map(|d| (e0 - 2..=e0 + 2).map(move |e| (d, e)))
+            .filter(|(d, e)| (2..=2046).contains(e) && (d + e) % 2 != 1);
+        shapes.all(|(d, e)| {
+            let prefix = (d as u64) << 37 | (e as u64) << 26;
+            if self.lookup == Lookup::Broad {
+                let lo = prefix | (s.first as u64) << 19;
+                let hi = prefix | (s.last as u64) << 19 | 0x7ffff;
+                return self.scan(db, s.frame, lo, hi, Some(&s.q));
+            }
+            (adaptive && (d, e) == (d0, e0)) || self.scan_ratios(db, s, prefix, s.first..=s.last)
+        })
     }
 
     /// `olaf_alignment_add_traced`: [`Alignment::add`], remembering
@@ -928,8 +1053,10 @@ impl Alignment {
         let Some(q) = Triplet::decode(key) else {
             return false;
         };
-        let d0 = (key >> 37) as i32;
-        let e0 = ((key >> 26) & 2047) as i32;
+        self.add_triplet(db, key, frame, q)
+    }
+
+    fn add_triplet(&mut self, db: &mut dyn RangeIndex, key: u64, frame: u32, q: Triplet) -> bool {
         let r = ((key >> 19) & 127) as i32;
         let adaptive = matches!(self.lookup, Lookup::Adaptive | Lookup::Bounded);
         let selective = self.lookup == Lookup::RatioWindow || adaptive;
@@ -940,40 +1067,24 @@ impl Alignment {
         } else {
             2
         };
-        let first = (r - dr).max(0);
-        let last = (r + dr).min(64);
         let radius = self.band_radius();
-        let low_band = (q.a - radius).max(0);
-        let high_band = (q.a + radius).min(MAX_BIN);
+        let s = Search {
+            frame,
+            first: (r - dr).max(0),
+            last: (r + dr).min(64),
+            low_band: (q.a - radius).max(0),
+            high_band: (q.a + radius).min(MAX_BIN),
+            q,
+        };
         if selective || self.lookup == Lookup::ExactGeometry {
             let before = self.stats;
             let prefix = (key >> 26) << 26;
-            if self.lookup == Lookup::Bounded {
-                let mut budget = 21 - (last - first + 1);
-                let bands = high_band - low_band + 1;
-                let tolerance = (13 * q.span) / 100 + 5;
-                let lo = (q.span - tolerance).max(1);
-                let hi = (q.span + tolerance).min(MAX_SPAN);
-                for ratio in [r, r - 1, r + 1] {
-                    if ratio < first || ratio > last {
-                        continue;
-                    }
-                    let rejected = self.stats.suppressed_ranges;
-                    if !self.scan_ratios(db, frame, prefix, ratio, ratio, low_band, high_band, &q) {
-                        return false;
-                    }
-                    if self.stats.suppressed_ranges == rejected || budget < bands {
-                        continue;
-                    }
-                    budget -= bands;
-                    for band in low_band..=high_band {
-                        let cell = prefix | (ratio as u64) << 19 | (band as u64) << 10;
-                        if !self.scan(db, frame, cell | lo as u64, cell | hi as u64, Some(&q)) {
-                            return false;
-                        }
-                    }
-                }
-            } else if !self.scan_ratios(db, frame, prefix, first, last, low_band, high_band, &q) {
+            let scanned = if self.lookup == Lookup::Bounded {
+                self.scan_bounded(db, &s, prefix, r)
+            } else {
+                self.scan_ratios(db, &s, prefix, s.first..=s.last)
+            };
+            if !scanned {
                 return false;
             }
             if !adaptive
@@ -983,32 +1094,7 @@ impl Alignment {
                 return true;
             }
         }
-        for d in d0 - 1..=d0 + 1 {
-            if !(1..=1023).contains(&d) {
-                continue;
-            }
-            for e in e0 - 2..=e0 + 2 {
-                if !(2..=2046).contains(&e) || (d + e) % 2 == 1 {
-                    continue;
-                }
-                let prefix = (d as u64) << 37 | (e as u64) << 26;
-                if self.lookup == Lookup::Broad {
-                    let lo = prefix | (first as u64) << 19;
-                    let hi = prefix | (last as u64) << 19 | 0x7ffff;
-                    if !self.scan(db, frame, lo, hi, Some(&q)) {
-                        return false;
-                    }
-                } else {
-                    if adaptive && d == d0 && e == e0 {
-                        continue;
-                    }
-                    if !self.scan_ratios(db, frame, prefix, first, last, low_band, high_band, &q) {
-                        return false;
-                    }
-                }
-            }
-        }
-        true
+        self.scan_neighbours(db, &s, key, adaptive)
     }
 
     /// `fit`: the best model for the sorted votes of one recording.
@@ -1016,48 +1102,7 @@ impl Alignment {
         let n = v.len();
         let nanchors = self.anchors.len();
         let affine = self.strategy == INVARIANT;
-        let mut m = Model {
-            a: 1.0,
-            b: 0.0,
-            k: 0.0,
-        };
-        let mut best = Support::default();
-        let seeds = n.min(MAX_TRIALS);
-        for i in 0..seeds {
-            let h = &v[i * n / seeds];
-            let mut trial = Model {
-                a: 1.0,
-                b: f64::from(h.r) - f64::from(h.q),
-                k: pitch(h),
-            };
-            for j in 0..if affine { 2 } else { 1 } {
-                if j == 1 {
-                    let other = if i == 0 {
-                        &v[n - 1]
-                    } else {
-                        &v[((i * 97 + seeds / 2) % seeds) * n / seeds]
-                    };
-                    let dt = f64::from(other.q) - f64::from(h.q);
-                    if too_close(dt) || !similar_pitch(pitch(other), pitch(h)) {
-                        continue;
-                    }
-                    trial.a = (f64::from(other.r) - f64::from(h.r)) / dt;
-                    if trial.a < 0.87 || trial.a > 1.13 {
-                        continue;
-                    }
-                    trial.b = f64::from(h.r) - trial.a * f64::from(h.q);
-                    trial.k = (pitch(h) + pitch(other)) / 2.0;
-                }
-                let s = verify(v, trial, None);
-                if s.n > best.n || (s.n == best.n && s.error < best.error) {
-                    best = s;
-                    m = trial;
-                }
-            }
-            if best.n == nanchors && best.error == 0.0 {
-                break;
-            }
-        }
+        let (mut m, mut best) = best_trial(v, nanchors, affine);
         if affine && needs_offset_votes(n, best.n, nanchors) {
             vote_offsets(v, &mut m, &mut best);
         }
@@ -1110,7 +1155,7 @@ impl Alignment {
         // C first skips the refit when too few votes or anchors remain. The
         // refit's own count and score (at most anchors / all anchors) reject
         // those cases too, so only the result's count is checked up front.
-        if primary.count < minimum {
+        if self.strategy != INVARIANT || primary.count < minimum {
             return;
         }
         let mut kept = 0;
@@ -1172,30 +1217,19 @@ impl Alignment {
         }
         let mut v = self.sorted_history();
         let mut count = 0;
-        let mut i = 0;
-        while i < v.len() {
-            let mut j = i;
-            while j < v.len() && v[i].id == v[j].id {
-                j += 1;
+        for votes in v.chunk_by_mut(|a, b| a.id == b.id) {
+            let mut r = self.fit(votes);
+            let pos = out[..count]
+                .iter()
+                .rposition(|o| !better(&r, o))
+                .map_or(0, |p| p + 1);
+            if r.count == 0 || pos == cap {
+                continue;
             }
-            let mut r = self.fit(&v[i..j]);
-            if r.count != 0 {
-                let mut pos = count;
-                while pos > 0 && better(&r, &out[pos - 1]) {
-                    pos -= 1;
-                }
-                if pos < cap {
-                    if self.strategy == INVARIANT {
-                        self.check_repeat(&mut v[i..j], &mut r, step, minimum);
-                    }
-                    if count < cap {
-                        count += 1;
-                    }
-                    out.copy_within(pos..count - 1, pos + 1);
-                    out[pos] = r;
-                }
-            }
-            i = j;
+            self.check_repeat(votes, &mut r, step, minimum);
+            count = cap.min(count + 1);
+            out.copy_within(pos..count - 1, pos + 1);
+            out[pos] = r;
         }
         count
     }
@@ -1498,15 +1532,11 @@ mod tests {
     struct Table(Vec<DbHit>);
     impl RangeIndex for Table {
         fn range(&mut self, lo: u64, hi: u64, out: &mut [DbHit]) -> Option<usize> {
-            let mut n = 0;
-            for h in self.0.iter().filter(|h| h.key >= lo && h.key <= hi) {
-                if n == out.len() {
-                    return Some(n + 1);
-                }
-                out[n] = *h;
-                n += 1;
-            }
-            Some(n)
+            let hits = self.0.iter().filter(|h| h.key >= lo && h.key <= hi);
+            let hits: Vec<DbHit> = hits.take(out.len() + 1).copied().collect();
+            let kept = hits.len().min(out.len());
+            out[..kept].copy_from_slice(&hits[..kept]);
+            Some(hits.len())
         }
     }
 
@@ -1538,30 +1568,34 @@ mod tests {
                 ));
             }
         }
-        let keys = |s: f64, k: i32, off: u32| {
-            let mut g = if strategy == INVARIANT {
-                Geometry::invariant(36, 5).unwrap()
-            } else {
-                Geometry::new(strategy, 24).unwrap()
-            };
-            let mut out = Vec::new();
-            let mut last = -1i64;
-            let mut emit = |key: u64, f: u32, _: &[Point]| {
-                out.push((key, f));
-                true
-            };
-            for &(t, b, p) in &peaks {
-                let tt = (t as f64 * s).round() as i64 + i64::from(off);
-                if tt < last {
-                    continue;
-                }
-                last = tt;
-                assert!(g.peak(tt, b + k, p, &mut emit));
-            }
-            assert!(g.flush(&mut emit));
-            out
+        (
+            index(strategy, &peaks, 1.0, 0, offset),
+            index(strategy, &peaks, stretch, shift, 0),
+        )
+    }
+
+    fn index(strategy: i32, peaks: &[(i64, i32, f32)], s: f64, k: i32, off: u32) -> Keys {
+        let mut g = if strategy == INVARIANT {
+            Geometry::invariant(36, 5).unwrap()
+        } else {
+            Geometry::new(strategy, 24).unwrap()
         };
-        (keys(1.0, 0, offset), keys(stretch, shift, 0))
+        let mut out = Vec::new();
+        let mut last = -1i64;
+        let mut emit = |key: u64, f: u32, _: &[Point]| {
+            out.push((key, f));
+            true
+        };
+        for &(t, b, p) in peaks {
+            let tt = (t as f64 * s).round() as i64 + i64::from(off);
+            if tt < last {
+                continue;
+            }
+            last = tt;
+            assert!(g.peak(tt, b + k, p, &mut emit));
+        }
+        assert!(g.flush(&mut emit));
+        out
     }
 
     #[test]
@@ -1575,52 +1609,60 @@ mod tests {
             ] {
                 let (refs, query) = synthetic(strategy, stretch, shift, 1000);
                 let mut db = reference(strategy, &refs, 7);
-                for lookup in [
-                    Lookup::Broad,
-                    Lookup::Adaptive,
-                    Lookup::Bounded,
-                    Lookup::ExactGeometry,
-                    Lookup::RatioWindow,
-                    Lookup::AnchorWindow,
-                ] {
-                    let mut a =
-                        Alignment::new(strategy, if strategy == INVARIANT { 36 } else { 24 }, 5)
-                            .unwrap();
-                    if strategy == INVARIANT {
-                        assert!(a.set_lookup(lookup));
-                    } else {
-                        assert!(!a.set_lookup(lookup));
-                    }
-                    for (i, &(k, f)) in query.iter().enumerate() {
-                        assert!(a.add_traced(&mut db, k, f, i as u32));
-                    }
-                    let mut out = [AlignmentResult::default(); 3];
-                    let n = a.results(&mut out);
-                    assert_eq!(n, 1, "{strategy} {lookup:?}");
-                    let r = out[0];
-                    assert_eq!(r.id, 7);
-                    assert!(r.count > 20, "{strategy} {lookup:?} {r:?}");
-                    assert!(
-                        (r.offset - 1000.0).abs() < 8.0,
-                        "{strategy} {lookup:?} {r:?}"
-                    );
-                    assert!((r.time_factor - 1.0 / stretch).abs() < 0.01, "{r:?}");
-                    if strategy == INVARIANT {
-                        assert!(
-                            (r.pitch_factor - (f64::from(shift) / 36.0).exp2()).abs() < 1e-9,
-                            "{r:?}"
-                        );
-                    }
-                    let mut votes = 0;
-                    a.evidence(&r, &mut |_, _, _| votes += 1);
-                    assert_eq!(votes, r.count, "{strategy} {lookup:?}");
-                    assert!(a.stats().scans > 0 && a.stats().hits > 0);
-                    if strategy != INVARIANT {
-                        break;
-                    }
-                }
+                let lookups = LOOKUPS
+                    .iter()
+                    .take_while(|&&l| l == Lookup::Broad || strategy == INVARIANT);
+                lookups.for_each(|&l| aligns(&mut db, &query, (strategy, stretch, shift), l));
             }
         });
+    }
+
+    const LOOKUPS: [Lookup; 6] = [
+        Lookup::Broad,
+        Lookup::Adaptive,
+        Lookup::Bounded,
+        Lookup::ExactGeometry,
+        Lookup::RatioWindow,
+        Lookup::AnchorWindow,
+    ];
+
+    fn aligns(
+        db: &mut Table,
+        query: &[(u64, u32)],
+        (strategy, stretch, shift): (i32, f64, i32),
+        lookup: Lookup,
+    ) {
+        let mut a =
+            Alignment::new(strategy, if strategy == INVARIANT { 36 } else { 24 }, 5).unwrap();
+        if strategy == INVARIANT {
+            assert!(a.set_lookup(lookup));
+        } else {
+            assert!(!a.set_lookup(lookup));
+        }
+        for (i, &(k, f)) in query.iter().enumerate() {
+            assert!(a.add_traced(db, k, f, i as u32));
+        }
+        let mut out = [AlignmentResult::default(); 3];
+        let n = a.results(&mut out);
+        assert_eq!(n, 1, "{strategy} {lookup:?}");
+        let r = out[0];
+        assert_eq!(r.id, 7);
+        assert!(r.count > 20, "{strategy} {lookup:?} {r:?}");
+        assert!(
+            (r.offset - 1000.0).abs() < 8.0,
+            "{strategy} {lookup:?} {r:?}"
+        );
+        assert!((r.time_factor - 1.0 / stretch).abs() < 0.01, "{r:?}");
+        if strategy == INVARIANT {
+            assert!(
+                (r.pitch_factor - (f64::from(shift) / 36.0).exp2()).abs() < 1e-9,
+                "{r:?}"
+            );
+        }
+        let mut votes = 0;
+        a.evidence(&r, &mut |_, _, _| votes += 1);
+        assert_eq!(votes, r.count, "{strategy} {lookup:?}");
+        assert!(a.stats().scans > 0 && a.stats().hits > 0);
     }
 
     #[test]

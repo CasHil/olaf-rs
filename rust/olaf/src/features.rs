@@ -69,7 +69,7 @@ impl Features {
         Features {
             ep: EpExtractor::new(c),
             fp: FpExtractor::new(c, if query { 4 } else { 2 }),
-            threshold: c.event_point_threshold as usize,
+            threshold: usize::try_from(c.event_point_threshold).unwrap_or(usize::MAX),
             totals: Totals::default(),
             status: Status::NeedInput,
             pending: false,
@@ -127,6 +127,10 @@ impl Features {
         &self.totals
     }
 
+    fn frame(&self) -> i32 {
+        i32::try_from(self.totals.frames).unwrap_or(i32::MAX)
+    }
+
     fn combine(&mut self, frame: i32) {
         self.fp.extract(&mut self.ep.event_points, frame);
         self.totals.fingerprints = self.fp.total_fp_extracted;
@@ -152,11 +156,11 @@ impl Features {
             return self.status;
         }
         while core::mem::take(&mut self.pending) {
-            if self.totals.frames == i32::MAX as usize {
+            let frame = self.frame();
+            if frame == i32::MAX {
                 self.status = Status::Error;
                 return self.status;
             }
-            let frame = self.totals.frames as i32;
             self.totals.frames += 1;
             let previous = self.ep.event_points.len();
             self.ep.extract(frame);
@@ -183,7 +187,7 @@ impl Features {
             return Status::Eof;
         }
         // One last combination at the next input tick.
-        self.combine(self.totals.frames as i32);
+        self.combine(self.frame());
         if self.fp.fingerprints.is_empty() {
             Status::Eof
         } else {

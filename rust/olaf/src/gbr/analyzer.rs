@@ -399,10 +399,7 @@ impl Analyzer {
             let ff = a.scale.bandpass_band_ff(f64::from(gbno));
             let ffsd = a.ff_sd(ff);
             let ff_support = gaussian_support(ffsd, MAX_ERROR * 0.5);
-            while ff + ff_support <= m::ldexp(a.ds.f0, -(oct + 1)) {
-                if oct == total {
-                    return None;
-                }
+            while oct <= total && ff + ff_support <= m::ldexp(a.ds.f0, -(oct + 1)) {
                 oct += 1;
                 a.octaves.push(Octave {
                     zone: 0,
@@ -410,6 +407,9 @@ impl Analyzer {
                     n_bands_above: gbno,
                 });
                 obno = 0;
+            }
+            if oct > total {
+                return None;
             }
             a.bands[gbno as usize] = (oct, obno);
             a.octaves[oct as usize].n_bands += 1;
@@ -444,11 +444,15 @@ impl Analyzer {
             let plan = a.init_plan(s)?;
             a.plans.push(plan);
         }
+        let bands: Vec<(usize, usize)> = a
+            .zones
+            .iter()
+            .enumerate()
+            .flat_map(|(i, zone)| (0..zone.bandparams.len()).map(move |band| (i, band)))
+            .collect();
         for pno in 0..a.plans.len() {
-            for zone in 0..a.zones.len() {
-                for band in 0..a.zones[zone].bandparams.len() {
-                    a.make_band_plan(pno, zone, band)?;
-                }
+            for &(zone, band) in &bands {
+                a.make_band_plan(pno, zone, band)?;
             }
         }
         a.fftsize_max = a.plans.iter().map(|p| p.fftsize).max().unwrap_or(0);

@@ -213,18 +213,18 @@ impl Sink<'_> {
             {
                 continue;
             }
-            if live {
-                // Silence yields no anchors to age the matcher's own state.
-                if expired(frame - i64::from(r.query_stop), step, c.keep_matches_for) {
-                    continue;
-                }
-                if !reports.continuing(&r, step) {
-                    self.deliver(&r, cb, step);
-                }
-                accepted.push(r);
-            } else {
+            if !live {
                 reports.remember(c.max_results, r);
+                continue;
             }
+            // Silence yields no anchors to age the matcher's own state.
+            if expired(frame - i64::from(r.query_stop), step, c.keep_matches_for) {
+                continue;
+            }
+            if !reports.continuing(&r, step) {
+                self.deliver(&r, cb, step);
+            }
+            accepted.push(r);
         }
         if live {
             reports.kept = accepted;
@@ -519,6 +519,10 @@ mod tests {
         });
     }
 
+    fn lcg(x: u64, i: u64) -> u64 {
+        x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(i)
+    }
+
     /// The process CPU clock counts this thread's work in seconds.
     #[test]
     fn cpu_clock_measures_work() {
@@ -526,9 +530,7 @@ mod tests {
             let start = cpu_clock();
             let mut x = 0u64;
             while cpu_clock() - start < 0.05 {
-                for i in 0..10_000u64 {
-                    x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(i);
-                }
+                x = (0..10_000).fold(x, lcg);
             }
             let spent = cpu_clock() - start;
             assert!((0.05..1.0).contains(&spent), "{spent} {x}");

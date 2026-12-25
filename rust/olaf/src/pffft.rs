@@ -87,6 +87,7 @@
 use alloc::{vec, vec::Vec};
 use core::hint::black_box;
 
+use crate::cast::ToF32;
 use crate::math::{cosf, sinf};
 
 pub(crate) type Trig = fn(f32) -> f32;
@@ -104,8 +105,17 @@ mod tables {
 /// register, as in C; elsewhere four floats. Both give the same results,
 /// since every operation is a per-lane IEEE single-precision operation.
 #[cfg(target_arch = "x86_64")]
+#[allow(
+    clippy::inline_always,
+    reason = "every lane operation must inline: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
 mod lanes {
-    use core::arch::x86_64::*;
+    use core::arch::x86_64::{
+        __m128, _mm_add_ps, _mm_and_ps, _mm_cmpeq_ps, _mm_cmpge_ps, _mm_loadu_ps, _mm_move_ss,
+        _mm_movehl_ps, _mm_movelh_ps, _mm_movemask_ps, _mm_mul_ps, _mm_set1_ps, _mm_set_ss,
+        _mm_setzero_ps, _mm_shuffle_ps, _mm_storeu_ps, _mm_sub_ps, _mm_unpackhi_ps,
+        _mm_unpacklo_ps,
+    };
     use core::ops::{Add, Mul, Sub};
 
     #[derive(Clone, Copy, Debug)]
@@ -155,7 +165,6 @@ mod lanes {
             unsafe { (V4(_mm_unpacklo_ps(a.0, b.0)), V4(_mm_unpackhi_ps(a.0, b.0))) }
         }
         /// `UNINTERLEAVE2`: even lanes of `a` then `b`, and odd lanes.
-        #[allow(clippy::inline_always, reason = "every lane operation must inline")]
         #[inline(always)]
         pub fn uninterleave2(a: V4, b: V4) -> (V4, V4) {
             // SAFETY: SSE is part of the x86-64 baseline.
@@ -379,6 +388,10 @@ fn splat<L: Lane>(f: f32) -> L {
 }
 
 /// `VCPLXMUL`: (ar + i ai) × (br + i bi).
+#[allow(
+    clippy::inline_always,
+    reason = "inner loop of the transform: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
 #[inline(always)]
 pub(crate) fn cplx_mul<L: Lane>(ar: &mut L, ai: &mut L, br: L, bi: L) {
     let tmp = *ar * bi;
@@ -389,6 +402,10 @@ pub(crate) fn cplx_mul<L: Lane>(ar: &mut L, ai: &mut L, br: L, bi: L) {
 }
 
 /// `VCPLXMULCONJ`: (ar + i ai) × conj(br + i bi).
+#[allow(
+    clippy::inline_always,
+    reason = "inner loop of the transform: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
 #[inline(always)]
 pub(crate) fn cplx_mul_conj<L: Lane>(ar: &mut L, ai: &mut L, br: L, bi: L) {
     let tmp = *ar * bi;
@@ -450,6 +467,12 @@ pub(crate) fn radf2<L: Lane>(ido: usize, l1: usize, cc: &[L], ch: &mut [L], wa1:
     }
 }
 
+#[allow(
+    clippy::excessive_precision,
+    reason = "the constant of the C source, digit for digit"
+)]
+const MINUS_HSQT2: f32 = -0.707_106_781_186_547_5;
+
 pub(crate) fn radf4<L: Lane>(
     ido: usize,
     l1: usize,
@@ -462,25 +485,23 @@ pub(crate) fn radf4<L: Lane>(
     let need = 4 * l1 * ido;
     assert!(cc.len() >= need && ch.len() >= need);
     assert!(ido < 2 || (wa1.len() >= ido - 1 && wa2.len() >= ido - 1 && wa3.len() >= ido - 1));
-    #[allow(clippy::excessive_precision)]
-    const MINUS_HSQT2: f32 = -0.7071067811865475;
     let l1ido = l1 * ido;
-    let (mut c, mut h) = (0, 0);
-    while c < l1ido {
+    let (mut from, mut to) = (0, 0);
+    while from < l1ido {
         let (a0, a1, a2, a3) = (
-            rd!(cc, c),
-            rd!(cc, c + l1ido),
-            rd!(cc, c + 2 * l1ido),
-            rd!(cc, c + 3 * l1ido),
+            rd!(cc, from),
+            rd!(cc, from + l1ido),
+            rd!(cc, from + 2 * l1ido),
+            rd!(cc, from + 3 * l1ido),
         );
         let tr1 = a1 + a3;
         let tr2 = a0 + a2;
-        wr!(ch, h + 2 * ido - 1, a0 - a2);
-        wr!(ch, h + 2 * ido, a3 - a1);
-        wr!(ch, h, tr1 + tr2);
-        wr!(ch, h + 4 * ido - 1, tr2 - tr1);
-        c += ido;
-        h += 4 * ido;
+        wr!(ch, to + 2 * ido - 1, a0 - a2);
+        wr!(ch, to + 2 * ido, a3 - a1);
+        wr!(ch, to, tr1 + tr2);
+        wr!(ch, to + 4 * ido - 1, tr2 - tr1);
+        from += ido;
+        to += 4 * ido;
     }
     if ido < 2 {
         return;
@@ -544,13 +565,13 @@ pub(crate) fn radf4<L: Lane>(
             rd!(cc, ido - 1 + k + l1ido),
             rd!(cc, ido - 1 + k + 3 * l1ido),
         );
-        let (c, d) = (rd!(cc, ido - 1 + k), rd!(cc, ido - 1 + k + 2 * l1ido));
+        let (first, third) = (rd!(cc, ido - 1 + k), rd!(cc, ido - 1 + k + 2 * l1ido));
         let ti1 = splat::<L>(MINUS_HSQT2) * (a + b);
         let tr1 = splat::<L>(MINUS_HSQT2) * (b - a);
-        wr!(ch, ido - 1 + 4 * k, tr1 + c);
-        wr!(ch, ido - 1 + 4 * k + 2 * ido, c - tr1);
-        wr!(ch, 4 * k + ido, ti1 - d);
-        wr!(ch, 4 * k + 3 * ido, ti1 + d);
+        wr!(ch, ido - 1 + 4 * k, tr1 + first);
+        wr!(ch, ido - 1 + 4 * k + 2 * ido, first - tr1);
+        wr!(ch, 4 * k + ido, ti1 - third);
+        wr!(ch, 4 * k + 3 * ido, ti1 + third);
         k += ido;
     }
 }
@@ -577,7 +598,7 @@ pub(crate) fn decompose(n: usize) -> Vec<usize> {
 pub(crate) fn rffti1(n: usize, factors: &[usize], cosf: Trig, sinf: Trig) -> Vec<f32> {
     let mut wa = vec![0f32; n];
     let pi = black_box(core::f32::consts::PI);
-    let argh = (2.0 * pi) / n as f32;
+    let argh = (2.0 * pi) / n.to_f32();
     let mut is = 0;
     let mut l1 = 1;
     for &ip in &factors[..factors.len().saturating_sub(1)] {
@@ -586,14 +607,14 @@ pub(crate) fn rffti1(n: usize, factors: &[usize], cosf: Trig, sinf: Trig) -> Vec
         let mut ld = 0;
         for _ in 1..ip {
             ld += l1;
-            let argld = ld as f32 * argh;
+            let argld = ld.to_f32() * argh;
             let (mut i, mut fi) = (is, 0);
             let mut ii = 3;
             while ii <= ido {
                 i += 2;
                 fi += 1;
-                wa[i - 2] = cosf(black_box(fi as f32 * argld));
-                wa[i - 1] = sinf(black_box(fi as f32 * argld));
+                wa[i - 2] = cosf(black_box(fi.to_f32() * argld));
+                wa[i - 1] = sinf(black_box(fi.to_f32() * argld));
                 ii += 2;
             }
             is += ido;
@@ -678,7 +699,7 @@ impl Pffft {
         for k in 0..ncvec {
             let (i, j) = (k / 4, k % 4);
             for m in 0..3 {
-                let a = (((-2.0 * pi) * (m + 1) as f32) * k as f32) / n as f32;
+                let a = (((-2.0 * pi) * (m + 1).to_f32()) * k.to_f32()) / n.to_f32();
                 ef[(2 * (i * 3 + m)) * 4 + j] = cosf(black_box(a));
                 ef[(2 * (i * 3 + m) + 1) * 4 + j] = sinf(black_box(a));
             }
@@ -756,6 +777,10 @@ impl Pffft {
     }
 }
 
+#[allow(
+    clippy::inline_always,
+    reason = "inner loop of the transform: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
 #[inline(always)]
 fn real_finalize_4x4(in0: V4, in1: V4, input: &[V4], e: &[V4], out: &mut [V4]) {
     let (mut r0, mut i0) = (in0, in1);
@@ -913,31 +938,39 @@ mod tests {
         });
     }
 
+    fn to_f64(i: usize) -> f64 {
+        f64::from(u32::try_from(i).unwrap())
+    }
+
+    fn assert_bin(input: &[f32], out: &[f32], k: usize) {
+        let (mut re, mut im) = (0f64, 0f64);
+        for (t, &x) in input.iter().enumerate() {
+            let a = -2.0 * std::f64::consts::PI * to_f64(k * t) / to_f64(input.len());
+            re += f64::from(x) * a.cos();
+            im += f64::from(x) * a.sin();
+        }
+        let (gr, gi) = if k == 0 {
+            (f64::from(out[0]), 0.0)
+        } else {
+            (f64::from(out[2 * k]), f64::from(out[2 * k + 1]))
+        };
+        assert!(
+            (gr - re).abs() < 1e-2 && (gi - im).abs() < 1e-2,
+            "bin {k}: {gr},{gi} vs {re},{im}"
+        );
+    }
+
     #[test]
     fn matches_a_naive_dft() {
         crate::test_util::time_limited(|| {
             let n = 1024;
             let input: Vec<f32> = (0..n)
-                .map(|i| ((i * 37 % 101) as f32 / 50.0 - 1.0) * (i as f32 * 0.01).sin())
+                .map(|i| ((i * 37 % 101).to_f32() / 50.0 - 1.0) * (i.to_f32() * 0.01).sin())
                 .collect();
             let mut out = vec![0f32; n];
             Pffft::new(n).unwrap().forward(&input, &mut out);
             for k in [0usize, 1, 7, 100, 511] {
-                let (mut re, mut im) = (0f64, 0f64);
-                for (t, &x) in input.iter().enumerate() {
-                    let a = -2.0 * std::f64::consts::PI * (k * t) as f64 / n as f64;
-                    re += x as f64 * a.cos();
-                    im += x as f64 * a.sin();
-                }
-                let (gr, gi) = if k == 0 {
-                    (out[0] as f64, 0.0)
-                } else {
-                    (out[2 * k] as f64, out[2 * k + 1] as f64)
-                };
-                assert!(
-                    (gr - re).abs() < 1e-2 && (gi - im).abs() < 1e-2,
-                    "bin {k}: {gr},{gi} vs {re},{im}"
-                );
+                assert_bin(&input, &out, k);
             }
         });
     }

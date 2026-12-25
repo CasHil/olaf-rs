@@ -273,9 +273,7 @@ mod tests {
             let (mut frames, mut most) = (0, 0);
             for _ in 0..300 {
                 assert!(g.feed(&chunk));
-                while g.next().is_some() {
-                    frames += 1;
-                }
+                frames += core::iter::from_fn(|| g.next().map(|_| ())).count();
                 most = most.max(g.buf.len() as i64);
             }
             g.flush();

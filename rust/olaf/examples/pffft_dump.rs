@@ -26,6 +26,12 @@ fn next(s: &mut u32) -> f32 {
     f32::from_bits(0x3f00_0000 | (*s >> 9)) - 0.75
 }
 
+fn hash(v: &[f32]) -> u64 {
+    v.iter().fold(1_469_598_103_934_665_603, |h, x| {
+        (h ^ u64::from(x.to_bits())).wrapping_mul(1_099_511_628_211)
+    })
+}
+
 fn main() {
     let scalar = std::env::args().nth(1).as_deref() == Some("scalar");
     for complex in [false, true] {
@@ -49,11 +55,6 @@ fn main() {
             let mut back = vec![0.0; floats];
             p.transform_ordered(&input, &mut out, Direction::Forward);
             p.transform_ordered(&out, &mut back, Direction::Backward);
-            let hash = |v: &[f32]| {
-                v.iter().fold(1_469_598_103_934_665_603u64, |h, x| {
-                    (h ^ u64::from(x.to_bits())).wrapping_mul(1_099_511_628_211)
-                })
-            };
             println!(
                 "{} {n} {:016x} {:016x}",
                 if complex { "complex" } else { "real" },

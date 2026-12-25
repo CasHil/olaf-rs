@@ -38,6 +38,10 @@ pub struct Reader {
 impl Reader {
     /// Opens `source`, or standard input for `None`. On failure prints the C
     /// message and returns the OS error.
+    ///
+    /// # Errors
+    ///
+    /// When `source` can't be opened.
     pub fn new(hop: usize, source: Option<&str>) -> io::Result<Reader> {
         let input: Box<dyn Read> = match source {
             None => Box::new(BufReader::with_capacity(1 << 16, io::stdin())),
@@ -98,7 +102,7 @@ impl Reader {
                     break;
                 }
                 Ok(n) => got += n,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
                 Err(_) => {
                     crate::ceprintln!("Error while reading audio file");
                     self.end_of_file_reached = true;
@@ -116,11 +120,13 @@ impl Reader {
     }
 
     /// Whether a read failed.
+    #[must_use]
     pub fn failed(&self) -> bool {
         self.failed
     }
 
     /// Samples read so far.
+    #[must_use]
     pub fn total_samples_read(&self) -> usize {
         self.total_samples_read
     }

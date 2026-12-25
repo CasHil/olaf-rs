@@ -905,16 +905,18 @@ mod tests {
     /// A slow DFT in double precision. Real input: `x` holds n reals; complex
     /// input: n interleaved pairs. Returns n complex values.
     fn dft(x: &[f32], n: usize, complex: bool, sign: f64) -> Vec<(f64, f64)> {
+        let samples: Vec<(f64, f64)> = if complex {
+            x.chunks_exact(2)
+                .map(|c| (f64::from(c[0]), f64::from(c[1])))
+                .collect()
+        } else {
+            x.iter().map(|&re| (f64::from(re), 0.0)).collect()
+        };
         (0..n)
             .map(|k| {
                 let (mut re, mut im) = (0.0, 0.0);
-                for t in 0..n {
+                for (t, (xr, xi)) in samples.iter().enumerate() {
                     let a = sign * 2.0 * core::f64::consts::PI * (k * t % n) as f64 / n as f64;
-                    let (xr, xi) = if complex {
-                        (f64::from(x[2 * t]), f64::from(x[2 * t + 1]))
-                    } else {
-                        (f64::from(x[t]), 0.0)
-                    };
                     re += xr * a.cos() - xi * a.sin();
                     im += xr * a.sin() + xi * a.cos();
                 }
