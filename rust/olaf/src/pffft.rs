@@ -101,6 +101,12 @@ mod tables {
     include!("pffft_tables.rs");
 }
 
+#[cfg(any(lean_engine, test))]
+pub(crate) fn tables_1024() -> (Vec<f32>, Vec<f32>) {
+    let floats = |t: &[u32]| t.iter().map(|&b| f32::from_bits(b)).collect();
+    (floats(&tables::TWIDDLE_1024), floats(&tables::E_1024))
+}
+
 /// Four lanes, the `v4sf` of PFFFT's SSE path. On x86-64 it is an SSE
 /// register, as in C; elsewhere four floats. Both give the same results,
 /// since every operation is a per-lane IEEE single-precision operation.
