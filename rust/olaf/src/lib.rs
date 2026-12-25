@@ -66,6 +66,8 @@ pub mod mem;
 pub mod meta;
 pub mod packed;
 pub mod pffft;
+#[cfg(any(soft_engine, test))]
+mod soft_float;
 pub mod spectral;
 pub mod window;
 pub mod zig_sort;

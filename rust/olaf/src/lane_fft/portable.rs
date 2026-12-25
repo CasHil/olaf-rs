@@ -17,14 +17,14 @@
 //
 // Derived from PFFFT, Copyright (c) 2013 Julien Pommier, and FFTPACK; their license is in ../lane_fft.rs.
 
-use super::{square, Complex, Lane, PassTable, Quarters, Real, BINS, HALF_SQRT_2, WINDOW};
+use super::{real, square, Complex, Lane, PassTable, Quarters, Real, BINS, HALF_SQRT_2, WINDOW};
 
 pub fn first_two_passes(samples: Quarters, lane: usize, table: &PassTable<1>, out: &mut Lane) {
     let w = table.twiddles[0];
     for ((k, out), window) in out.chunks_exact_mut(16).enumerate().zip(&WINDOW[lane]) {
         let input = |t: usize| {
             real_butterfly(core::array::from_fn(|m| {
-                samples[m][lane + 4 * k + 64 * t] * window[t][m]
+                real(samples[m][lane + 4 * k + 64 * t]) * real(window[t][m])
             }))
         };
         let quarters = [input(0), input(1), input(2), input(3)];
@@ -119,8 +119,8 @@ fn real_butterfly(a: [Real; 4]) -> [Real; 4] {
 
 #[inline]
 fn last_butterfly(a: [Real; 4]) -> [Real; 4] {
-    let ti = -HALF_SQRT_2 * (a[1] + a[3]);
-    let tr = -HALF_SQRT_2 * (a[3] - a[1]);
+    let ti = real(-HALF_SQRT_2) * (a[1] + a[3]);
+    let tr = real(-HALF_SQRT_2) * (a[3] - a[1]);
     [tr + a[0], ti - a[2], a[0] - tr, ti + a[2]]
 }
 

@@ -83,7 +83,19 @@ const LANE: usize = 256;
 const QUARTER: usize = 256;
 const HALF_SQRT_2: f32 = core::f32::consts::FRAC_1_SQRT_2;
 
+#[cfg(soft_engine)]
+type Real = crate::soft_float::SoftF32;
+#[cfg(not(soft_engine))]
 type Real = f32;
+
+#[allow(
+    clippy::useless_conversion,
+    reason = "Real is f32 on chips with a float unit"
+)]
+#[inline]
+fn real(value: f32) -> Real {
+    Real::from(value)
+}
 
 type Lane = [Real; LANE];
 pub type Quarters<'a> = [&'a [f32; QUARTER]; 4];
@@ -124,11 +136,11 @@ pub struct LaneFft {
 
 fn pass_table<const N: usize>(table: &[f32], ido: usize) -> PassTable<N> {
     PassTable {
-        minus_half_root: -HALF_SQRT_2,
+        minus_half_root: real(-HALF_SQRT_2),
         twiddles: core::array::from_fn(|i| {
             core::array::from_fn(|m| Complex {
-                re: table[m * ido + 2 * i],
-                im: table[m * ido + 2 * i + 1],
+                re: real(table[m * ido + 2 * i]),
+                im: real(table[m * ido + 2 * i + 1]),
             })
         }),
     }
@@ -140,8 +152,8 @@ impl LaneFft {
         let combine = (0..LANE / 2)
             .map(|c| {
                 core::array::from_fn(|m| Complex {
-                    re: e[(c / 4 * 6 + 2 * m) * 4 + c % 4],
-                    im: e[(c / 4 * 6 + 2 * m + 1) * 4 + c % 4],
+                    re: real(e[(c / 4 * 6 + 2 * m) * 4 + c % 4]),
+                    im: real(e[(c / 4 * 6 + 2 * m + 1) * 4 + c % 4]),
                 })
             })
             .collect();
@@ -150,8 +162,8 @@ impl LaneFft {
             second: pass_table(&twiddle[192..], 16),
             third: pass_table(&twiddle, 64),
             combine,
-            lanes: Box::new([[0.0; LANE]; 4]),
-            scratch: Box::new([0.0; LANE]),
+            lanes: Box::new([[real(0.0); LANE]; 4]),
+            scratch: Box::new([real(0.0); LANE]),
         }
     }
 
@@ -169,8 +181,12 @@ impl LaneFft {
 }
 
 #[inline]
+#[allow(
+    clippy::useless_conversion,
+    reason = "Real is f32 on chips with a float unit"
+)]
 fn square(re: Real, im: Real) -> f32 {
-    re * re + im * im
+    f32::from(re * re + im * im)
 }
 
 fn combine_edges(lanes: &[Lane; 4], power: &mut [f32; BINS]) {
@@ -179,7 +195,7 @@ fn combine_edges(lanes: &[Lane; 4], power: &mut [f32; BINS]) {
     let (even, odd) = (first(0) + first(2), first(1) + first(3));
     power[0] = square(even + odd, even - odd);
     power[256] = square(first(0) - first(2), first(3) - first(1));
-    let half = HALF_SQRT_2;
+    let half = real(HALF_SQRT_2);
     let (difference, sum) = (half * (last(1) - last(3)), half * (last(1) + last(3)));
     power[128] = square(last(0) + difference, -last(2) - sum);
     power[384] = square(last(0) - difference, last(2) - sum);

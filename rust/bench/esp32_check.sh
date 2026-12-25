@@ -4,7 +4,7 @@
 #   rust/bench/esp32_check.sh [features]
 #
 # The features pick the engine: `lean` (the default) is the one the ESP32 runs,
-# `""` the desktop's.
+# `lean,soft` the ESP32-C3's, `""` the desktop's.
 #
 # rust/esp32/host/sketch_host.c is the sketch's audio path (setup, block
 # processing, the sample loop with its gain) compiled for the host, reading

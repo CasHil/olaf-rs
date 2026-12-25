@@ -13,6 +13,8 @@ default = ["std", "lmdb"]
 std = ["dep:libc"]
 # The microcontrollers' engine (see build.rs) on any computer, to test it.
 lean = []
+# As `lean`, with the float arithmetic of chips without a float unit.
+soft = ["lean"]
 # The LMDB index (vendored C, built by build.rs), as the desktop builds use.
 lmdb = ["std", "dep:cc"]
 
