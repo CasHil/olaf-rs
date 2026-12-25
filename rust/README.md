@@ -214,7 +214,7 @@ request that touches `rust/`, on the Rust version pinned in
   C binary, byte for byte. Needs `ffmpeg`.
 - `cargo deny check` (`deny.toml`): known vulnerabilities, licences, sources.
   Dependencies may use any permissive licence that combines with the AGPL
-  (MIT, Apache-2.0, BSD, ISC, Zlib, OpenSSL, Unicode and similar), as
+  (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode and similar), as
   upstream Olaf's own vendored code does. Copyleft licences need a check first.
 - Once a week, not on pull requests: `cargo mutants --in-diff` on the lines
   changed since the last weekly run that passed
