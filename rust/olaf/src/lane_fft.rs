@@ -70,7 +70,8 @@
 // This file is largerly based on the original FFTPACK implementation, modified in
 // order to take advantage of SIMD instructions of modern CPUs.
 
-#[path = "lane_fft/portable.rs"]
+#[cfg_attr(target_arch = "xtensa", path = "lane_fft/esp32.rs")]
+#[cfg_attr(not(target_arch = "xtensa"), path = "lane_fft/portable.rs")]
 mod kernels;
 
 use crate::ep_extractor::BINS;
