@@ -3,10 +3,8 @@
   "sha": "0fcdca2857dcb70c2aa010843f7660c57b17b40c",
   "baseSha": "cc8914c2a673ea266e9fce510e76dd94a36609ac",
   "preview": null,
-  "problems": [
-    "No \"## Criteria\" section in the description. Add one, or write \"None: <why nothing a visitor sees changes>\" under it when nothing a visitor sees changes."
-  ],
-  "none": null,
+  "problems": [],
+  "none": "only the comparison itself gets a new version, the demo stays the same.",
   "criteria": [],
   "pages": [
     {
