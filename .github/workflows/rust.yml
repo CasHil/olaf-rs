@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -129,7 +129,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install && rustup target add thumbv7em-none-eabihf riscv32imc-unknown-none-elf
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -176,11 +176,9 @@ jobs:
         working-directory: .
         run: git submodule update --init --depth 1 targets/cli/vendored/ffmpeg/upstream
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust/cli
       - name: Zig, whose clang builds FFmpeg as upstream's build does
         run: pip install ziglang==0.17.1 && echo "OLAF_ZIG=python3 -m ziglang" >> "$GITHUB_ENV"
+      - uses: ./rust/ci/cli-cache
       - name: Format the Rust files this change touches
         run: |
           base=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
@@ -211,9 +209,7 @@ jobs:
           version: '0.17.1'
       - run: rustup toolchain install
         working-directory: rust/cli
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust/cli
+      - uses: ./rust/ci/cli-cache
       - name: Build the Rust CLI
         working-directory: rust/cli
         run: cargo build --release --locked
@@ -226,7 +222,7 @@ jobs:
           path: ${{ runner.temp }}/zig-packages
           key: zig-packages-${{ hashFiles('build.zig.zon') }}
       - name: ffmpeg for the live UI test
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+        run: rust/ci/install_ffmpeg.sh
       - name: Upstream's tests against the Rust CLI
         env:
           # A fixed scratch path, so Zig's cache (kept by setup-zig) hits.
@@ -300,9 +296,7 @@ jobs:
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-zigbuild@0.25.0
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust/cli
+      - uses: ./rust/ci/cli-cache
       - name: Build olaf.com
         run: rust/ape/build.sh out
       # Upstream's olaf.com only depends on upstream's sources and Zig, so it
@@ -433,7 +427,7 @@ jobs:
         working-directory: rust/wasm
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install  # the version and target pinned in rust-toolchain.toml
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -467,7 +461,7 @@ jobs:
         working-directory: rust/wasm-next
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install  # the version and target pinned in rust-toolchain.toml
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -493,7 +487,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
       - run: rustup target add wasm32-wasip1
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -523,7 +517,7 @@ jobs:
         working-directory: rust/wasm-inspector
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install  # the version and target pinned in rust-toolchain.toml
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -576,7 +570,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: ../ci/install_ffmpeg.sh
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
