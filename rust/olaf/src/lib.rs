@@ -38,6 +38,7 @@ extern crate alloc;
 #[macro_use]
 pub mod diag;
 
+mod block_spectrum;
 pub(crate) mod cast;
 pub mod cfmt;
 pub mod config;
@@ -51,7 +52,6 @@ pub mod gbr;
 pub mod geometry;
 pub mod hash_table;
 pub mod index;
-#[cfg(any(lean_engine, test))]
 mod lean_kernels;
 #[cfg(any(lean_engine, test))]
 mod lean_peaks;

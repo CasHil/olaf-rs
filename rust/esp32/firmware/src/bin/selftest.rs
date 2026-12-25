@@ -33,7 +33,7 @@ use esp_hal::main;
 use esp_println::{print, println};
 
 use olaf::config::Config;
-use olaf::listener::{i16_sample, Listener};
+use olaf::listener::Listener;
 use olaf::matcher::Match;
 #[cfg(not(feature = "packed"))]
 use olaf::mem::{reference, MemDb};
@@ -46,7 +46,10 @@ esp_bootloader_esp_idf::esp_app_desc!();
 #[cfg(feature = "packed")]
 static INDEX: &[u8] = include_bytes!(env!("OLAF_FP_REF_PACK"));
 
-static AUDIO: &[u8] = include_bytes!(env!("OLAF_SELFTEST_AUDIO"));
+#[repr(align(4))]
+struct Aligned<T: ?Sized>(T);
+
+static AUDIO: &Aligned<[u8]> = &Aligned(*include_bytes!(env!("OLAF_SELFTEST_AUDIO")));
 
 fn on_result(m: &Match<'_>) {
     print!("{}, {:.2}, {:.2}, ", m.match_count, m.query_start, m.query_stop);
@@ -74,13 +77,10 @@ fn main() -> ! {
     let config = db.settings().config();
     let config: &'static Config = alloc::boxed::Box::leak(alloc::boxed::Box::new(config));
     let mut listener = Listener::new(config, db, on_result).expect("settings");
-    let mut samples = [0f32; 32];
-    for chunk in AUDIO.chunks(64) {
-        let n = chunk.len() / 2;
-        for (s, b) in samples[..n].iter_mut().zip(chunk.chunks_exact(2)) {
-            *s = i16_sample(i16::from_le_bytes([b[0], b[1]]), 40);
-        }
-        listener.push(&samples[..n]);
+    // SAFETY: any two bytes are a valid i16; both chips are little-endian, as the audio.
+    let (_, samples, _) = unsafe { AUDIO.0.align_to::<i16>() };
+    for chunk in samples.chunks(32) {
+        listener.push_i16(chunk, 40);
         if listener.failed() {
             break;
         }

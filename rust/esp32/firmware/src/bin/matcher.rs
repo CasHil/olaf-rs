@@ -49,7 +49,7 @@ use esp_hal::time::{Duration, Instant, Rate};
 use esp_println::{print, println};
 
 use olaf::config::Config;
-use olaf::listener::{i16_sample, Listener};
+use olaf::listener::Listener;
 use olaf::matcher::Match;
 #[cfg(not(feature = "packed"))]
 use olaf::mem::{reference, MemDb};
@@ -176,8 +176,7 @@ fn main() -> ! {
         .build();
     let mut transfer = rx.read(dma_rx_stream_buffer!(8 * READ_BYTES * 8, 512)).expect("I2S read");
 
-    let mut bytes = [0u8; READ_BYTES];
-    let mut samples = [0f32; READ_BYTES / 2];
+    let mut samples = [0i16; READ_BYTES / 2];
     let mut next_toggle = Instant::now();
     loop {
         if BLINK.load(core::sync::atomic::Ordering::Relaxed) && Instant::now() >= next_toggle {
@@ -191,11 +190,9 @@ fn main() -> ! {
         if available == 0 {
             continue;
         }
+        // SAFETY: any two bytes are a valid i16; both chips are little-endian, as the microphone.
+        let (_, bytes, _) = unsafe { samples.align_to_mut::<u8>() };
         transfer.pop(&mut bytes[..available]);
-        let n = available / 2;
-        for (s, b) in samples[..n].iter_mut().zip(bytes.chunks_exact(2)) {
-            *s = i16_sample(i16::from_le_bytes([b[0], b[1]]), GAIN);
-        }
-        listener.push(&samples[..n]);
+        listener.push_i16(&samples[..available / 2], GAIN);
     }
 }

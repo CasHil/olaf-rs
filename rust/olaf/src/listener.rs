@@ -27,17 +27,12 @@
 //! This module has no platform code: the firmware reads the microphone and
 //! reacts to matches; [`Listener`] does the rest. It works without `std`.
 
-use alloc::{vec, vec::Vec};
-
+use crate::block_spectrum::{BlockSpectrum, PlainBlock, Sample, BLOCK};
 use crate::config::Config;
 use crate::ep_extractor::{EventPoint, BINS};
 use crate::features::{Features, Status, Totals};
 use crate::index::Index;
 use crate::matcher::{Match, Matcher};
-use crate::pffft::Pffft;
-use crate::window::HAMMING_1024;
-
-const BLOCK: usize = 1024;
 
 /// Converts one microphone sample as the sketch does: amplify with integer
 /// wrap-around to 16 bits, then scale to `[-1, 1)`.
@@ -68,16 +63,10 @@ pub struct Block<'b> {
 /// and `loop`).
 pub struct Listener<'a, I: Index, F: FnMut(&Match<'_>)> {
     config: &'a Config,
-    block: Vec<f32>,
-    index: usize,
-    fft: Pffft,
-    fft_in: Vec<f32>,
-    fft_out: Vec<f32>,
-    power: [f32; BINS],
+    front: PlainBlock,
     features: Features,
     matcher: Matcher<'a, F>,
     db: I,
-    hop: usize,
     failed: bool,
     blocks: usize,
 }
@@ -95,16 +84,10 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
         }
         Some(Listener {
             config,
-            block: vec![0.0; BLOCK],
-            index: BLOCK - hop,
-            fft: Pffft::new(BLOCK)?,
-            fft_in: vec![0.0; BLOCK],
-            fft_out: vec![0.0; BLOCK],
-            power: [0.0; BINS],
+            front: PlainBlock::new(hop)?,
             features: Features::new(config, true),
             matcher: Matcher::new(config, on_result),
             db,
-            hop,
             failed: false,
             blocks: 0,
         })
@@ -144,44 +127,43 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
     /// Adds samples like [`Self::push`] and shows every processed block to
     /// `on_block`, after its peaks are found and before it is matched (the
     /// order of `olaf_wasm.c`).
-    pub fn push_observed(&mut self, samples: &[f32], mut on_block: impl FnMut(&Block<'_>)) {
-        let hop = self.hop;
+    pub fn push_observed(&mut self, samples: &[f32], on_block: impl FnMut(&Block<'_>)) {
+        self.push_samples(samples, (), on_block);
+    }
+
+    /// Adds microphone samples, amplified as [`i16_sample`] does. Skips the
+    /// caller's own buffer of floats.
+    pub fn push_i16(&mut self, samples: &[i16], gain: u16) {
+        self.push_samples(samples, gain, |_| {});
+    }
+
+    fn push_samples<S: Sample>(
+        &mut self,
+        samples: &[S],
+        gain: S::Gain,
+        mut on_block: impl FnMut(&Block<'_>),
+    ) {
         let mut rest = samples;
         while !rest.is_empty() && !self.failed {
-            let room = &mut self.block[self.index..];
-            let take = rest.len().min(room.len());
-            room[..take].copy_from_slice(&rest[..take]);
-            self.index += take;
-            rest = &rest[take..];
-            if self.index == BLOCK {
+            let taken = self.front.fill(rest, gain);
+            rest = &rest[taken..];
+            if self.front.is_full() {
                 self.process_block(&mut on_block);
-                self.block.copy_within(hop.., 0);
-                self.index = BLOCK - hop;
+                self.front.advance();
             }
         }
     }
 
     fn process_block(&mut self, on_block: &mut impl FnMut(&Block<'_>)) {
-        for ((x, &s), &w) in self
-            .fft_in
-            .iter_mut()
-            .zip(&self.block)
-            .zip(HAMMING_1024.iter())
-        {
-            *x = s * w;
-        }
-        self.fft.forward(&self.fft_in, &mut self.fft_out);
-        for (p, c) in self.power.iter_mut().zip(self.fft_out.chunks_exact(2)) {
-            *p = c[0] * c[0] + c[1] * c[1];
-        }
+        let power = self.features.spectrum_mut();
+        self.front.power(power);
         if self.config.sqrt_magnitude {
-            for p in &mut self.power {
+            for p in power {
                 #[expect(clippy::cast_possible_truncation, reason = "C's (float) sqrt(power)")]
                 let root = crate::math::sqrt(f64::from(*p)) as f32;
                 *p = root;
             }
         }
-        self.features.push(&self.power);
         let mut status = self.features.next();
         on_block(&Block {
             index: self.blocks,
@@ -217,6 +199,7 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
 mod tests {
     use super::*;
     use crate::mem::{MemDb, Reference};
+    use alloc::{vec, vec::Vec};
 
     fn listener(config: &Config) -> Listener<'_, MemDb<'static>, impl FnMut(&Match<'_>)> {
         let reference = Reference {
@@ -269,7 +252,7 @@ mod tests {
                 spectra.push(*b.magnitudes);
                 peaks.extend_from_slice(b.peaks);
             });
-            assert_eq!(spectra.last(), Some(&l.power));
+            assert_eq!(spectra.last(), Some(l.features.magnitudes()));
             assert!(peaks.len() > 20, "{} peaks", peaks.len());
             assert_eq!(peaks.len(), l.totals().peaks);
             // A peak is its spectrum's value, at the filter's centre block.
@@ -337,11 +320,11 @@ mod tests {
                 .collect();
             let mut power = listener(&config);
             power.push(&samples);
-            let p = power.power;
+            let p = *power.features.magnitudes();
             config.sqrt_magnitude = true;
             let mut amplitude = listener(&config);
             amplitude.push(&samples);
-            for (a, p) in amplitude.power.iter().zip(&p) {
+            for (a, p) in amplitude.features.magnitudes().iter().zip(&p) {
                 assert_eq!(a.to_bits(), (f64::from(*p).sqrt() as f32).to_bits());
             }
             assert!(p.iter().any(|&v| v > 1.0));
