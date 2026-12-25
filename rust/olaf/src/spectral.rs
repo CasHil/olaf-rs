@@ -36,6 +36,16 @@ enum Stage {
     Finished,
 }
 
+#[allow(
+    clippy::inline_always,
+    reason = "AVX2 only reaches it when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
+#[inline(always)]
+fn power_of_four_bins(a: V4, b: V4) -> V4 {
+    let (re, im) = V4::uninterleave2(a, b);
+    re * re + im * im
+}
+
 /// Per-stream analysis state.
 pub struct Spectral {
     hop: usize,
@@ -47,8 +57,8 @@ pub struct Spectral {
     /// on every hop.
     history: Vec<f32>,
     start: usize,
-    input: Vec<f32>,
-    output: Vec<f32>,
+    scalar_input: Vec<f32>,
+    scalar_output: Vec<f32>,
     power: [f32; FFT_SIZE / 2],
     pending: Vec<f32>,
     offset: usize,
@@ -65,6 +75,7 @@ impl Spectral {
             return None;
         }
         let fft = Pffft::new(FFT_SIZE)?;
+        let scalar_len = if fft.is_scalar() { FFT_SIZE } else { 0 };
         Some(Spectral {
             hop,
             amplitude: sqrt_magnitude,
@@ -72,8 +83,8 @@ impl Spectral {
             fft,
             history: vec![0.0; 2 * FFT_SIZE],
             start: 0,
-            input: vec![0.0; FFT_SIZE],
-            output: vec![0.0; FFT_SIZE],
+            scalar_input: vec![0.0; scalar_len],
+            scalar_output: vec![0.0; scalar_len],
             power: [0.0; FFT_SIZE / 2],
             pending: vec![0.0; hop],
             offset: 0,
@@ -170,25 +181,25 @@ impl Spectral {
             self.stage = Stage::Finished;
         }
         self.shift();
-        for ((x, s), w) in self
-            .input
-            .iter_mut()
-            .zip(&self.history[self.start..self.start + FFT_SIZE])
-            .zip(&HAMMING_1024)
-        {
-            *x = s * w;
-        }
-        self.fft.forward(&self.input, &mut self.output);
-        // The ordered output packs the Nyquist real part next to DC, so bin 0
-        // holds DC² + Nyquist². Bins below 9 are never used for peaks.
-        // Four bins at a time: the same per-lane products and sums.
-        for (p, c) in self
-            .power
-            .chunks_exact_mut(4)
-            .zip(self.output.chunks_exact(8))
-        {
-            let (re, im) = V4::uninterleave2(V4::load(&c[..4]), V4::load(&c[4..]));
-            (re * re + im * im).store(p);
+        let frame = &self.history[self.start..self.start + FFT_SIZE];
+        if self.fft.is_scalar() {
+            for ((x, s), w) in self.scalar_input.iter_mut().zip(frame).zip(&HAMMING_1024) {
+                *x = s * w;
+            }
+            self.fft
+                .forward(&self.scalar_input, &mut self.scalar_output);
+            for (p, c) in self
+                .power
+                .chunks_exact_mut(4)
+                .zip(self.scalar_output.chunks_exact(8))
+            {
+                power_of_four_bins(V4::load(&c[..4]), V4::load(&c[4..])).store(p);
+            }
+        } else {
+            let bins = self.fft.forward_windowed(frame, &HAMMING_1024);
+            for (p, c) in self.power.chunks_exact_mut(4).zip(bins.chunks_exact(2)) {
+                power_of_four_bins(c[0], c[1]).store(p);
+            }
         }
         if self.amplitude {
             for p in &mut self.power {
