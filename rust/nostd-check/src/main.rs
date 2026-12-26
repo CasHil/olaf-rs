@@ -98,11 +98,11 @@ fn listen_to(config: &Config, db: impl Index) {
     };
     // 64-byte reads, as the sketch's i2s_read.
     for chunk in input.chunks(64) {
-        let samples: Vec<f32> = chunk
+        let samples: Vec<i16> = chunk
             .chunks_exact(2)
-            .map(|b| olaf::listener::i16_sample(i16::from_le_bytes([b[0], b[1]]), 40))
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
             .collect();
-        listener.push(&samples);
+        listener.push_i16(&samples, 40);
         if listener.failed() {
             break;
         }

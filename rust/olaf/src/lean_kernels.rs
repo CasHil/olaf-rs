@@ -15,6 +15,15 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use crate::listener::i16_sample;
+
+pub fn amplify(samples: &[i16], gain: u16, out: &mut [f32]) {
+    for (out, &sample) in out.iter_mut().zip(samples) {
+        *out = i16_sample(sample, gain);
+    }
+}
+
+#[cfg(any(lean_engine, test))]
 pub fn block_tops(blocks: &[[f32; 8]], tops: &mut [u32]) -> u32 {
     blocks.iter().zip(tops).fold(0, |highest, (block, top)| {
         *top = block.iter().fold(0, |top, v| top.max(v.to_bits()));
