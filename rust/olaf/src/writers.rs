@@ -345,6 +345,28 @@ mod tests {
     }
 
     #[test]
+    fn fgets_joins_chunks_across_small_buffers() {
+        let mut data = vec![b'a'; MAX_LINE_LEN - 2];
+        data.extend(b"\nrest\n");
+        data.extend(vec![b'b'; MAX_LINE_LEN - 1]);
+        data.extend(b"\nend");
+        let mut reader = std::io::BufReader::with_capacity(7, std::io::Cursor::new(data));
+        let mut line = Vec::new();
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line.len(), MAX_LINE_LEN - 1);
+        assert_eq!(line.last(), Some(&b'\n'));
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line, b"rest\n");
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line, vec![b'b'; MAX_LINE_LEN - 1]);
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line, b"\n");
+        assert!(fgets(&mut reader, &mut line));
+        assert_eq!(line, b"end");
+        assert!(!fgets(&mut reader, &mut line));
+    }
+
+    #[test]
     fn postings_pack_time_and_id() {
         let (mut keys, mut values) = (Vec::new(), Vec::new());
         let prints = [fp(7), fp(9)];
