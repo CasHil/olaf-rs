@@ -209,6 +209,7 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: '0.17.1'
+          use-cache: false
       - run: rustup toolchain install
         working-directory: rust/cli
       - uses: ./rust/ci/cli-cache
@@ -227,7 +228,6 @@ jobs:
         run: rust/ci/install_ffmpeg.sh
       - name: Upstream's tests against the Rust CLI
         env:
-          # A fixed scratch path, so Zig's cache (kept by setup-zig) hits.
           OLAF_UPSTREAM_WORK: ${{ runner.temp }}/upstream-tests
           OLAF_UPSTREAM_DEPS: ${{ runner.temp }}/zig-packages
         run: rust/ci/upstream_tests.sh rust/cli/target/release/olaf "$RUNNER_TEMP/dataset"
@@ -262,7 +262,7 @@ jobs:
           load: true
           tags: olaf-rs:test
           cache-from: type=gha,scope=olaf-rs-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=olaf-rs-${{ matrix.arch }}
+          cache-to: ${{ github.ref == 'refs/heads/master' && format('type=gha,mode=max,scope=olaf-rs-{0}', matrix.arch) || '' }}
       - name: Compare with upstream's image
         run: rust/bench/docker_check.sh olaf-rs:test linux/${{ matrix.arch }}
 
@@ -513,9 +513,8 @@ jobs:
       matrix:
         release: ['7.8', '8.0']
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          sparse-checkout: rust/fixtures
+      - name: 25 seconds of 16 kHz noise
+        run: python3 -c "import random, wave; w = wave.open('test.wav', 'wb'); w.setparams((1, 2, 16000, 0, 'NONE', '')); w.writeframes(random.Random(123).randbytes(25 * 16000 * 2))"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: olaf-rs-cosmopolitan
@@ -533,11 +532,10 @@ jobs:
             set -- "$HOME"/.olaf-ape/*
             cmp olaf "$1"
             echo broken > "$1"
-            cp rust/fixtures/drese-midi.ogg test.ogg
-            sh ./olaf.com store test.ogg < /dev/null
+            sh ./olaf.com store test.wav < /dev/null
             cmp olaf "$1"
-            sh ./olaf.com query test.ogg < /dev/null > results.csv
-            grep -q 'test.ogg' results.csv
+            sh ./olaf.com query test.wav < /dev/null > results.csv
+            grep -q 'test.wav' results.csv
 
   esp32c3-firmware:
     runs-on: ubuntu-latest
