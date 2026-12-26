@@ -27,7 +27,7 @@
 //! This module has no platform code: the firmware reads the microphone and
 //! reacts to matches; [`Listener`] does the rest. It works without `std`.
 
-use crate::block_spectrum::{BlockSpectrum, PlainBlock, Sample, BLOCK};
+use crate::block_spectrum::{BlockSpectrum, Front, Sample, BLOCK};
 use crate::config::Config;
 use crate::ep_extractor::{EventPoint, BINS};
 use crate::features::{Features, Status, Totals};
@@ -63,7 +63,7 @@ pub struct Block<'b> {
 /// and `loop`).
 pub struct Listener<'a, I: Index, F: FnMut(&Match<'_>)> {
     config: &'a Config,
-    front: PlainBlock,
+    front: Front,
     features: Features,
     matcher: Matcher<'a, F>,
     db: I,
@@ -84,7 +84,7 @@ impl<'a, I: Index, F: FnMut(&Match<'_>)> Listener<'a, I, F> {
         }
         Some(Listener {
             config,
-            front: PlainBlock::new(hop)?,
+            front: Front::new(hop)?,
             features: Features::new(config, true),
             matcher: Matcher::new(config, on_result),
             db,

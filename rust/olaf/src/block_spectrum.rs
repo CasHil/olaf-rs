@@ -17,9 +17,10 @@
 
 use crate::ep_extractor::BINS;
 use crate::lean_kernels::amplify;
-use crate::pffft::Pffft;
-use crate::window::HAMMING_1024;
-use alloc::{vec, vec::Vec};
+#[cfg(lean_engine)]
+pub use lean::LeanBlock as Front;
+#[cfg(not(lean_engine))]
+pub use plain::PlainBlock as Front;
 
 pub const BLOCK: usize = 1024;
 
@@ -50,51 +51,119 @@ pub trait BlockSpectrum: Sized {
     fn advance(&mut self);
 }
 
-pub struct PlainBlock {
-    samples: Vec<f32>,
-    filled: usize,
-    hop: usize,
-    fft: Pffft,
-    input: Vec<f32>,
-    output: Vec<f32>,
+#[cfg(not(lean_engine))]
+mod plain {
+    use super::{BlockSpectrum, Sample, BINS, BLOCK};
+    use crate::pffft::Pffft;
+    use crate::window::HAMMING_1024;
+    use alloc::{vec, vec::Vec};
+
+    pub struct PlainBlock {
+        samples: Vec<f32>,
+        filled: usize,
+        hop: usize,
+        fft: Pffft,
+        input: Vec<f32>,
+        output: Vec<f32>,
+    }
+
+    impl BlockSpectrum for PlainBlock {
+        fn new(hop: usize) -> Option<Self> {
+            Some(PlainBlock {
+                samples: vec![0.0; BLOCK],
+                filled: BLOCK - hop,
+                hop,
+                fft: Pffft::new(BLOCK)?,
+                input: vec![0.0; BLOCK],
+                output: vec![0.0; BLOCK],
+            })
+        }
+
+        fn fill<S: Sample>(&mut self, samples: &[S], gain: S::Gain) -> usize {
+            let room = &mut self.samples[self.filled..];
+            let take = samples.len().min(room.len());
+            S::amplify(&samples[..take], gain, &mut room[..take]);
+            self.filled += take;
+            take
+        }
+
+        fn is_full(&self) -> bool {
+            self.filled == BLOCK
+        }
+
+        fn power(&mut self, power: &mut [f32; BINS]) {
+            for ((x, &s), &w) in self.input.iter_mut().zip(&self.samples).zip(&HAMMING_1024) {
+                *x = s * w;
+            }
+            self.fft.forward(&self.input, &mut self.output);
+            for (p, c) in power.iter_mut().zip(self.output.chunks_exact(2)) {
+                *p = c[0] * c[0] + c[1] * c[1];
+            }
+        }
+
+        fn advance(&mut self) {
+            self.samples.copy_within(self.hop.., 0);
+            self.filled = BLOCK - self.hop;
+        }
+    }
 }
 
-impl BlockSpectrum for PlainBlock {
-    fn new(hop: usize) -> Option<Self> {
-        Some(PlainBlock {
-            samples: vec![0.0; BLOCK],
-            filled: BLOCK - hop,
-            hop,
-            fft: Pffft::new(BLOCK)?,
-            input: vec![0.0; BLOCK],
-            output: vec![0.0; BLOCK],
-        })
+#[cfg(lean_engine)]
+mod lean {
+    use super::{BlockSpectrum, Sample, BINS, BLOCK};
+    use crate::lane_fft::LaneFft;
+    use alloc::{vec, vec::Vec};
+
+    const QUARTER: usize = BLOCK / 4;
+
+    pub struct LeanBlock {
+        quarters: Vec<[f32; QUARTER]>,
+        oldest: usize,
+        filled: usize,
+        hop: usize,
+        fft: LaneFft,
     }
 
-    fn fill<S: Sample>(&mut self, samples: &[S], gain: S::Gain) -> usize {
-        let room = &mut self.samples[self.filled..];
-        let take = samples.len().min(room.len());
-        S::amplify(&samples[..take], gain, &mut room[..take]);
-        self.filled += take;
-        take
-    }
-
-    fn is_full(&self) -> bool {
-        self.filled == BLOCK
-    }
-
-    fn power(&mut self, power: &mut [f32; BINS]) {
-        for ((x, &s), &w) in self.input.iter_mut().zip(&self.samples).zip(&HAMMING_1024) {
-            *x = s * w;
+    impl BlockSpectrum for LeanBlock {
+        fn new(hop: usize) -> Option<Self> {
+            Some(LeanBlock {
+                quarters: vec![[0.0; QUARTER]; 4],
+                oldest: 0,
+                filled: BLOCK - hop,
+                hop,
+                fft: LaneFft::new(),
+            })
         }
-        self.fft.forward(&self.input, &mut self.output);
-        for (p, c) in power.iter_mut().zip(self.output.chunks_exact(2)) {
-            *p = c[0] * c[0] + c[1] * c[1];
-        }
-    }
 
-    fn advance(&mut self) {
-        self.samples.copy_within(self.hop.., 0);
-        self.filled = BLOCK - self.hop;
+        fn fill<S: Sample>(&mut self, samples: &[S], gain: S::Gain) -> usize {
+            let mut rest = samples;
+            while !rest.is_empty() && !self.is_full() {
+                let quarter = (self.oldest + self.filled / QUARTER) % 4;
+                let room = &mut self.quarters[quarter][self.filled % QUARTER..];
+                let take = rest.len().min(room.len());
+                S::amplify(&rest[..take], gain, &mut room[..take]);
+                self.filled += take;
+                rest = &rest[take..];
+            }
+            samples.len() - rest.len()
+        }
+
+        fn is_full(&self) -> bool {
+            self.filled == BLOCK
+        }
+
+        fn power(&mut self, power: &mut [f32; BINS]) {
+            let quarters = core::array::from_fn(|q| &self.quarters[(self.oldest + q) % 4]);
+            self.fft.power(quarters, power);
+        }
+
+        fn advance(&mut self) {
+            if self.hop.is_multiple_of(QUARTER) {
+                self.oldest = (self.oldest + self.hop / QUARTER) % 4;
+            } else {
+                self.quarters.as_flattened_mut().copy_within(self.hop.., 0);
+            }
+            self.filled = BLOCK - self.hop;
+        }
     }
 }
