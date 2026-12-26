@@ -381,7 +381,7 @@ mod tests {
     fn agrees_with_the_reference(
         round: usize,
         (low, high, keep, min): (i32, i32, i32, f32),
-        special: bool,
+        special_every: Option<i32>,
         seed: &mut u64,
     ) {
         let mut c = Config::default_desktop();
@@ -400,6 +400,7 @@ mod tests {
             overflows: 0,
         };
         for frame in 0..120i32 {
+            let special = special_every.is_some_and(|every| frame % every == 0);
             let mut spectrum = [0f32; BINS];
             for v in &mut spectrum {
                 // Coarse values give ties, some below the threshold,
@@ -450,6 +451,11 @@ mod tests {
                 "lean, round {round} frame {frame}"
             );
             assert_eq!(lean.overflows, reference.overflows);
+            assert_eq!(
+                lean.magnitudes().map(f32::to_bits),
+                spectrum.map(f32::to_bits),
+                "lean spectrum, round {round} frame {frame}"
+            );
             // Let the list drain sometimes, as the fingerprinter does.
             if frame % 9 == 0 {
                 ep.event_points.clear();
@@ -478,8 +484,9 @@ mod tests {
             .into_iter()
             .enumerate()
             {
-                agrees_with_the_reference(round, settings, true, &mut seed);
-                agrees_with_the_reference(round, settings, false, &mut seed);
+                agrees_with_the_reference(round, settings, Some(1), &mut seed);
+                agrees_with_the_reference(round, settings, Some(5), &mut seed);
+                agrees_with_the_reference(round, settings, None, &mut seed);
             }
         });
     }
