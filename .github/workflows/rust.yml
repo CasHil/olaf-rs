@@ -279,6 +279,7 @@ jobs:
             names: macos-x86_64 macos-aarch64 windows-x86_64
           - part: std-from-source
             names: freebsd-aarch64 openbsd-x86_64
+            std-from-source: true
     defaults:
       run:
         working-directory: .
@@ -333,6 +334,7 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         with:
           part: ${{ matrix.part }}
+          std-from-source: ${{ matrix.std-from-source || false }}
       - name: Build
         if: steps.built.outputs.cache-hit != 'true'
         run: rust/ape/payloads.sh payloads ${{ matrix.names }}
@@ -397,9 +399,9 @@ jobs:
           path: upstream/bin/olaf.com
           if-no-files-found: error
 
-  ape:
+  ape-pack:
     runs-on: ubuntu-24.04
-    needs: [changes, ape-payloads, ape-upstream]
+    needs: [changes, ape-payloads]
     if: ${{ !cancelled() && needs.changes.outputs.cli != 'false' }}
     defaults:
       run:
@@ -411,10 +413,6 @@ jobs:
           pattern: ape-payloads-*
           merge-multiple: true
           path: payloads
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: upstream-olaf-com
-          path: upstream/bin
       - name: FFmpeg's licence
         run: git submodule update --init --depth 1 targets/cli/vendored/ffmpeg/upstream
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -429,12 +427,8 @@ jobs:
           echo "$RUNNER_TEMP/cosmo/bin" >> "$GITHUB_PATH"
       - name: Pack olaf.com
         run: |
-          chmod +x payloads/* upstream/bin/olaf.com
+          chmod +x payloads/*
           rust/ape/build.sh out payloads
-      - name: Launcher, payloads and the recorded CLI cases
-        run: rust/bench/ape_check.sh out/olaf.com upstream/bin/olaf.com
-      - name: Same output as upstream's olaf.com
-        run: rust/bench/ape_compare.sh out/olaf.com upstream/bin/olaf.com rust/fixtures
       - name: Package archives
         run: |
           unzip -p out/olaf.com payload/openbsd-x86_64 > "$RUNNER_TEMP/olaf"
@@ -449,9 +443,35 @@ jobs:
             olaf_cli-openbsd-x86_64.tar.gz
           if-no-files-found: error
 
+  ape:
+    needs: [ape-pack, ape-upstream]
+    if: ${{ !cancelled() && needs.ape-pack.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: olaf-rs-cosmopolitan
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: upstream-olaf-com
+          path: upstream/bin
+      - name: Unpack
+        run: |
+          mkdir out
+          tar xzf olaf_cli-cosmopolitan.tar.gz -C out olaf.com
+          chmod +x upstream/bin/olaf.com
+      - name: Launcher, payloads and the recorded CLI cases
+        run: rust/bench/ape_check.sh out/olaf.com upstream/bin/olaf.com
+      - name: Same output as upstream's olaf.com
+        run: rust/bench/ape_compare.sh out/olaf.com upstream/bin/olaf.com rust/fixtures
+
   ape-run:
-    needs: ape
-    if: ${{ !cancelled() && needs.ape.result == 'success' }}
+    needs: [ape-pack, ape-upstream]
+    if: ${{ !cancelled() && needs.ape-pack.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:
@@ -480,16 +500,17 @@ jobs:
           chmod +x upstream/olaf.com
           rust/bench/ape_compare.sh olaf.com upstream/olaf.com rust/fixtures
 
-  # As upstream checks its OpenBSD path: the shell bootstrap in the ZIP
-  # comment, the cache, and recovery from a damaged cache.
   ape-openbsd:
-    needs: ape
-    if: ${{ !cancelled() && needs.ape.result == 'success' }}
+    needs: ape-pack
+    if: ${{ !cancelled() && needs.ape-pack.result != 'skipped' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
         release: ['7.8', '8.0']
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout: rust/fixtures
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: olaf-rs-cosmopolitan
@@ -497,7 +518,6 @@ jobs:
         with:
           release: ${{ matrix.release }}
           copyback: false
-          prepare: pkg_add ffmpeg
           run: |
             set -e
             tar xzf olaf_cli-cosmopolitan.tar.gz
@@ -508,11 +528,11 @@ jobs:
             set -- "$HOME"/.olaf-ape/*
             cmp olaf "$1"
             echo broken > "$1"
-            ffmpeg -nostdin -loglevel error -f lavfi -i anoisesrc=r=16000:d=25:seed=123 test.wav
-            sh ./olaf.com store test.wav < /dev/null
+            cp rust/fixtures/drese-midi.ogg test.ogg
+            sh ./olaf.com store test.ogg < /dev/null
             cmp olaf "$1"
-            sh ./olaf.com query test.wav < /dev/null > results.csv
-            grep -q 'test.wav' results.csv
+            sh ./olaf.com query test.ogg < /dev/null > results.csv
+            grep -q 'test.ogg' results.csv
 
   esp32c3-firmware:
     runs-on: ubuntu-latest

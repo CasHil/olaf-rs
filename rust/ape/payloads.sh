@@ -32,5 +32,5 @@ for entry in "${selected[@]}"; do
 	read -r name target <<< "$entry"
 	exe=target/$target/release/olaf
 	[[ $target == *windows* ]] && exe+=.exe
-	cp "$exe" "$out/$name"
+	install -m 755 "$exe" "$out/$name"
 done
