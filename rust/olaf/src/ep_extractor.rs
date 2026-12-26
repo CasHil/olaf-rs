@@ -139,6 +139,11 @@ impl EpExtractor {
         self.latest = *power;
     }
 
+    #[cfg(not(lean_engine))]
+    pub(crate) fn spectrum_mut(&mut self) -> &mut [f32; BINS] {
+        &mut self.latest
+    }
+
     /// Processes the spectrum loaded with [`Self::set_input`] at hop `frame`.
     pub fn extract(&mut self, frame: i32) {
         #[cfg(all(feature = "std", target_arch = "x86_64"))]
@@ -376,6 +381,7 @@ mod tests {
     fn agrees_with_the_reference(
         round: usize,
         (low, high, keep, min): (i32, i32, i32, f32),
+        special_every: Option<i32>,
         seed: &mut u64,
     ) {
         let mut c = Config::default_desktop();
@@ -386,6 +392,7 @@ mod tests {
         let mut ep = EpExtractor::new(&c);
         // The baseline copy, which `extract` skips on AVX2 CPUs.
         let mut plain = EpExtractor::new(&c);
+        let mut lean = crate::lean_peaks::LeanExtractor::new(&c);
         let mut reference = Reference {
             rows: Vec::new(),
             masks: Vec::new(),
@@ -393,27 +400,30 @@ mod tests {
             overflows: 0,
         };
         for frame in 0..120i32 {
+            let special = special_every.is_some_and(|every| frame % every == 0);
             let mut spectrum = [0f32; BINS];
             for v in &mut spectrum {
                 // Coarse values give ties, some below the threshold,
                 // and zeros of both signs.
                 let r = lcg(seed) % 48;
                 *v = match r {
-                    40..44 => 0.0,
-                    44.. => -0.0,
+                    44.. if special => -0.0,
+                    40.. => 0.0,
                     _ => r as f32 / 8.0 * 0.001,
                 };
             }
-            if frame as usize % 7 == round % 3 {
+            if special && frame as usize % 7 == round % 3 {
                 spectrum[(lcg(seed) as usize) % BINS] = -0.0;
             }
-            if frame % 11 == 3 {
+            if special && frame % 11 == 3 {
                 spectrum[(lcg(seed) as usize) % BINS] = f32::NAN;
             }
             ep.set_input(&spectrum);
             ep.extract(frame);
             plain.set_input(&spectrum);
             plain.extract_body(frame);
+            *lean.spectrum_mut() = spectrum;
+            lean.extract(frame);
             reference.extract(&c, &spectrum, frame);
             let bits = |p: &[EventPoint]| {
                 p.iter()
@@ -435,10 +445,22 @@ mod tests {
                 "round {round} frame {frame}"
             );
             assert_eq!(plain.overflows, reference.overflows);
+            assert_eq!(
+                bits(&lean.event_points),
+                bits(&reference.points),
+                "lean, round {round} frame {frame}"
+            );
+            assert_eq!(lean.overflows, reference.overflows);
+            assert_eq!(
+                lean.magnitudes().map(f32::to_bits),
+                spectrum.map(f32::to_bits),
+                "lean spectrum, round {round} frame {frame}"
+            );
             // Let the list drain sometimes, as the fingerprinter does.
             if frame % 9 == 0 {
                 ep.event_points.clear();
                 plain.event_points.clear();
+                lean.event_points.clear();
                 reference.points.clear();
             }
         }
@@ -462,7 +484,9 @@ mod tests {
             .into_iter()
             .enumerate()
             {
-                agrees_with_the_reference(round, settings, &mut seed);
+                agrees_with_the_reference(round, settings, Some(1), &mut seed);
+                agrees_with_the_reference(round, settings, Some(5), &mut seed);
+                agrees_with_the_reference(round, settings, None, &mut seed);
             }
         });
     }

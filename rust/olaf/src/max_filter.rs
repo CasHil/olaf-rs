@@ -36,12 +36,22 @@ const MAX_IDX: [u8; 82] = [
 ];
 
 const WIDTH: usize = 103;
-const TRANSITION: usize = 82;
+pub(crate) const TRANSITION: usize = 82;
 const RADIUS: usize = WIDTH / 2;
 /// Highest input index the perceptual table reads, plus one.
 const TABLE_END: usize = 144;
 /// Sparse-table levels for windows up to 100 bins (2^6 = 64).
 const LEVELS: usize = 7;
+
+#[cfg(any(lean_engine, test))]
+#[inline]
+pub(crate) fn window_of(bin: usize, count: usize) -> (usize, usize) {
+    if bin < TRANSITION {
+        (MIN_IDX[bin].into(), count.min(MAX_IDX[bin].into()))
+    } else {
+        (bin - RADIUS, count.min(bin + RADIUS + 1))
+    }
+}
 
 #[inline]
 fn fmax(a: f32, b: f32) -> f32 {

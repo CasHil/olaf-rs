@@ -51,6 +51,10 @@ pub mod gbr;
 pub mod geometry;
 pub mod hash_table;
 pub mod index;
+#[cfg(any(lean_engine, test))]
+mod lean_kernels;
+#[cfg(any(lean_engine, test))]
+mod lean_peaks;
 pub mod listener;
 pub mod log_peaks;
 pub mod matcher;

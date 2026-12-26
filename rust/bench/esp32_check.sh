@@ -1,7 +1,10 @@
 #!/bin/bash
 # Compare the ESP32 matcher sketch with the Rust Listener on the host.
 #
-#   rust/bench/esp32_check.sh
+#   rust/bench/esp32_check.sh [features]
+#
+# The features pick the engine: `lean` is the one the ESP32 runs, `""` the
+# desktop's. Without an argument both are checked.
 #
 # rust/esp32/host/sketch_host.c is the sketch's audio path (setup, block
 # processing, the sample loop with its gain) compiled for the host, reading
@@ -13,6 +16,8 @@
 #
 # Needs gcc, cargo, python3 and the corpus (rust/bench/fetch_corpus.sh).
 set -uo pipefail
+engines=(lean "")
+[ $# -gt 0 ] && engines=("$1")
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 corpus="$here/corpus/raw"
@@ -58,9 +63,11 @@ build() { # header n
 		done
 		gcc -o sketch ./*.o -lm
 	) || { echo "C build failed"; exit 2; }
-	OLAF_FP_REF_MEM="$1" CARGO_TARGET_DIR="$work/n-$2" \
-		cargo build -q --release --manifest-path "$root/rust/nostd-check/Cargo.toml" ||
-		{ echo "Rust build failed"; exit 2; }
+	for features in "${engines[@]}"; do
+		OLAF_FP_REF_MEM="$1" CARGO_TARGET_DIR="$work/n-$2-$features" \
+			cargo build -q --release --features "$features" --manifest-path "$root/rust/nostd-check/Cargo.toml" ||
+			{ echo "Rust build failed"; exit 2; }
+	done
 }
 
 i=0
@@ -74,16 +81,18 @@ for ref in "" drese-midi Kevin_MacLeod_-_Vibe_Ace 198-209-0000 Hungarian_Dance_n
 	for f in "$work"/s16/*.s16; do
 		n=$(basename "$f" .s16)
 		env -u HOME "$work/c-$i/sketch" < "$f" > "$work/c.out" # no HOME, as on the device
-		"$work/n-$i/release/olaf-nostd-check" listen < "$f" > "$work/r.out"
 		cases=$((cases + 1))
-		if ! cmp -s "$work/c.out" "$work/r.out"; then
-			echo "DIFF ref$i $n"
-			diff "$work/c.out" "$work/r.out" | head -6
-			fail=1
-		fi
+		for features in "${engines[@]}"; do
+			"$work/n-$i-$features/release/olaf-nostd-check" listen < "$f" > "$work/r.out"
+			if ! cmp -s "$work/c.out" "$work/r.out"; then
+				echo "DIFF ref$i $n, engine '${features:-desktop}'"
+				diff "$work/c.out" "$work/r.out" | head -6
+				fail=1
+			fi
+		done
 		[ "$n" = "$ref.excerpt" ] && matched=$(grep -c "^[1-9]" "$work/c.out") && echo "ref$i $ref: excerpt reported $matched times"
 	done
 done
 
-[ $fail = 0 ] && echo "esp32 sketch: all $cases cases identical"
+[ $fail = 0 ] && echo "esp32 sketch: all $cases cases identical, with ${#engines[@]} engine(s)"
 exit $fail
