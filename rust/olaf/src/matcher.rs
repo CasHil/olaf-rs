@@ -356,6 +356,34 @@ mod tests {
         }
     }
 
+    fn kept_ids(best: &[MatchResult]) -> alloc::vec::Vec<u32> {
+        let mut ids: alloc::vec::Vec<u32> = best.iter().map(|m| m.id).collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    #[test]
+    fn keep_best_never_holds_more_than_max() {
+        let mut best = alloc::vec::Vec::new();
+        for (id, count) in [(0, 5), (1, 3), (2, 1)] {
+            keep_best(&mut best, 2, result(count, id));
+        }
+        assert_eq!(kept_ids(&best), [0, 1]);
+    }
+
+    #[test]
+    fn keep_best_replaces_the_weakest_only_with_a_stronger_result() {
+        let mut best = alloc::vec::Vec::new();
+        keep_best(&mut best, 2, result(3, 1));
+        keep_best(&mut best, 2, result(5, 0));
+        keep_best(&mut best, 2, result(3, 2));
+        assert_eq!(kept_ids(&best), [0, 1]);
+        keep_best(&mut best, 2, result(4, 3));
+        assert_eq!(kept_ids(&best), [0, 3]);
+        keep_best(&mut best, 2, result(1, 4));
+        assert_eq!(kept_ids(&best), [0, 3]);
+    }
+
     #[test]
     fn zig_order_sorts_by_count_and_orders_ties_like_zig() {
         let counts = [4, 9, 4, 7, 9, 4, 12, 7];
