@@ -226,8 +226,26 @@ jobs:
           key: zig-packages-${{ hashFiles('build.zig.zon') }}
       - name: ffmpeg for the live UI test
         run: rust/ci/install_ffmpeg.sh
+      - name: Key of the files the tests are compiled from, new every week
+        id: files
+        env:
+          FILES: |
+            /build.zig
+            /build.zig.zon
+            /rust/ci/upstream_tests.sh
+            /src
+            /support
+            /targets
+        run: |
+          rust/ci/files_key.sh <<< "$FILES" >> "$GITHUB_OUTPUT"
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/upstream-compiled
+          key: upstream-tests-zig-0.17.1-${{ steps.files.outputs.key }}-${{ steps.files.outputs.week }}
       - name: Upstream's tests against the Rust CLI
         env:
+          OLAF_UPSTREAM_COMPILED: ${{ runner.temp }}/upstream-compiled
           OLAF_UPSTREAM_WORK: ${{ runner.temp }}/upstream-tests
           OLAF_UPSTREAM_DEPS: ${{ runner.temp }}/zig-packages
         run: rust/ci/upstream_tests.sh rust/cli/target/release/olaf "$RUNNER_TEMP/dataset"
