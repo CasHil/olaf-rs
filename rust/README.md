@@ -163,9 +163,9 @@ these sizes, and for glibc's `printf` rounding and `inf`/`-nan` spelling.
 
 6. **ESP32.** `rust/bench/esp32_check.sh` compares the ESP32 sketch's audio
    path, compiled from C for the host, with the Rust listener: 160 cases,
-   identical. `rust/bench/esp32_qemu_check.sh` runs the ESP32 and
-   ESP32-C3 firmware in Espressif's QEMU and gets the host's output byte for
-   byte.
+   identical. `rust/bench/esp32_qemu_check.sh` runs the firmware
+   of one chip (`CHIP=esp32` or `CHIP=esp32c3`) in Espressif's QEMU, and both
+   chips give the host's output byte for byte.
 
 7. **The Python wrapper.** `rust/bench/python_check.sh` builds the wrapper's
    CFFI extension once and runs `rust/bench/python_cases.py` with the C
