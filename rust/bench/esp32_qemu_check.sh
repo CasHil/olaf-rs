@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the ESP32 or ESP32-C3 firmware in Espressif's QEMU and compare it with the host.
 #
-#   CHIP=esp32 rust/bench/esp32_qemu_check.sh [track] [start_s] [duration_s]
+#   CHIP=esp32c3 rust/bench/esp32_qemu_check.sh [track] [start_s] [duration_s]
 #
 # Builds the `selftest` firmware (the matcher's audio path, fed from audio
 # compiled into the image instead of the microphone) for one chip (CHIP=esp32c3,
