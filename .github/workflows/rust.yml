@@ -264,18 +264,156 @@ jobs:
       - name: Compare with upstream's image
         run: rust/bench/docker_check.sh olaf-rs:test linux/${{ matrix.arch }}
 
-  # The portable olaf.com (rust/ape): upstream's Cosmopolitan launcher with
-  # a native build of the Rust CLI for each system and CPU upstream ships.
-  ape:
+  ape-payloads:
+    name: ape-payloads (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.cli != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: linux-bsd
+            names: linux-x86_64 linux-aarch64 freebsd-x86_64 netbsd-x86_64
+          - part: macos-windows
+            names: macos-x86_64 macos-aarch64 windows-x86_64
+          - part: std-from-source
+            names: freebsd-aarch64 openbsd-x86_64
+    defaults:
+      run:
+        working-directory: .
+    env:
+      ZIG_VERSION: '0.17.1'
+      CARGO_ZIGBUILD: cargo-zigbuild@0.25.0
+      FILES: |
+        /.gitmodules
+        /rust/ape
+        /rust/cli/Cargo.lock
+        /rust/cli/Cargo.toml
+        /rust/cli/build.rs
+        /rust/cli/rust-toolchain.toml
+        /rust/cli/src
+        /rust/olaf/Cargo.toml
+        /rust/olaf/build.rs
+        /rust/olaf/src
+        /src
+        /targets/cli
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/ci
+            ${{ env.FILES }}
+      - name: Key of the files a build reads
+        id: files
+        run: rust/ci/files_key.sh <<< "$FILES" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: built
+        with:
+          path: payloads
+          key: ape-payloads-${{ env.CARGO_ZIGBUILD }}-zig-${{ env.ZIG_VERSION }}-${{ matrix.names }}-${{ steps.files.outputs.key }}
+      - name: FFmpeg source (submodule)
+        if: steps.built.outputs.cache-hit != 'true'
+        run: git submodule update --init --depth 1 targets/cli/vendored/ffmpeg/upstream
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - run: rustup toolchain install
+        if: steps.built.outputs.cache-hit != 'true'
+        working-directory: rust/cli
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          tool: ${{ env.CARGO_ZIGBUILD }}
+      - uses: ./rust/ci/cli-cache
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          part: ${{ matrix.part }}
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: rust/ape/payloads.sh payloads ${{ matrix.names }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ape-payloads-${{ matrix.part }}
+          path: payloads
+          if-no-files-found: error
+
+  ape-upstream:
     runs-on: ubuntu-24.04
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.cli != 'false' }}
     defaults:
       run:
         working-directory: .
+    env:
+      ZIG_VERSION: '0.17.1'
+      FILES: |
+        /.gitmodules
+        /build.zig
+        /build.zig.zon
+        /src
+        /targets/ape
+        /targets/cli
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/ci
+            ${{ env.FILES }}
+      - name: Key of the files the build reads
+        id: files
+        run: rust/ci/files_key.sh <<< "$FILES" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: built
+        with:
+          path: upstream/bin/olaf.com
+          key: upstream-olaf-com-zig-${{ env.ZIG_VERSION }}-${{ steps.files.outputs.key }}
       - name: FFmpeg source (submodule)
+        if: steps.built.outputs.cache-hit != 'true'
+        run: git submodule update --init --depth 1 targets/cli/vendored/ffmpeg/upstream
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Install pinned Cosmopolitan toolchain
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 https://cosmo.zip/pub/cosmocc/cosmocc-4.0.2.zip -o cosmocc.zip
+          echo "85b8c37a406d862e656ad4ec14be9f6ce474c1b436b9615e91a55208aced3f44  cosmocc.zip" | sha256sum -c -
+          unzip -q cosmocc.zip -d cosmo
+          echo "$RUNNER_TEMP/cosmo/bin" >> "$GITHUB_PATH"
+      - name: Upstream's olaf.com
+        if: steps.built.outputs.cache-hit != 'true'
+        run: zig build ape -p upstream
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-olaf-com
+          path: upstream/bin/olaf.com
+          if-no-files-found: error
+
+  ape:
+    runs-on: ubuntu-24.04
+    needs: [changes, ape-payloads, ape-upstream]
+    if: ${{ !cancelled() && needs.changes.outputs.cli != 'false' }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: ape-payloads-*
+          merge-multiple: true
+          path: payloads
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: upstream-olaf-com
+          path: upstream/bin
+      - name: FFmpeg's licence
         run: git submodule update --init --depth 1 targets/cli/vendored/ffmpeg/upstream
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -287,31 +425,10 @@ jobs:
           echo "85b8c37a406d862e656ad4ec14be9f6ce474c1b436b9615e91a55208aced3f44  cosmocc.zip" | sha256sum -c -
           unzip -q cosmocc.zip -d cosmo
           echo "$RUNNER_TEMP/cosmo/bin" >> "$GITHUB_PATH"
-      - name: Rust targets and cargo-zigbuild
-        working-directory: rust/cli
+      - name: Pack olaf.com
         run: |
-          rustup toolchain install
-          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-gnu x86_64-unknown-freebsd x86_64-unknown-netbsd
-          rustup component add rust-src
-      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
-        with:
-          tool: cargo-zigbuild@0.25.0
-      - uses: ./rust/ci/cli-cache
-      - name: Build olaf.com
-        run: rust/ape/build.sh out
-      # Upstream's olaf.com only depends on upstream's sources and Zig, so it
-      # is rebuilt only when those change.
-      - name: FFmpeg revision
-        id: ffmpeg
-        run: echo "rev=$(git rev-parse HEAD:targets/cli/vendored/ffmpeg/upstream)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: upstream-ape
-        with:
-          path: upstream/bin/olaf.com
-          key: upstream-olaf-com-zig-0.17.1-${{ steps.ffmpeg.outputs.rev }}-${{ hashFiles('build.zig', 'build.zig.zon', 'src/**', 'support/**', 'targets/**', '!targets/cli/vendored/ffmpeg/upstream/**') }}
-      - name: Upstream's olaf.com, to compare with
-        if: steps.upstream-ape.outputs.cache-hit != 'true'
-        run: zig build ape -p upstream
+          chmod +x payloads/* upstream/bin/olaf.com
+          rust/ape/build.sh out payloads
       - name: Launcher, payloads and the recorded CLI cases
         run: rust/bench/ape_check.sh out/olaf.com upstream/bin/olaf.com
       - name: Same output as upstream's olaf.com
@@ -329,15 +446,10 @@ jobs:
             olaf_cli-cosmopolitan.tar.gz
             olaf_cli-openbsd-x86_64.tar.gz
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: upstream-olaf-com
-          path: upstream/bin/olaf.com
-          if-no-files-found: error
 
-  # olaf.com on the other systems it carries a native build for.
   ape-run:
     needs: ape
+    if: ${{ !cancelled() && needs.ape.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -370,6 +482,7 @@ jobs:
   # comment, the cache, and recovery from a damaged cache.
   ape-openbsd:
     needs: ape
+    if: ${{ !cancelled() && needs.ape.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:

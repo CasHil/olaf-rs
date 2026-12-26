@@ -1,0 +1,9 @@
+linux-x86_64 x86_64-unknown-linux-musl
+linux-aarch64 aarch64-unknown-linux-musl
+macos-x86_64 x86_64-apple-darwin
+macos-aarch64 aarch64-apple-darwin
+windows-x86_64 x86_64-pc-windows-gnu
+freebsd-x86_64 x86_64-unknown-freebsd
+freebsd-aarch64 aarch64-unknown-freebsd build-std
+openbsd-x86_64 x86_64-unknown-openbsd build-std
+netbsd-x86_64 x86_64-unknown-netbsd
