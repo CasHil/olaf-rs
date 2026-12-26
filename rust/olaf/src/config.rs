@@ -528,6 +528,8 @@ mod tests {
         assert_eq!(c.matcher_error(), None);
         c.print_result_every = 2.0;
         assert!(c.matcher_error().is_some());
+        c.audio_sample_rate = 1 << 30;
+        assert!(c.matcher_error().is_some());
     }
 
     #[test]
