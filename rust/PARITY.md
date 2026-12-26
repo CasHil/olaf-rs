@@ -14,7 +14,7 @@ same files on disk, checked against the C or Zig build.
 | `no_std` + `alloc` core that builds for microcontrollers | n/a (C builds everywhere) | done | 1 |
 | In-memory index, compiled-in reference headers, `olaf_mem` | `olaf_db_mem.c`, `olaf_fp_db_writer_mem.c`, `olaf_fp_ref_mem.h`, `make mem` | done | 1 |
 | ESP32 and memory configurations | `olaf_config_esp_32`, `olaf_config_mem` | done | 1 |
-| ESP32 firmware: INMP441 matcher with LED, UDP microphone streamer | `targets/ESP32/*` (Arduino) | done for ESP32 and ESP32-C3 (C3 run in QEMU; classic ESP32 and Wi-Fi need a board) | 2 |
+| ESP32 firmware: INMP441 matcher with LED, UDP microphone streamer | `targets/ESP32/*` (Arduino) | done for ESP32 and ESP32-C3 (both matchers run in QEMU; Wi-Fi needs a board) | 2 |
 | Browser module `olaf.wasm` (same exports, so the demos and `olaf_wasm_test.mjs` run unchanged) | `olaf_wasm.c`, `targets/wasm` | done (`rust/wasm`) | 3 |
 | Gabor backend: constant-Q grid, log peaks, geometry, triplets, invariant triplets, affine matcher, diagnostics | `vendored/gbr`, `olaf_spectral_frontend.c` (Gabor path), `olaf_log_peaks.c`, `olaf_geometry.c`, `olaf_gabor.c`, `olaf_diagnostics.c` | done (`rust/olaf/src/gbr*`, `gabor*`, `log_peaks.rs`, `geometry.rs`) | 4 |
 | Offline inspector WASM (same exports, so `analysis-worker.js` and `olaf_inspector_wasm_test.mjs` run unchanged) | `olaf_wasm_inspector.c`, `targets/wasm/inspector` | done (`rust/wasm-inspector`) | 4 |
@@ -35,7 +35,7 @@ store, query, has, stats, cache, dedup, delete, paths, threads, errors, the
 REST server and load balancer, the web UI and the live page, over the Panako
 test dataset. 66 of the 68 tests pass; the other two skip, as they do for
 upstream's build on Linux (the output snapshot was recorded on macOS). What
-is left needs hardware: the classic ESP32 and Wi-Fi firmware on a real board
+is left needs hardware: the ESP32 and ESP32-C3 firmware and Wi-Fi on a real board
 (`rust/esp32/README.md`).
 
 ## Phases
@@ -52,9 +52,9 @@ is left needs hardware: the classic ESP32 and Wi-Fi firmware on a real board
    for the original Xtensa ESP32 (espup toolchain) and the RISC-V
    ESP32-C3. Check: `rust/bench/esp32_check.sh` runs the sketch's audio path
    (C) and the Rust listener on the host for 160 cases, all identical;
-   `rust/bench/esp32_qemu_check.sh` runs the C3 firmware in Espressif's QEMU
-   with the same serial output as the host. Xtensa QEMU faults early in
-   floating-point code, and QEMU has no Wi-Fi, so those need a real board.
+   `rust/bench/esp32_qemu_check.sh` runs one chip's firmware (`CHIP=esp32` or `CHIP=esp32c3`, the default) in Espressif's
+   QEMU with the same serial output as the host. QEMU has no Wi-Fi, so that
+   needs a real board.
    See `rust/esp32/README.md`.
 3. **WASM.** A `wasm32-unknown-unknown` build with the exports and imports of
    `olaf_wasm.c`. Check: `node targets/wasm/olaf_wasm_test.mjs` and the same
