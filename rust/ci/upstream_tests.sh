@@ -73,4 +73,4 @@ assert ".url" not in zon, "build.zig.zon has a dependency this script can't chec
 open(zon_path, "w").write(zon)
 PY
 cd "$work"
-zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary all
+zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary failures
