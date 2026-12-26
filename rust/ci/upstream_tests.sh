@@ -8,14 +8,11 @@
 #   rust/ci/upstream_tests.sh <rust olaf binary> [dataset folder]
 #
 # Works on a scratch copy of the committed tree, so upstream's files stay
-# untouched; the only change is where build.zig points the tests' `cli`
-# option. Needs zig 0.17.1, the FFmpeg submodule, and node and ffmpeg on
+# untouched. Needs zig 0.17.1, the FFmpeg submodule, and node and ffmpeg on
 # PATH (the browser and live UI tests).
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 bin=$(realpath "$1")
-# OLAF_UPSTREAM_WORK names a fixed scratch folder (emptied first), so Zig's
-# cache, which keys on source paths, hits from one run to the next.
 if [ -n "${OLAF_UPSTREAM_WORK:-}" ]; then
 	work=$OLAF_UPSTREAM_WORK
 	rm -rf "$work"
@@ -26,7 +23,6 @@ fi
 trap 'if [ -n "${dataset:-}" ] && [ -d "$work/dataset" ]; then cp -a "$work/dataset/." "$dataset/"; fi; rm -rf "$work"' EXIT
 git -C "$root" archive HEAD | tar -x -C "$work"
 cp -r "$root/targets/cli/vendored/ffmpeg/upstream/." "$work/targets/cli/vendored/ffmpeg/upstream/"
-python3 "$root/rust/ci/date_by_content.py" "$root" "$work"
 # The tests compare printed paths with dataset/ inside the tree, so the
 # dataset is copied in (not linked) and copied back for the next run.
 dataset=${2:-}
@@ -34,17 +30,33 @@ if [ -n "$dataset" ]; then
 	mkdir -p "$dataset" "$work/dataset"
 	cp -a "$dataset/." "$work/dataset/"
 fi
-python3 - "$work/build.zig" "$bin" <<'PY'
+compiled=${OLAF_UPSTREAM_COMPILED:-}
+if [ -n "$compiled" ] && [ -x "$compiled/functional-tests" ]; then
+	echo "Upstream's files are unchanged: only the functional tests run, against $bin"
+	mkdir "$work/zig-out"
+	cp "$compiled/olaf.wasm" "$work/zig-out/"
+	cd "$work"
+	"$compiled/functional-tests"
+	exit
+fi
+python3 - "$work" "$bin" <<'PY'
 import sys
-path = sys.argv[1]
+work, cli = sys.argv[1:]
+path = f"{work}/build.zig"
 s = open(path).read()
-old = 'test_options.addOptionPathUntracked("cli", .{ .relative = .{ .base = .install_bin, .sub_path = "olaf" } });'
-assert s.count(old) == 1, "build.zig changed: update rust/ci/upstream_tests.sh"
-new = 'test_options.addOptionPathUntracked("cli", .{ .cwd_relative = "%s" });' % sys.argv[2]
-s = s.replace(old, new)
-old = "const run_tests = b.addRunArtifact(tests);"
-assert s.count(old) == 1, "build.zig changed: update rust/ci/upstream_tests.sh"
-s = s.replace(old, old + "\n            run_tests.has_side_effects = true;")
+def replace(old, new):
+    global s
+    assert s.count(old) == 1, "build.zig changed: update rust/ci/upstream_tests.sh"
+    s = s.replace(old, new)
+replace('test_options.addOptionPathUntracked("cli", .{ .relative = .{ .base = .install_bin, .sub_path = "olaf" } });',
+        'test_options.addOptionPathUntracked("cli", .{ .cwd_relative = "%s" });' % cli)
+replace('test_options.addOptionPath("wasm", web.getEmittedBin());',
+        'test_options.addOptionPathUntracked("wasm", .{ .cwd_relative = "%s/zig-out/olaf.wasm" });\n'
+        '        const installed_wasm = b.addInstallFile(web.getEmittedBin(), "olaf.wasm");' % work)
+replace("const portable = b.addRunArtifact(tests);",
+        "run_tests.step.dependOn(&installed_wasm.step);\n"
+        '                test_step.dependOn(&b.addInstallArtifact(tests, .{ .dest_sub_path = "functional-tests" }).step);\n'
+        "                const portable = b.addRunArtifact(tests);")
 open(path, "w").write(s)
 PY
 # Zig's own fetch fails TLS set-up on some hosts (TlsInitializationFailed);
@@ -78,4 +90,8 @@ assert ".url" not in zon, "build.zig.zon has a dependency this script can't chec
 open(zon_path, "w").write(zon)
 PY
 cd "$work"
-zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary all
+zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary failures
+if [ -n "$compiled" ]; then
+	mkdir -p "$compiled"
+	cp zig-out/bin/functional-tests zig-out/olaf.wasm "$compiled/"
+fi
