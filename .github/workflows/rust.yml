@@ -322,7 +322,7 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         with:
           version: ${{ env.ZIG_VERSION }}
-          cache-key: ${{ matrix.part }}
+          use-cache: false
       - run: rustup toolchain install
         if: steps.built.outputs.cache-hit != 'true'
         working-directory: rust/cli
@@ -382,6 +382,7 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: false
       - name: Install pinned Cosmopolitan toolchain
         if: steps.built.outputs.cache-hit != 'true'
         run: |
@@ -418,6 +419,7 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: '0.17.1'
+          use-cache: false
       - name: Install pinned Cosmopolitan toolchain
         run: |
           cd "$RUNNER_TEMP"
