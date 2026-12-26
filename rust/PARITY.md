@@ -35,8 +35,8 @@ store, query, has, stats, cache, dedup, delete, paths, threads, errors, the
 REST server and load balancer, the web UI and the live page, over the Panako
 test dataset. 66 of the 68 tests pass; the other two skip, as they do for
 upstream's build on Linux (the output snapshot was recorded on macOS). What
-is left needs hardware: the classic ESP32 and Wi-Fi firmware on a real board
-(`rust/esp32/README.md`).
+is left needs hardware: the ESP32, ESP32-C3 and Wi-Fi firmware on a real
+board (`rust/esp32/README.md`).
 
 ## Phases
 
@@ -52,8 +52,9 @@ is left needs hardware: the classic ESP32 and Wi-Fi firmware on a real board
    for the original Xtensa ESP32 (espup toolchain) and the RISC-V
    ESP32-C3. Check: `rust/bench/esp32_check.sh` runs the sketch's audio path
    (C) and the Rust listener on the host for 160 cases, all identical;
-   `rust/bench/esp32_qemu_check.sh` runs both chips' firmware in Espressif's
-   QEMU with the same serial output as the host. QEMU has no Wi-Fi, so that
+   `rust/bench/esp32_qemu_check.sh` runs one chip's firmware (`CHIP=esp32` or
+   `CHIP=esp32c3`) in Espressif's QEMU, and both chips give the same serial
+   output as the host. QEMU has no Wi-Fi, so that
    needs a real board.
    See `rust/esp32/README.md`.
 3. **WASM.** A `wasm32-unknown-unknown` build with the exports and imports of
