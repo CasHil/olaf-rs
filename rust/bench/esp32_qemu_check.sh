@@ -134,3 +134,12 @@ else
 	diff "$work/host.out" "$work/device.out" | head -20
 	exit 1
 fi
+
+if [ "$chip" = esp32c3 ]; then
+	(cd "$fw" && OLAF_FP_REF_MEM="$work/ref.h" CARGO_TARGET_DIR="$work/fw" \
+		cargo +esp build -q --release --target "$target" --no-default-features \
+		--features "$chip" --bin soft_float_check) || { echo "firmware build failed"; exit 2; }
+	run "$work/fw/$target/release/soft_float_check"
+	echo "$chip in QEMU, $(tail -1 "$work/device.out")"
+	grep -q "^soft float: 0 differences" "$work/device.out"
+fi

@@ -9,6 +9,7 @@ with [esp-hal](https://github.com/esp-rs/esp-hal) and the `no_std` build of the
 | `firmware/src/bin/matcher.rs` | `esp32_inmp441_olaf` | Matches the INMP441 microphone against a reference compiled into the firmware, prints results on the serial port, blinks the LED while it matches |
 | `firmware/src/bin/wifi_mic.rs` | `esp32_inmp441_wifi_mic` | Sends the microphone signal as 32-bit float samples over UDP |
 | `firmware/src/bin/selftest.rs` | (none) | The matcher fed from audio compiled into the image, for QEMU or a board without a microphone |
+| `firmware/src/bin/soft_float_check.rs` | (none) | Compares the ESP32-C3's float routines with the compiler's |
 | `host/sketch_host.c` | `esp32_inmp441_olaf` | The sketch's audio path compiled for a PC, used by `rust/bench/esp32_check.sh` |
 
 Both chips are supported: the original ESP32 (Xtensa, as in the sketches) and
@@ -107,6 +108,32 @@ SPI flash, so the port uses GPIO2, the LED of most development boards.
   build runs PFFFT's scalar path, which rounds slightly differently, so the
   Rust firmware gives the desktop's results, and a reference made on a
   desktop matches the same way on the device.
+
+## Speed
+
+On these chips the crate uses its lean engine (`rust/olaf/build.rs` picks it;
+`--features lean` or `soft` does so on a PC, to test it). Its output is the
+same, bit for bit:
+
+- `lane_fft.rs` runs PFFFT's four lanes one after the other, which suits 16
+  float registers. The order of the additions stays PFFFT's.
+- `lean_peaks.rs` keeps the loudest value of every 8 bins and runs the
+  maximum filter only where a peak is possible.
+- `asm/lane_fft_esp32.S`, written by `asm/generate.ts`, holds the ESP32's
+  inner loops.
+- `asm/soft_float_riscv32.S` adds and multiplies for the ESP32-C3, which has
+  no float unit.
+
+Instructions per second of audio, 12 seconds of `drese-midi` (14 matches):
+
+| | ESP32 | ESP32-C3 |
+|---|---:|---:|
+| Before | 11.0 million | 134 million |
+| Lean engine | **3.2 million** | **62 million** |
+
+Counted in QEMU with `rust/bench/esp32_count.c`, starting up left out. This is
+a count of instructions, not time: waits for flash and the float unit are not
+in it, and only a board can show them.
 
 ## How it was checked
 
