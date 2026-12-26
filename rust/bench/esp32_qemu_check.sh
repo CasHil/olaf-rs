@@ -92,7 +92,7 @@ OLAF_FP_REF_MEM="$work/ref.h" CARGO_TARGET_DIR="$work/host" \
 	cargo +esp build -q --release --target "$target" --no-default-features \
 	--features "$chip,$features" --bin selftest) || { echo "firmware build failed"; exit 2; }
 count=()
-[ -n "${COUNT:-}" ] && count=(-plugin "$COUNT")
+[ -n "${COUNT:-}" ] && count=(-plugin "$(realpath "$COUNT")")
 run() {
 	local firmware=$1
 	espflash save-image --chip "$chip" --merge --flash-size 4mb \
@@ -104,13 +104,14 @@ run() {
 	for _ in $(seq 1 1800); do
 		sleep 1
 		grep -q "selftest done\|panicked\|PANIC" "$work/serial.out" 2> /dev/null && break
+		kill -0 "$pid" 2> /dev/null || break
 	done
 	kill "$pid" 2> /dev/null
 	wait "$pid" 2> /dev/null
 	pid=
 	tr -d '\r' < "$work/serial.out" | sed -n '/\[OLAF\] selftest start/,/\[OLAF\] selftest done/p' |
 		sed '1d;$d' > "$work/device.out"
-	grep -q "selftest done" "$work/serial.out" || { echo "QEMU run did not finish"; tail -20 "$work/serial.out"; exit 1; }
+	grep -q "selftest done" "$work/serial.out" || { echo "QEMU run did not finish"; tail -20 "$work/serial.out"; tail -20 "$work/qemu.log"; exit 1; }
 }
 
 fuses=()
