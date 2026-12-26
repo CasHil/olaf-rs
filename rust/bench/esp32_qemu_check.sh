@@ -1,11 +1,11 @@
 #!/bin/bash
 # Run the ESP32 or ESP32-C3 firmware in Espressif's QEMU and compare it with the host.
 #
-#   CHIP=esp32c3 rust/bench/esp32_qemu_check.sh [track] [start_s] [duration_s]
+#   CHIP=esp32 rust/bench/esp32_qemu_check.sh [track] [start_s] [duration_s]
 #
 # Builds the `selftest` firmware (the matcher's audio path, fed from audio
-# compiled into the image instead of the microphone) for one chip (CHIP=esp32,
-# the default, or esp32c3) with a reference made by olaf_mem from one corpus
+# compiled into the image instead of the microphone) for one chip (CHIP=esp32c3,
+# the default, or esp32) with a reference made by olaf_mem from one corpus
 # track, runs it in QEMU and compares what it prints on the serial port with
 # rust/nostd-check `listen` on the host for the same 16-bit input.
 #
@@ -34,7 +34,7 @@ root=$(cd "$here/../.." && pwd)
 track=${1:-drese-midi}
 start=${2:-4}
 duration=${3:-12}
-chip=${CHIP:-esp32}
+chip=${CHIP:-esp32c3}
 case $chip in
 esp32)
 	qemu=${QEMU:-qemu-system-xtensa}
@@ -85,7 +85,7 @@ EOF
 
 OLAF_FP_REF_MEM="$work/ref.h" CARGO_TARGET_DIR="$work/host" \
 	cargo build -q --release --manifest-path "$root/rust/nostd-check/Cargo.toml" || { echo "host build failed"; exit 2; }
-"$work/host/release/olaf-nostd-check" listen "${library[@]}" < "$work/audio.s16" > "$work/host.out"
+"$work/host/release/olaf-nostd-check" listen ${library[@]+"${library[@]}"} < "$work/audio.s16" > "$work/host.out"
 
 (cd "$fw" && OLAF_FP_REF_MEM="$work/ref.h" OLAF_SELFTEST_AUDIO="$work/audio.s16" \
 	OLAF_FP_REF_PACK="$work/library.olafpk" CARGO_TARGET_DIR="$work/fw" \
@@ -98,10 +98,10 @@ run() {
 	espflash save-image --chip "$chip" --merge --flash-size 4mb \
 		"$firmware" "$work/flash.bin" > /dev/null 2>&1 || { echo "espflash save-image failed"; exit 2; }
 	rm -f "$work/serial.out"
-	"$qemu" -nographic -machine "$chip" "${fuses[@]}" "${count[@]}" -drive file="$work/flash.bin",if=mtd,format=raw \
+	"$qemu" -nographic -machine "$chip" ${fuses[@]+"${fuses[@]}"} ${count[@]+"${count[@]}"} -drive file="$work/flash.bin",if=mtd,format=raw \
 		-serial file:"$work/serial.out" -monitor none > "$work/qemu.log" 2>&1 &
 	pid=$!
-	for _ in $(seq 1 900); do
+	for _ in $(seq 1 1800); do
 		sleep 1
 		grep -q "selftest done\|panicked\|PANIC" "$work/serial.out" 2> /dev/null && break
 	done
