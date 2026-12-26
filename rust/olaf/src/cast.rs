@@ -65,30 +65,42 @@ mod tests {
 
     #[test]
     fn to_f32_keeps_exact_values() {
-        assert_eq!(0_i32.to_f32(), 0.0);
-        assert_eq!((-7_i32).to_f32(), -7.0);
-        assert_eq!(1024_usize.to_f32(), 1024.0);
-        assert_eq!(1_u64.to_f32(), 1.0);
-        assert_eq!(0.5_f64.to_f32(), 0.5);
+        assert_eq!(0_i32.to_f32().to_bits(), 0.0_f32.to_bits());
+        assert_eq!((-7_i32).to_f32().to_bits(), (-7.0_f32).to_bits());
+        assert_eq!(1024_usize.to_f32().to_bits(), 1024.0_f32.to_bits());
+        assert_eq!(1_u64.to_f32().to_bits(), 1.0_f32.to_bits());
+        assert_eq!(0.5_f64.to_f32().to_bits(), 0.5_f32.to_bits());
     }
 
     #[test]
     fn to_f32_rounds_to_nearest() {
-        assert_eq!(16_777_217_i32.to_f32(), 16_777_216.0);
-        assert_eq!(16_777_219_i32.to_f32(), 16_777_220.0);
-        assert_eq!(u64::MAX.to_f32(), 18_446_744_073_709_551_616.0);
+        assert_eq!(
+            16_777_217_i32.to_f32().to_bits(),
+            16_777_216.0_f32.to_bits()
+        );
+        assert_eq!(
+            16_777_219_i32.to_f32().to_bits(),
+            16_777_220.0_f32.to_bits()
+        );
+        assert_eq!(
+            u64::MAX.to_f32().to_bits(),
+            18_446_744_073_709_551_616.0_f32.to_bits()
+        );
     }
 
     #[test]
     fn to_f32_overflows_to_infinity() {
-        assert_eq!(f64::MAX.to_f32(), f32::INFINITY);
+        assert_eq!(f64::MAX.to_f32().to_bits(), f32::INFINITY.to_bits());
         assert!(f64::NAN.to_f32().is_nan());
     }
 
     #[cfg(feature = "std")]
     #[test]
     fn to_f64_is_exact_below_two_to_the_53() {
-        assert_eq!(to_f64(0), 0.0);
-        assert_eq!(to_f64(9_007_199_254_740_992), 9_007_199_254_740_992.0);
+        assert_eq!(to_f64(0).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(
+            to_f64(9_007_199_254_740_992).to_bits(),
+            9_007_199_254_740_992.0_f64.to_bits()
+        );
     }
 }
