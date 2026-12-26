@@ -17,7 +17,7 @@ Python wrapper, the Docker image and the portable `olaf.com`. See
 [rust/CHANGELOG.md](rust/CHANGELOG.md) lists what each release changed.
 Upstream's own test suite runs against the Rust `olaf` in CI (66 of 68 pass,
 the other two skip as they do for upstream on Linux). The one open item needs
-hardware: the classic ESP32 and Wi-Fi firmware have not run on a real board yet.
+hardware: neither the classic ESP32 nor the ESP32-C3 firmware, nor Wi-Fi, has run on a real board yet.
 [rust/PARITY.md](rust/PARITY.md) lists every part and how it is checked.
 
 For Olaf's own documentation and paper, go to the
