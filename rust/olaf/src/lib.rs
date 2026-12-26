@@ -32,6 +32,7 @@
 //! Public License, version 3 or later. See `LICENSE` in the repository root.
 
 #![cfg_attr(not(feature = "std"), no_std)]
+#![cfg_attr(target_arch = "xtensa", feature(asm_experimental_arch))]
 
 extern crate alloc;
 
