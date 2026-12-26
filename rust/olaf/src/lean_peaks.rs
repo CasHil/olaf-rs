@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 use core::ops::Range;
 
 use crate::config::Config;
@@ -37,6 +37,7 @@ struct Row {
 
 pub struct LeanExtractor {
     rows: Vec<Row>,
+    unfiltered: Option<Box<[f32; BINS]>>,
     pub event_points: Vec<EventPoint>,
     pub overflows: usize,
     head: usize,
@@ -143,10 +144,15 @@ impl Row {
     }
 
     #[allow(clippy::float_cmp, reason = "a peak equals its filtered value")]
-    fn filter_in_order(&mut self, first: usize, count: usize, min_magnitude: f32) {
+    fn filter_in_order(
+        &mut self,
+        values: &[f32; BINS],
+        first: usize,
+        count: usize,
+        min_magnitude: f32,
+    ) {
         self.peaks = [0; MASKS];
-        let values = self.values;
-        max_filter_ordered(&values, count, &mut self.values);
+        max_filter_ordered(values, count, &mut self.values);
         for (bin, &value) in values.iter().enumerate().take(count).skip(first) {
             if value >= min_magnitude && value == self.values[bin] {
                 self.values[bin] = value;
@@ -170,6 +176,7 @@ impl LeanExtractor {
                     filtered: false,
                 })
                 .collect(),
+            unfiltered: None,
             event_points: Vec::with_capacity(c.max_event_points.cast_unsigned() as usize),
             overflows: 0,
             head: 0,
@@ -186,19 +193,26 @@ impl LeanExtractor {
 
     pub fn spectrum_mut(&mut self) -> &mut [f32; BINS] {
         self.latest = self.head;
-        &mut self.rows[self.head].values
+        let row = &mut self.rows[self.head];
+        row.filtered = false;
+        &mut row.values
     }
 
-    #[cfg(lean_engine)]
     pub fn magnitudes(&self) -> &[f32; BINS] {
-        &self.rows[self.latest].values
+        let row = &self.rows[self.latest];
+        match &self.unfiltered {
+            Some(spectrum) if row.filtered => spectrum,
+            _ => &row.values,
+        }
     }
 
     pub fn extract(&mut self, frame: i32) {
         let row = &mut self.rows[self.head];
         row.filtered = row.find_tops(self.count) > INFINITY_BITS;
         if row.filtered {
-            row.filter_in_order(self.first, self.count, self.min_magnitude);
+            let spectrum = self.unfiltered.get_or_insert_with(|| Box::new([0.0; BINS]));
+            **spectrum = row.values;
+            row.filter_in_order(spectrum, self.first, self.count, self.min_magnitude);
         } else {
             row.find_peaks(self.first, self.count, self.loud);
         }
