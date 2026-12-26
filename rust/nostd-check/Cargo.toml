@@ -15,6 +15,7 @@ olaf = { path = "../olaf", default-features = false }
 [features]
 # The engine of the microcontrollers, which this host would not pick itself.
 lean = ["olaf/lean"]
+soft = ["olaf/soft"]
 
 [profile.release]
 opt-level = 3

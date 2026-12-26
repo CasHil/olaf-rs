@@ -39,10 +39,14 @@ fn main() {
 fn pick_engine() {
     let target = |name: &str| std::env::var(format!("CARGO_CFG_TARGET_{name}")).unwrap_or_default();
     let arch = target("ARCH");
+    let has_float_unit = target("FEATURE").split(',').any(|feature| feature == "f");
     let small_chip = ["xtensa", "riscv32", "arm"].contains(&arch.as_str());
-    println!("cargo::rustc-check-cfg=cfg(lean_engine)");
+    println!("cargo::rustc-check-cfg=cfg(lean_engine, soft_engine)");
     if small_chip || cfg!(feature = "lean") {
         println!("cargo::rustc-cfg=lean_engine");
+    }
+    if arch == "riscv32" && !has_float_unit || cfg!(feature = "soft") {
+        println!("cargo::rustc-cfg=soft_engine");
     }
 }
 

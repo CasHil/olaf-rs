@@ -3,8 +3,8 @@
 #
 #   rust/bench/esp32_check.sh [features]
 #
-# The features pick the engine: `lean` is the one the ESP32 runs, `""` the
-# desktop's. Without an argument both are checked.
+# The features pick the engine: `lean` is the one the ESP32 runs, `lean,soft`
+# the ESP32-C3's, `""` the desktop's. Without an argument all three are checked.
 #
 # rust/esp32/host/sketch_host.c is the sketch's audio path (setup, block
 # processing, the sample loop with its gain) compiled for the host, reading
@@ -16,7 +16,7 @@
 #
 # Needs gcc, cargo, python3 and the corpus (rust/bench/fetch_corpus.sh).
 set -uo pipefail
-engines=(lean "")
+engines=(lean lean,soft "")
 [ $# -gt 0 ] && engines=("$1")
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
