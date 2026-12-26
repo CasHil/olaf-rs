@@ -499,6 +499,37 @@ mod tests {
             },
             "maxEventPointUsages",
         );
+        assert_eq!(
+            error_after(|c| {
+                c.max_event_point_usages = 10;
+                c.max_fingerprints = i32::MAX as usize - 10;
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn matcher_rejects_each_nonpositive_audio_rate_alone() {
+        let mut c = Config::default_desktop();
+        c.audio_sample_rate = 0;
+        assert!(c.matcher_error().is_some());
+        let mut c = Config::default_desktop();
+        c.audio_step_size = 0;
+        assert!(c.matcher_error().is_some());
+    }
+
+    #[test]
+    fn matcher_accepts_a_print_interval_of_exactly_i32_max_blocks() {
+        let mut c = Config::default_desktop();
+        c.audio_sample_rate = i32::MAX;
+        c.audio_step_size = 1;
+        c.keep_matches_for = 0.0;
+        c.print_result_every = 1.0;
+        assert_eq!(c.matcher_error(), None);
+        c.print_result_every = 2.0;
+        assert!(c.matcher_error().is_some());
+        c.audio_sample_rate = 1 << 30;
+        assert!(c.matcher_error().is_some());
     }
 
     #[test]
