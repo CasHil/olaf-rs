@@ -1,6 +1,14 @@
 name: Cache for rust/cli
 description: Restores the crates and the FFmpeg libraries that rust/cli links, and keeps FFmpeg until its sources or the installed Zig change.
 
+inputs:
+  part:
+    description: Which of several jobs with their own cache this is
+    default: ''
+  std-from-source:
+    description: Whether to keep a Rust standard library built with -Zbuild-std too
+    default: 'false'
+
 runs:
   using: composite
   steps:
@@ -12,8 +20,33 @@ runs:
         find "${inputs[@]}" -exec touch --no-dereference --date=2020-01-01 {} +
         zig=$(${OLAF_ZIG:-zig} version)
         echo "key=ffmpeg-$(git rev-parse "${inputs[@]/#/HEAD:}" | sha256sum | cut -c1-16)-zig-$zig" >> "$GITHUB_OUTPUT"
+    - name: Date the standard library's source by toolchain, not by install time
+      if: inputs.std-from-source == 'true'
+      shell: bash
+      working-directory: rust/cli
+      run: |
+        rustup component add rust-src
+        find "$(rustc --print sysroot)/lib/rustlib/src" -exec touch --no-dereference --date=2020-01-01 {} +
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      if: inputs.std-from-source == 'true' && github.ref == 'refs/heads/master'
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          rust/cli/target
+        key: std-from-source-${{ inputs.part }}-${{ steps.ffmpeg.outputs.key }}-${{ hashFiles('rust/cli/Cargo.lock', 'rust/cli/rust-toolchain.toml') }}
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      if: inputs.std-from-source == 'true' && github.ref != 'refs/heads/master'
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          rust/cli/target
+        key: std-from-source-${{ inputs.part }}-${{ steps.ffmpeg.outputs.key }}-${{ hashFiles('rust/cli/Cargo.lock', 'rust/cli/rust-toolchain.toml') }}
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      if: inputs.std-from-source != 'true'
       with:
         workspaces: rust/cli
-        key: ${{ steps.ffmpeg.outputs.key }}
+        key: ${{ steps.ffmpeg.outputs.key }}${{ inputs.part && format('-{0}', inputs.part) }}
         cache-workspace-crates: true
+        save-if: ${{ github.ref == 'refs/heads/master' }}

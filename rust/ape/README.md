@@ -28,14 +28,19 @@ which compiles and links each target (Rust, FFmpeg, LMDB) with Zig's C
 toolchain:
 
 ```bash
-rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
-  x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-gnu \
-  x86_64-unknown-freebsd x86_64-unknown-netbsd
-rustup component add rust-src   # aarch64 FreeBSD and OpenBSD build std from source
 cargo install --locked cargo-zigbuild@0.25.0
 rust/ape/build.sh out
 HOME=/tmp/olaf-home out/olaf.com help
 ```
+
+`payloads.txt` lists the payloads in upstream's order. ARM64 FreeBSD and
+OpenBSD come without a ready-made Rust standard library, so theirs is built
+from source (`build-std`). `payloads.sh <folder> [name ...]` installs the
+missing Rust targets and builds only the named payloads; `build.sh out <folder>`
+packs payloads that are already built. CI builds them in three groups side by
+side, each from a checkout with only the files it names, and keeps the result
+until one of those files changes. Zig's own cache isn't kept: at over 250 MB
+a run it pushed the finished builds out of the 10 GB GitHub allows.
 
 ## Checks
 
