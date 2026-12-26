@@ -28,7 +28,15 @@ runs:
         rustup component add rust-src
         find "$(rustc --print sysroot)/lib/rustlib/src" -exec touch --no-dereference --date=2020-01-01 {} +
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-      if: inputs.std-from-source == 'true'
+      if: inputs.std-from-source == 'true' && github.ref == 'refs/heads/master'
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          rust/cli/target
+        key: std-from-source-${{ inputs.part }}-${{ steps.ffmpeg.outputs.key }}-${{ hashFiles('rust/cli/Cargo.lock', 'rust/cli/rust-toolchain.toml') }}
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      if: inputs.std-from-source == 'true' && github.ref != 'refs/heads/master'
       with:
         path: |
           ~/.cargo/registry/index
@@ -41,3 +49,4 @@ runs:
         workspaces: rust/cli
         key: ${{ steps.ffmpeg.outputs.key }}${{ inputs.part && format('-{0}', inputs.part) }}
         cache-workspace-crates: true
+        save-if: ${{ github.ref == 'refs/heads/master' }}

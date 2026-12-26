@@ -105,6 +105,7 @@ jobs:
       - run: rustup toolchain install  # the version pinned in rust-toolchain.toml
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/olaf
           shared-key: olaf-opt2
       - name: Format the Rust files this change touches
@@ -133,6 +134,7 @@ jobs:
       - run: rustup toolchain install && rustup target add thumbv7em-none-eabihf riscv32imc-unknown-none-elf
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: |
             rust/olaf
             rust/nostd-check
@@ -288,7 +290,8 @@ jobs:
       CARGO_ZIGBUILD: cargo-zigbuild@0.25.0
       FILES: |
         /.gitmodules
-        /rust/ape
+        /rust/ape/payloads.sh
+        /rust/ape/payloads.txt
         /rust/cli/Cargo.lock
         /rust/cli/Cargo.toml
         /rust/cli/build.rs
@@ -549,6 +552,7 @@ jobs:
         run: rustup update stable && rustup target add riscv32imc-unknown-none-elf
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/esp32/firmware
       - name: Matcher and Wi-Fi microphone for the ESP32-C3
         run: cargo build --release --target riscv32imc-unknown-none-elf --no-default-features --features esp32c3,wifi --bins
@@ -573,6 +577,7 @@ jobs:
         run: pip install ziglang==0.17.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/wasm
       - name: Clippy, host and wasm32
         run: |
@@ -605,6 +610,7 @@ jobs:
           node-version: 22
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/wasm-next
       - name: Clippy, host and wasm32
         run: |
@@ -634,6 +640,7 @@ jobs:
         run: pip install ziglang==0.17.1 && printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' | sudo tee /usr/local/bin/zig >/dev/null && sudo chmod +x /usr/local/bin/zig
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/olaf
       - name: Corpus
         run: ../bench/fetch_corpus.sh
@@ -663,6 +670,7 @@ jobs:
         run: pip install ziglang==0.17.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/wasm-inspector
       - name: Clippy, host and wasm32
         run: |
@@ -712,6 +720,7 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
           workspaces: rust/olaf-ffi
       - name: Format the Rust files this change touches
         run: |
