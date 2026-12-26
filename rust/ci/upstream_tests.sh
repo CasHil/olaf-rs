@@ -26,6 +26,7 @@ fi
 trap 'if [ -n "${dataset:-}" ] && [ -d "$work/dataset" ]; then cp -a "$work/dataset/." "$dataset/"; fi; rm -rf "$work"' EXIT
 git -C "$root" archive HEAD | tar -x -C "$work"
 cp -r "$root/targets/cli/vendored/ffmpeg/upstream/." "$work/targets/cli/vendored/ffmpeg/upstream/"
+python3 "$root/rust/ci/date_by_content.py" "$root" "$work"
 # The tests compare printed paths with dataset/ inside the tree, so the
 # dataset is copied in (not linked) and copied back for the next run.
 dataset=${2:-}
@@ -40,7 +41,11 @@ s = open(path).read()
 old = 'test_options.addOptionPathUntracked("cli", .{ .relative = .{ .base = .install_bin, .sub_path = "olaf" } });'
 assert s.count(old) == 1, "build.zig changed: update rust/ci/upstream_tests.sh"
 new = 'test_options.addOptionPathUntracked("cli", .{ .cwd_relative = "%s" });' % sys.argv[2]
-open(path, "w").write(s.replace(old, new))
+s = s.replace(old, new)
+old = "const run_tests = b.addRunArtifact(tests);"
+assert s.count(old) == 1, "build.zig changed: update rust/ci/upstream_tests.sh"
+s = s.replace(old, old + "\n            run_tests.has_side_effects = true;")
+open(path, "w").write(s)
 PY
 # Zig's own fetch fails TLS set-up on some hosts (TlsInitializationFailed);
 # check the pinned dependencies out with git and point build.zig.zon at them.
@@ -73,4 +78,4 @@ assert ".url" not in zon, "build.zig.zon has a dependency this script can't chec
 open(zon_path, "w").write(zon)
 PY
 cd "$work"
-zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary failures
+zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary all
