@@ -437,22 +437,24 @@ impl<S: Read + Write> Conn<S> {
         }
         match (req.head.transfer, req.head.content_length) {
             (Transfer::Chunked, _) => self.read_chunked(None).is_ok(),
-            (Transfer::None, Some(len)) => {
-                let mut left = len;
-                while left > 0 {
-                    if self.buf.is_empty() && !matches!(self.fill(), Ok(n) if n > 0) {
-                        return false;
-                    }
-                    let take = usize::try_from(left)
-                        .unwrap_or(usize::MAX)
-                        .min(self.buf.len());
-                    self.buf.drain(..take);
-                    left -= take as u64;
-                }
-                true
-            }
+            (Transfer::None, Some(len)) => self.discard_exact(len),
             (Transfer::None, None) => true,
         }
+    }
+
+    fn discard_exact(&mut self, len: u64) -> bool {
+        let mut left = len;
+        while left > 0 {
+            if self.buf.is_empty() && !matches!(self.fill(), Ok(n) if n > 0) {
+                return false;
+            }
+            let take = usize::try_from(left)
+                .unwrap_or(usize::MAX)
+                .min(self.buf.len());
+            self.buf.drain(..take);
+            left -= take as u64;
+        }
+        true
     }
 
     fn read_exact_body(&mut self, len: usize) -> Result<Vec<u8>, BodyError> {
@@ -473,6 +475,9 @@ impl<S: Read + Write> Conn<S> {
                     line.pop();
                 }
                 return Ok(line);
+            }
+            if self.buf.len() >= MAX_HEAD {
+                return Err(BodyError::Failed);
             }
             if !matches!(self.fill(), Ok(n) if n > 0) {
                 return Err(BodyError::Failed);
@@ -497,12 +502,13 @@ impl<S: Read + Write> Conn<S> {
                 while !self.read_line()?.is_empty() {}
                 return Ok(body);
             }
-            if limit.is_some_and(|l| body.len() + size > l) {
-                return Err(BodyError::TooLong);
-            }
-            let data = self.read_exact_body(size)?;
-            if limit.is_some() {
-                body.extend_from_slice(&data);
+            if let Some(limit) = limit {
+                if size > limit - body.len() {
+                    return Err(BodyError::TooLong);
+                }
+                body.extend_from_slice(&self.read_exact_body(size)?);
+            } else if !self.discard_exact(size as u64) {
+                return Err(BodyError::Failed);
             }
             if !self.read_line()?.is_empty() {
                 return Err(BodyError::Failed);
@@ -681,5 +687,38 @@ mod tests {
         );
         let mut c = conn(&[b'a'; MAX_HEAD + 10]);
         assert!(c.receive_head().is_none());
+    }
+
+    #[test]
+    fn a_chunk_longer_than_what_is_left_of_the_limit_is_too_long() {
+        for size in ["4", "ffffffffffffffff"] {
+            let head = "POST /a HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n";
+            let mut c = conn(format!("{head}2\r\nab\r\n{size}\r\ncdef\r\n0\r\n\r\n").as_bytes());
+            let r = c.receive_head().unwrap();
+            assert_eq!(c.read_body(&r, 5), Err(BodyError::TooLong));
+        }
+    }
+
+    #[test]
+    fn chunk_size_lines_end_within_the_receive_buffer() {
+        let mut input = b"POST /a HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n".to_vec();
+        input.resize(16 * MAX_HEAD, b'1');
+        let mut c = conn(&input);
+        let r = c.receive_head().unwrap();
+        assert_eq!(c.read_body(&r, usize::MAX), Err(BodyError::Failed));
+        assert!(c.stream.input.position() < 3 * MAX_HEAD as u64);
+    }
+
+    #[test]
+    fn a_dropped_chunk_is_not_kept_in_memory() {
+        let mut input = b"GET /a HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n".to_vec();
+        input.extend_from_slice(format!("{:x}\r\n", 64 * MAX_HEAD).as_bytes());
+        input.resize(input.len() + 64 * MAX_HEAD, b'a');
+        input.extend_from_slice(b"\r\n0\r\n\r\nGET /b HTTP/1.1\r\n\r\n");
+        let mut c = conn(&input);
+        let mut r = c.receive_head().unwrap();
+        assert!(c.respond(&mut r, 200, true, &[], b"").unwrap());
+        assert!(c.buf.capacity() <= 4 * MAX_HEAD);
+        assert_eq!(c.receive_head().unwrap().head.target, "/b");
     }
 }
