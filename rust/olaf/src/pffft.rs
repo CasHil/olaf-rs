@@ -473,6 +473,11 @@ pub(crate) fn radf2<L: Lane>(ido: usize, l1: usize, cc: &[L], ch: &mut [L], wa1:
 )]
 const MINUS_HSQT2: f32 = -0.707_106_781_186_547_5;
 
+#[allow(
+    clippy::inline_always,
+    reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
+#[inline(always)]
 pub(crate) fn radf4<L: Lane>(
     ido: usize,
     l1: usize,
@@ -728,16 +733,71 @@ impl Pffft {
             setup.transform_ordered(input, output, Direction::Forward);
             return;
         }
-        let n = self.n;
-        let ncvec = n / 8;
-        debug_assert!(self.work1.len() == 2 * ncvec && self.work2.len() == 2 * ncvec);
-        let nv = ncvec * 2;
-        // Load the input as four-lane vectors.
         for (v, c) in self.work1.iter_mut().zip(input.chunks_exact(4)) {
             *v = V4::load(c);
         }
+        for (o, v) in output.chunks_exact_mut(4).zip(self.transform()) {
+            v.store(o);
+        }
+    }
+
+    pub(crate) fn is_scalar(&self) -> bool {
+        self.scalar.is_some()
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+    )]
+    #[inline(always)]
+    pub(crate) fn forward_windowed(&mut self, frame: &[f32], window: &[f32]) -> &[V4] {
+        debug_assert!(!self.is_scalar());
+        for ((v, x), w) in self
+            .work1
+            .iter_mut()
+            .zip(frame.chunks_exact(4))
+            .zip(window.chunks_exact(4))
+        {
+            *v = V4::load(x) * V4::load(w);
+        }
+        self.transform()
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+    )]
+    #[inline(always)]
+    fn transform(&mut self) -> &[V4] {
+        if self.n == 1024 {
+            self.transform_1024()
+        } else {
+            self.transform_any()
+        }
+    }
+
+    #[allow(
+        clippy::inline_always,
+        reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+    )]
+    #[inline(always)]
+    fn transform_1024(&mut self) -> &[V4] {
+        let (a, b, w) = (&mut self.work1, &mut self.work2, &self.twiddle);
+        radf4(1, 64, a, b, &w[252..], &w[253..], &w[254..]);
+        radf4(4, 16, b, a, &w[240..], &w[244..], &w[248..]);
+        radf4(16, 4, a, b, &w[192..], &w[208..], &w[224..]);
+        radf4(64, 1, b, a, w, &w[64..], &w[128..]);
+        real_finalize(128, a, b, &self.e);
+        zreorder_forward(1024, b, a);
+        a
+    }
+
+    fn transform_any(&mut self) -> &[V4] {
+        let n = self.n;
+        let ncvec = n / 8;
+        debug_assert!(self.work1.len() == 2 * ncvec && self.work2.len() == 2 * ncvec);
         // rfftf1_ps over n/4 "samples" of four lanes each.
-        let len = nv;
+        let len = 2 * ncvec;
         let mut l2 = len;
         let mut iw = len - 1;
         let mut in_is_1 = true;
@@ -772,8 +832,8 @@ impl Pffft {
             (&mut self.work2, &mut self.work1)
         };
         real_finalize(ncvec, fft, fin, &self.e);
-        // The transform's own buffer is free again: reorder through it.
-        zreorder_forward(n, fin, fft, output);
+        zreorder_forward(n, fin, fft);
+        fft
     }
 }
 
@@ -811,6 +871,11 @@ fn real_finalize_4x4(in0: V4, in1: V4, input: &[V4], e: &[V4], out: &mut [V4]) {
     out[5] = dr1 + di0;
 }
 
+#[allow(
+    clippy::inline_always,
+    reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
+#[inline(always)]
 pub(crate) fn real_finalize(ncvec: usize, input: &[V4], out: &mut [V4], e: &[V4]) {
     let dk = ncvec / 4;
     let cr = input[0].to_array();
@@ -852,6 +917,11 @@ pub(crate) fn real_finalize(ncvec: usize, input: &[V4], out: &mut [V4], e: &[V4]
 
 /// `[0 0 1 2 3 ...] -> [0 N-1 ... 2 1]`: writes `2 * count` vectors ending
 /// just before `end`.
+#[allow(
+    clippy::inline_always,
+    reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
+#[inline(always)]
 pub(crate) fn reversed_copy(count: usize, input: &[V4], stride: usize, out: &mut [V4], end: usize) {
     assert!(count >= 1 && (count - 1) * stride + 1 < input.len());
     assert!(end >= 2 * count && end <= out.len());
@@ -874,7 +944,12 @@ pub(crate) fn reversed_copy(count: usize, input: &[V4], stride: usize, out: &mut
     wr!(out, o, V4::swap_hl(g1, g0));
 }
 
-fn zreorder_forward(n: usize, vin: &[V4], vout: &mut [V4], output: &mut [f32]) {
+#[allow(
+    clippy::inline_always,
+    reason = "constant pass sizes and AVX2 only reach the loops when inlined: https://rust-lang.github.io/rust-clippy/master/index.html#inline_always"
+)]
+#[inline(always)]
+fn zreorder_forward(n: usize, vin: &[V4], vout: &mut [V4]) {
     let dk = n / 32;
     for k in 0..dk {
         let (a, b) = V4::interleave2(vin[k * 8], vin[k * 8 + 1]);
@@ -886,9 +961,6 @@ fn zreorder_forward(n: usize, vin: &[V4], vout: &mut [V4], output: &mut [f32]) {
     }
     reversed_copy(dk, &vin[2..], 8, vout, n / 8);
     reversed_copy(dk, &vin[6..], 8, vout, n / 4);
-    for (o, v) in output.chunks_exact_mut(4).zip(vout.iter()) {
-        v.store(o);
-    }
 }
 
 mod general;
