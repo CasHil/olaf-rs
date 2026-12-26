@@ -37,6 +37,7 @@ struct Row {
 
 pub struct LeanExtractor {
     rows: Vec<Row>,
+    input: [f32; BINS],
     pub event_points: Vec<EventPoint>,
     pub overflows: usize,
     head: usize,
@@ -143,11 +144,17 @@ impl Row {
     }
 
     #[allow(clippy::float_cmp, reason = "a peak equals its filtered value")]
-    fn filter_in_order(&mut self, first: usize, count: usize, min_magnitude: f32) {
+    fn filter_in_order(
+        &mut self,
+        first: usize,
+        count: usize,
+        min_magnitude: f32,
+        input: &mut [f32; BINS],
+    ) {
         self.peaks = [0; MASKS];
-        let values = self.values;
-        max_filter_ordered(&values, count, &mut self.values);
-        for (bin, &value) in values.iter().enumerate().take(count).skip(first) {
+        *input = self.values;
+        max_filter_ordered(input, count, &mut self.values);
+        for (bin, &value) in input.iter().enumerate().take(count).skip(first) {
             if value >= min_magnitude && value == self.values[bin] {
                 self.values[bin] = value;
                 self.mark(bin);
@@ -170,6 +177,7 @@ impl LeanExtractor {
                     filtered: false,
                 })
                 .collect(),
+            input: [0.0; BINS],
             event_points: Vec::with_capacity(c.max_event_points.cast_unsigned() as usize),
             overflows: 0,
             head: 0,
@@ -189,16 +197,21 @@ impl LeanExtractor {
         &mut self.rows[self.head].values
     }
 
-    #[cfg(lean_engine)]
+    #[cfg(any(lean_engine, test))]
     pub fn magnitudes(&self) -> &[f32; BINS] {
-        &self.rows[self.latest].values
+        let row = &self.rows[self.latest];
+        if row.filtered {
+            &self.input
+        } else {
+            &row.values
+        }
     }
 
     pub fn extract(&mut self, frame: i32) {
         let row = &mut self.rows[self.head];
         row.filtered = row.find_tops(self.count) > INFINITY_BITS;
         if row.filtered {
-            row.filter_in_order(self.first, self.count, self.min_magnitude);
+            row.filter_in_order(self.first, self.count, self.min_magnitude, &mut self.input);
         } else {
             row.find_peaks(self.first, self.count, self.loud);
         }

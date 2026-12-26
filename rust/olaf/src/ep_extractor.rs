@@ -381,7 +381,7 @@ mod tests {
     fn agrees_with_the_reference(
         round: usize,
         (low, high, keep, min): (i32, i32, i32, f32),
-        special: bool,
+        (special, rare): (bool, bool),
         seed: &mut u64,
     ) {
         let mut c = Config::default_desktop();
@@ -406,12 +406,19 @@ mod tests {
                 // and zeros of both signs.
                 let r = lcg(seed) % 48;
                 *v = match r {
-                    44.. if special => -0.0,
+                    44.. if special && !rare => -0.0,
+                    44.. if rare => 0.0,
                     40.. => 0.0,
                     _ => r as f32 / 8.0 * 0.001,
                 };
             }
             if special && frame as usize % 7 == round % 3 {
+                spectrum[(lcg(seed) as usize) % BINS] = -0.0;
+            }
+            if rare && frame % 5 == 1 {
+                spectrum[(lcg(seed) as usize) % BINS] = -0.0;
+            }
+            if rare && frame % 5 == 1 {
                 spectrum[(lcg(seed) as usize) % BINS] = -0.0;
             }
             if special && frame % 11 == 3 {
@@ -423,6 +430,13 @@ mod tests {
             plain.extract_body(frame);
             *lean.spectrum_mut() = spectrum;
             lean.extract(frame);
+            assert!(
+                lean.magnitudes()
+                    .iter()
+                    .zip(&spectrum)
+                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                "lean magnitudes, round {round} frame {frame}"
+            );
             reference.extract(&c, &spectrum, frame);
             let bits = |p: &[EventPoint]| {
                 p.iter()
@@ -478,8 +492,9 @@ mod tests {
             .into_iter()
             .enumerate()
             {
-                agrees_with_the_reference(round, settings, true, &mut seed);
-                agrees_with_the_reference(round, settings, false, &mut seed);
+                for mode in [(true, false), (false, false), (false, true)] {
+                    agrees_with_the_reference(round, settings, mode, &mut seed);
+                }
             }
         });
     }
