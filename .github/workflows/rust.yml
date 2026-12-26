@@ -514,6 +514,7 @@ jobs:
         release: ['7.8', '8.0']
     steps:
       - name: 25 seconds of 16 kHz noise
+        working-directory: .
         run: python3 -c "import random, wave; w = wave.open('test.wav', 'wb'); w.setparams((1, 2, 16000, 0, 'NONE', '')); w.writeframes(random.Random(123).randbytes(25 * 16000 * 2))"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
