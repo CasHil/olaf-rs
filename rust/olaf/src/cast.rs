@@ -96,8 +96,12 @@ mod tests {
 
     #[cfg(feature = "std")]
     #[test]
-    fn to_f64_is_exact_below_two_to_the_53() {
+    fn to_f64_is_exact_up_to_two_to_the_53() {
         assert_eq!(to_f64(0).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(
+            to_f64(9_007_199_254_740_991).to_bits(),
+            9_007_199_254_740_991.0_f64.to_bits()
+        );
         assert_eq!(
             to_f64(9_007_199_254_740_992).to_bits(),
             9_007_199_254_740_992.0_f64.to_bits()
