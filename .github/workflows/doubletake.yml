@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  # contents: the clips go on the doubletake-clips branch; pull-requests: the comment.
+  # contents: the clips go under refs/doubletake; pull-requests: the comment.
   contents: write
   pull-requests: write
 
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
-      - uses: CasHil/doubletake/action@d62229c34ca5e28448d14607ac6c0231b96d37ed # v0.4.0
+      - uses: CasHil/doubletake/action@067a71795287fcdac7e5ee74132971c29c47d34b # 0.4.0 and later fixes, 28 December 2026
         with:
           build: (cd rust/wasm && rustup toolchain install) && rust/wasm/build_site.sh site
           build-timeout: "900"
