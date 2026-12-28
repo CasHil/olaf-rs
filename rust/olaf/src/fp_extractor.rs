@@ -518,6 +518,82 @@ mod tests {
             assert_eq!(fp.overflows, 21);
         });
     }
+
+    #[test]
+    fn never_combines_an_event_point_with_itself() {
+        let sample = || {
+            [(10, 10, 1.0), (20, 10, 2.0), (30, 10, 3.0)]
+                .iter()
+                .map(|&(frequency_bin, time_index, magnitude)| EventPoint {
+                    frequency_bin,
+                    time_index,
+                    magnitude,
+                    usages: 0,
+                })
+                .collect::<Vec<_>>()
+        };
+
+        let mut pair_cfg = Config::esp_32();
+        pair_cfg.min_time_distance = 0;
+        pair_cfg.min_freq_distance = 0;
+        let mut pairs = FpExtractor::new(&pair_cfg, 2);
+        pairs.extract(&mut sample(), 50);
+        let pair_bins: Vec<_> = pairs
+            .fingerprints
+            .iter()
+            .map(|f| (f.frequency_bin1, f.frequency_bin2))
+            .collect();
+        assert_eq!(pair_bins, [(10, 20), (10, 30), (20, 30)]);
+
+        let mut triplet_cfg = Config::default_desktop();
+        triplet_cfg.min_time_distance = 0;
+        triplet_cfg.min_freq_distance = 0;
+        let mut triplets = FpExtractor::new(&triplet_cfg, 4);
+        triplets.extract(&mut sample(), 50);
+        let triplet_bins: Vec<_> = triplets
+            .fingerprints
+            .iter()
+            .map(|f| (f.frequency_bin1, f.frequency_bin2, f.frequency_bin3))
+            .collect();
+        assert_eq!(triplet_bins, [(10, 20, 30)]);
+    }
+
+    #[test]
+    fn pairs_count_anchor_usages_and_allow_partners_at_the_limit() {
+        let mut c = Config::esp_32();
+        c.max_time_distance = 20;
+        c.max_event_point_usages = 3;
+        let mut fp = FpExtractor::new(&c, 2);
+        let mut pts = vec![
+            EventPoint {
+                frequency_bin: 10,
+                time_index: 10,
+                magnitude: 1.0,
+                usages: 0,
+            },
+            EventPoint {
+                frequency_bin: 30,
+                time_index: 12,
+                magnitude: 1.0,
+                usages: 0,
+            },
+            EventPoint {
+                frequency_bin: 50,
+                time_index: 25,
+                magnitude: 1.0,
+                usages: 3,
+            },
+        ];
+        fp.extract(&mut pts, 30);
+        let pair_bins: Vec<_> = fp
+            .fingerprints
+            .iter()
+            .map(|f| (f.frequency_bin1, f.frequency_bin2))
+            .collect();
+        assert_eq!(pair_bins, [(10, 30), (10, 50)]);
+        assert_eq!(pts[0].frequency_bin, 10);
+        assert_eq!(pts[0].usages, 2);
+    }
 }
 
 #[cfg(test)]

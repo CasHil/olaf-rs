@@ -66,3 +66,69 @@ fn threads_option() {
     assert!(stdout.ends_with("[exit 253]\n"), "{stdout}");
     assert_eq!(stderr, "Error: --threads needs a positive number\n");
 }
+
+#[test]
+fn parallel_query_warns_about_full_results_once() {
+    let rate = 16_000usize;
+    let mut state = 12_345u32;
+    let mut freqs = [0f32; 3];
+    let mut samples = Vec::with_capacity(rate * 2);
+    for i in 0..rate * 2 {
+        if i % (rate / 4) == 0 {
+            for f in &mut freqs {
+                state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                *f = 200.0 + f32::from(u16::try_from(state >> 16).unwrap()) % 3000.0;
+            }
+        }
+        let t = f64::from(u32::try_from(i).unwrap()) / f64::from(u32::try_from(rate).unwrap());
+        let sum: f64 = freqs
+            .iter()
+            .map(|&f| (2.0 * std::f64::consts::PI * f64::from(f) * t).sin())
+            .sum();
+        #[expect(clippy::cast_possible_truncation, reason = "audio sample")]
+        samples.push((sum / 3.0) as f32);
+    }
+
+    let cfg = olaf::config::Config::default_desktop();
+    let (fps, _) = olaf::processor::fingerprint_samples(&cfg, &samples).unwrap();
+    assert!(!fps.is_empty());
+    let hash = fps[0].0;
+
+    let home = std::env::temp_dir().join(format!("olaf-parallel-warn-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    let db_dir = home.join(".olaf").join("db");
+    std::fs::create_dir_all(&db_dir).unwrap();
+    let raw = home.join("query.raw");
+    let raw_bytes: Vec<u8> = samples.into_iter().flat_map(f32::to_le_bytes).collect();
+    std::fs::write(&raw, raw_bytes).unwrap();
+
+    let mut db = olaf::db::Db::new(&format!("{}/", db_dir.display()), false);
+    let keys = vec![hash; cfg.max_db_collisions + 1];
+    let values: Vec<u64> = (1..=u64::try_from(keys.len()).unwrap()).collect();
+    db.store(&keys, &values);
+    db.destroy();
+
+    let raw_str = raw.to_str().unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_olaf_rs"))
+        .env("HOME", &home)
+        .args(["query", "--threads", "2", raw_str, "a", raw_str, "b"])
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&home);
+
+    assert!(out.status.success(), "{:?}", out.status);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(
+        stderr
+            .lines()
+            .filter(|l| l.starts_with("Warning: Results full,"))
+            .count(),
+        1,
+        "{stderr}"
+    );
+    assert_eq!(
+        stderr.lines().filter(|l| l.starts_with("Matched ")).count(),
+        2,
+        "{stderr}"
+    );
+}

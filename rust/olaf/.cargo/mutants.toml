@@ -35,7 +35,7 @@ exclude_re = [
     # Dropping a Db aborts it, so an abort that does nothing still aborts.
     "replace Db::abort with \\(\\)",
     # Key packing ORs disjoint bit fields, so XOR gives the same key.
-    "replace \\| with \\^ in (Triplet::encode|Geometry::consume_anchor|Alignment::(scan_ratios|add)|Sink<'_>::emit)$",
+    "replace \\| with \\^ in (Triplet::encode|Geometry::offer_pairs|Alignment::(scan_ratios|scan_bounded|scan_neighbours)|Sink<'_>::emit)$",
     # The secant step in erfc_inv stops when it moves less than 1e-6; a step
     # of exactly 1e-6 doesn't happen, so < and <= stop at the same step.
     "replace < with <= in erfc_inv$",

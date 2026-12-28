@@ -555,4 +555,34 @@ mod tests {
             assert_eq!(checked, 4740);
         });
     }
+
+    #[test]
+    fn pdq_step_decrements_limit_when_unbalanced_and_clears_leftmost_on_right() {
+        let mut items: Vec<(i64, i64)> = (0..30).rev().zip(0..).collect();
+        let mut sorter = Sorter {
+            items: &mut items,
+            less: &mut by_key,
+        };
+        let Step::Split { larger, smaller } = sorter.pdq_step(Range {
+            a: 0,
+            b: 30,
+            limit: 3,
+            leftmost: true,
+            balanced: false,
+            partitioned: false,
+        }) else {
+            panic!("expected split");
+        };
+        assert_eq!(larger.limit, 2);
+        assert_eq!(smaller.limit, 2);
+        let (left, right) = if larger.a == 0 {
+            (larger, smaller)
+        } else {
+            (smaller, larger)
+        };
+        assert_eq!(left.a, 0);
+        assert!(left.leftmost);
+        assert!(right.a > 0);
+        assert!(!right.leftmost);
+    }
 }

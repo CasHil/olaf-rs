@@ -309,3 +309,40 @@ fn verbose_runners_say_how_they_open_the_index() {
         assert_eq!(out.stderr, "");
     });
 }
+
+#[test]
+fn extraction_skips_empty_batches() {
+    time_limited(|| {
+        let cfg = Config::default_desktop();
+        let mut extraction = Extraction::new(&cfg, pcm(audio(), None), false).unwrap();
+        let mut batches = 0;
+        let totals = extraction
+            .run(|fps| {
+                assert!(!fps.is_empty());
+                batches += 1;
+            })
+            .unwrap();
+        assert!(batches > 0 && totals.fingerprints > 0);
+    });
+}
+
+#[test]
+fn extract_for_store_stores_audio_and_measures_elapsed_cpu() {
+    time_limited(|| {
+        let dir = temp_dir("extract-store");
+        let raw = format!("{dir}/clip.raw");
+        let bytes: Vec<u8> = tones(2, 4).into_iter().flat_map(f32::to_le_bytes).collect();
+        std::fs::write(&raw, bytes).unwrap();
+        let cfg = config(&dir);
+        let extracted = extract_for_store(&cfg, &raw, b"clip").unwrap().unwrap();
+        assert!(extracted.fingerprints > 0);
+        assert!(extracted.extract_cpu_time >= 0.0 && extracted.extract_cpu_time < 1.0);
+        let mut runner: Runner<Db> = Runner::new(Mode::Store, cfg).unwrap();
+        let ((), out) = crate::out::capture(|| extracted.store(&mut runner));
+        runner.destroy();
+        assert!(out.stderr.starts_with("Stored "), "{}", out.stderr);
+        let mut db = Db::new(&format!("{dir}/"), true);
+        assert!(db.has_meta_data(identifier_id(b"clip")));
+        db.destroy();
+    });
+}

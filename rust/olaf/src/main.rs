@@ -336,3 +336,14 @@ fn main() {
     runner.destroy();
     out::exit(0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn without_warning_drops_only_results_full_lines() {
+        let stderr = format!("{RESULTS_FULL} expected less than 2500\nMatched 10 fp's\n");
+        assert_eq!(without_warning(&stderr), "Matched 10 fp's\n");
+    }
+}
