@@ -305,6 +305,19 @@ mod tests {
         });
     }
 
+    fn frames_of(mut grid: Grid) -> Vec<Vec<u32>> {
+        let samples: Vec<f32> = (0..50_000)
+            .map(|i| ((i * 37) % 101) as f32 / 101.0)
+            .collect();
+        assert!(grid.feed(&samples));
+        grid.flush();
+        let mut frames = Vec::new();
+        while let Some(f) = grid.next() {
+            frames.push(f.mags.iter().map(|m| m.to_bits()).collect());
+        }
+        frames
+    }
+
     #[test]
     fn limited_bands_match_a_full_grid_and_the_rest_reads_zero() {
         crate::test_util::time_limited(|| {
@@ -315,30 +328,15 @@ mod tests {
                 f_ref: 440.0,
                 hop_samples: 128,
             };
-            let samples: Vec<f32> = (0..50_000)
-                .map(|i| ((i * 37) % 101) as f32 / 101.0)
-                .collect();
-            let mut full = Grid::new(&cfg).unwrap();
             let mut limited = Grid::new(&cfg).unwrap();
-            let read = 13..40;
-            limited.read_only(read.clone());
-            for g in [&mut full, &mut limited] {
-                assert!(g.feed(&samples));
-                g.flush();
+            limited.read_only(13..40);
+            let mut expected = frames_of(Grid::new(&cfg).unwrap());
+            for frame in &mut expected {
+                frame[..13].fill(0);
+                frame[40..].fill(0);
             }
-            let mut frames = 0;
-            while let Some(f) = full.next() {
-                let l = limited.next().expect("same frame count");
-                let expected: Vec<u32> = (0..)
-                    .zip(f.mags)
-                    .map(|(b, m)| if read.contains(&b) { m.to_bits() } else { 0 })
-                    .collect();
-                let got: Vec<u32> = l.mags.iter().map(|m| m.to_bits()).collect();
-                assert_eq!(got, expected, "frame {frames}");
-                frames += 1;
-            }
-            assert!(limited.next().is_none());
-            assert_eq!(frames, 50_000 / 128 + 1);
+            assert_eq!(expected.len(), 50_000 / 128 + 1);
+            assert_eq!(frames_of(limited), expected);
         });
     }
 }
