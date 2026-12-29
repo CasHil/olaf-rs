@@ -10,6 +10,7 @@
 //! coefficient rows.
 
 use alloc::{vec, vec::Vec};
+use core::ops::Range;
 
 use super::{m, Analyzer};
 use crate::pffft::{Direction, Setup};
@@ -34,6 +35,7 @@ struct BandCoefs {
 /// give the same magnitudes without that bookkeeping.
 pub(crate) struct Coefs {
     bands: Vec<BandCoefs>,
+    wanted: Vec<Range<i64>>,
 }
 
 impl BandCoefs {
@@ -79,7 +81,12 @@ impl Coefs {
     pub(crate) fn new(a: &Analyzer) -> Coefs {
         Coefs {
             bands: (0..a.n_bands_total).map(|_| BandCoefs::default()).collect(),
+            wanted: vec![i64::MIN..i64::MAX; a.n_bands_total as usize],
         }
+    }
+
+    pub(crate) fn compute_only(&mut self, gbno: i32, range: Range<i64>) {
+        self.wanted[gbno as usize] = range;
     }
 
     /// Empties every band, as [`Coefs::new`] would, but keeps the storage
@@ -94,9 +101,6 @@ impl Coefs {
     /// `coefs_add`: accumulate `buf[at..]` (interleaved complex) at
     /// `i0..i1`.
     fn add(&mut self, gbno: i32, i0: i64, i1: i64, buf: &[f32], at: usize) {
-        if i1 <= i0 {
-            return;
-        }
         let b = &mut self.bands[gbno as usize];
         b.reserve(i0, i1);
         let to = 2 * (i0 - b.lo) as usize;
@@ -250,10 +254,21 @@ impl Analyzer {
             let bp = &self.zones[zone].bandparams[obno];
             let bpl = &bp.plans[pno];
             let sftsize = bpl.sftsize as usize;
+            let (step, time_support) = (bp.step_log2, bp.time_support);
+            let gbno = obno as i32 + n_bands_above;
+            let wanted = &out.wanted[gbno as usize];
+            let ii = buf_t0 >> step;
+            let support = m::ceil(time_support) as i64;
+            let ii0 = ((t0 - support) >> step).max(ii).max(wanted.start);
+            let ii1 = (((t1 + support) >> step) + 1)
+                .min(ii + sftsize as i64)
+                .min(wanted.end);
+            if ii1 <= ii0 {
+                continue;
+            }
             let start = bpl.fq_offset_int;
             let tmp = &mut bufs.tmp[..2 * sftsize];
             weigh(tmp, &bufs.spectrum, &bpl.kernel, start, fftsize);
-            let (step, time_support) = (bp.step_log2, bp.time_support);
             let fft = &mut self.ffts[bpl.sft].1;
             fft.transform_ordered(tmp, &mut bufs.band[..2 * sftsize], Direction::Backward);
             let bp = &self.zones[zone].bandparams[obno];
@@ -267,13 +282,8 @@ impl Analyzer {
                 o[0] = ar * br - ai * bi;
                 o[1] = ar * bi + ai * br;
             }
-            let ii = buf_t0 >> step;
-            let support = m::ceil(time_support) as i64;
-            let ii0 = ((t0 - support) >> step).max(ii);
-            let ii1 = (((t1 + support) >> step) + 1).min(ii + sftsize as i64);
-            // Coefs::add skips the band when ii1 <= ii0.
             let at = 2 * (ii0 - ii) as usize;
-            out.add(obno as i32 + n_bands_above, ii0, ii1, &bufs.coefbuf, at);
+            out.add(gbno, ii0, ii1, &bufs.coefbuf, at);
         }
     }
 

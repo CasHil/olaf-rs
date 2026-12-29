@@ -56,17 +56,28 @@ fn dominated(back: f32, new: f32) -> bool {
     back < new
 }
 
+fn larger_of_two_numbers(a: f32, b: f32) -> f32 {
+    if a > b {
+        a
+    } else {
+        b
+    }
+}
+
+fn all_finite_and_nonnegative(power: &[f32]) -> bool {
+    let is_bad = |p: &f32| u32::from(!p.is_finite() || *p < 0.0);
+    power.iter().map(is_bad).sum::<u32>() == 0
+}
+
 fn direct_maxima(maxima: &mut [f32], power: &[f32], radius: usize) {
     let n = power.len();
     maxima.copy_from_slice(power);
-    // Maxima are only compared, so which zero `max` keeps of 0 and
-    // -0 doesn't matter.
     for k in 1..=radius {
-        for i in k..n {
-            maxima[i] = maxima[i].max(power[i - k]);
+        for (m, &p) in maxima[k..].iter_mut().zip(power) {
+            *m = larger_of_two_numbers(*m, p);
         }
-        for i in 0..n - k {
-            maxima[i] = maxima[i].max(power[i + k]);
+        for (m, &p) in maxima[..n - k].iter_mut().zip(&power[k..]) {
+            *m = larger_of_two_numbers(*m, p);
         }
     }
 }
@@ -140,7 +151,7 @@ impl LogPeaks {
     /// Frequency maxima of `power` into ring row `row`. `false` for a
     /// negative or non-finite value.
     fn filter(&mut self, row: usize, power: &[f32]) -> bool {
-        if power.iter().any(|p| !p.is_finite() || *p < 0.0) {
+        if !all_finite_and_nonnegative(power) {
             return false;
         }
         let maxima = &mut self.maxima[row * self.bins..(row + 1) * self.bins];

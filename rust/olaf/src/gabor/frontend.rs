@@ -63,7 +63,7 @@ impl Frontend {
         if !(minimum > 0.0 && minimum < maximum && maximum < f64::from(sample_rate) * 0.5) {
             return None;
         }
-        let grid = Grid::new(&GridConfig {
+        let mut grid = Grid::new(&GridConfig {
             sample_rate: f64::from(sample_rate),
             bands_per_octave,
             f_min: minimum,
@@ -84,6 +84,9 @@ impl Frontend {
         if count == 0 {
             return None;
         }
+        let highest = i32::try_from(first_band + 1 - count).ok()?;
+        let lowest = i32::try_from(first_band).ok()?;
+        grid.read_only(highest..lowest + 1);
         let frequencies = (0..count)
             .map(|i| grid.band_frequency(i32::try_from(first_band - i).unwrap_or(-1)))
             .collect();
