@@ -329,10 +329,12 @@ mod tests {
             let mut frames = 0;
             while let Some(f) = full.next() {
                 let l = limited.next().expect("same frame count");
-                for (b, (want, got)) in (0..).zip(f.mags.iter().zip(l.mags)) {
-                    let want = if read.contains(&b) { *want } else { 0.0 };
-                    assert_eq!(got.to_bits(), want.to_bits(), "band {b}");
-                }
+                let expected: Vec<u32> = (0..)
+                    .zip(f.mags)
+                    .map(|(b, m)| if read.contains(&b) { m.to_bits() } else { 0 })
+                    .collect();
+                let got: Vec<u32> = l.mags.iter().map(|m| m.to_bits()).collect();
+                assert_eq!(got, expected, "frame {frames}");
                 frames += 1;
             }
             assert!(limited.next().is_none());
