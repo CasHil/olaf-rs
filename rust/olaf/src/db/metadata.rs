@@ -140,3 +140,23 @@ impl Db {
         walked.is_ok() && !stopped
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn to_bytes_truncates_oversized_path_and_keeps_nul_terminator() {
+        let meta = Metadata {
+            duration: 1.5,
+            fingerprints: 7,
+            path: vec![b'x'; PATH_BYTES + 5],
+        };
+        let bytes = meta.to_bytes();
+        assert_eq!(bytes[METADATA_BYTES - 1], 0);
+        let decoded = Metadata::from_bytes(&bytes);
+        assert_eq!(decoded.duration.to_bits(), 1.5f32.to_bits());
+        assert_eq!(decoded.fingerprints, 7);
+        assert_eq!(decoded.path, vec![b'x'; PATH_BYTES - 1]);
+    }
+}

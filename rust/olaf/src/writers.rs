@@ -329,41 +329,92 @@ mod tests {
 
     #[test]
     fn fgets_splits_lines_and_long_chunks() {
-        let mut data = b"one\ntwo\n".to_vec();
-        data.extend(std::iter::repeat_n(b'x', MAX_LINE_LEN + 10));
-        let mut reader = std::io::Cursor::new(data);
-        let mut line = Vec::new();
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line, b"one\n");
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line, b"two\n");
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line.len(), MAX_LINE_LEN - 1);
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line.len(), 11);
-        assert!(!fgets(&mut reader, &mut line));
+        crate::test_util::time_limited(|| {
+            let mut data = b"one\ntwo\n".to_vec();
+            data.extend(std::iter::repeat_n(b'x', MAX_LINE_LEN + 10));
+            let mut reader = std::io::Cursor::new(data);
+            let mut line = Vec::new();
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"one\n");
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"two\n");
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line.len(), MAX_LINE_LEN - 1);
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line.len(), 11);
+            assert!(!fgets(&mut reader, &mut line));
+        });
     }
 
     #[test]
     fn fgets_joins_chunks_across_small_buffers() {
-        let mut data = vec![b'a'; MAX_LINE_LEN - 2];
-        data.extend(b"\nrest\n");
-        data.extend(vec![b'b'; MAX_LINE_LEN - 1]);
-        data.extend(b"\nend");
-        let mut reader = std::io::BufReader::with_capacity(7, std::io::Cursor::new(data));
-        let mut line = Vec::new();
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line.len(), MAX_LINE_LEN - 1);
-        assert_eq!(line.last(), Some(&b'\n'));
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line, b"rest\n");
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line, vec![b'b'; MAX_LINE_LEN - 1]);
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line, b"\n");
-        assert!(fgets(&mut reader, &mut line));
-        assert_eq!(line, b"end");
-        assert!(!fgets(&mut reader, &mut line));
+        crate::test_util::time_limited(|| {
+            let mut data = vec![b'a'; MAX_LINE_LEN - 2];
+            data.extend(b"\nrest\n");
+            data.extend(vec![b'b'; MAX_LINE_LEN - 1]);
+            data.extend(b"\nend");
+            let mut reader = std::io::BufReader::with_capacity(7, std::io::Cursor::new(data));
+            let mut line = Vec::new();
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line.len(), MAX_LINE_LEN - 1);
+            assert_eq!(line.last(), Some(&b'\n'));
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"rest\n");
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, vec![b'b'; MAX_LINE_LEN - 1]);
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"\n");
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"end");
+            assert!(!fgets(&mut reader, &mut line));
+        });
+    }
+
+    struct StrictReader {
+        data: Vec<u8>,
+        pos: usize,
+    }
+
+    impl std::io::Read for StrictReader {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let n = buf.len().min(self.data.len() - self.pos);
+            buf[..n].copy_from_slice(&self.data[self.pos..self.pos + n]);
+            self.pos += n;
+            Ok(n)
+        }
+    }
+
+    impl BufRead for StrictReader {
+        fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+            Ok(&self.data[self.pos..])
+        }
+
+        fn consume(&mut self, amt: usize) {
+            assert!(amt > 0);
+            self.pos += amt;
+        }
+    }
+
+    #[test]
+    fn fgets_stops_at_limit_without_zero_reads_and_reads_leading_newline() {
+        crate::test_util::time_limited(|| {
+            let mut reader = StrictReader {
+                data: b"\n"
+                    .iter()
+                    .copied()
+                    .chain(std::iter::repeat_n(b'x', MAX_LINE_LEN))
+                    .collect(),
+                pos: 0,
+            };
+            let mut line = Vec::new();
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"\n");
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line.len(), MAX_LINE_LEN - 1);
+            assert!(fgets(&mut reader, &mut line));
+            assert_eq!(line, b"x");
+            assert!(!fgets(&mut reader, &mut line));
+        });
     }
 
     #[test]
@@ -406,33 +457,33 @@ mod tests {
 
     #[test]
     fn store_cached_reads_a_csv_cache() {
-        let dir = std::env::temp_dir().join(format!("olaf_store_cached_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("cache.csv");
-        let mut csv = Vec::new();
-        write_header_to(&mut csv).unwrap();
-        write_fingerprints_to(&mut csv, &[fp(7), fp(125)]).unwrap();
-        std::fs::write(&path, &csv).unwrap();
+        crate::test_util::time_limited(|| {
+            let dir =
+                std::env::temp_dir().join(format!("olaf_store_cached_{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("cache.csv");
+            let mut csv = Vec::new();
+            write_header_to(&mut csv).unwrap();
+            write_fingerprints_to(&mut csv, &[fp(7), fp(125)]).unwrap();
+            std::fs::write(&path, &csv).unwrap();
 
-        let config = Config::default_desktop();
-        let mut db = Recorder::default();
-        store_cached(&mut db, &config, path.to_str().unwrap());
-        std::fs::remove_dir_all(&dir).unwrap();
+            let config = Config::default_desktop();
+            let mut db = Recorder::default();
+            store_cached(&mut db, &config, path.to_str().unwrap());
+            std::fs::remove_dir_all(&dir).unwrap();
 
-        // One block: the header counts as a line with hash 0, and keeps
-        // the value of the line before it (0).
-        assert_eq!(db.stores.len(), 1);
-        let (keys, values) = &db.stores[0];
-        assert_eq!(keys, &vec![0, hash(&fp(7)), hash(&fp(125))]);
-        assert_eq!(values, &vec![0, 7u64 << 32, 125u64 << 32]);
+            assert_eq!(db.stores.len(), 1);
+            let (keys, values) = &db.stores[0];
+            assert_eq!(keys, &vec![0, hash(&fp(7)), hash(&fp(125))]);
+            assert_eq!(values, &vec![0, 7u64 << 32, 125u64 << 32]);
 
-        assert_eq!(db.meta.len(), 1);
-        let (id, meta) = &db.meta[0];
-        assert_eq!(*id, 0);
-        assert_eq!(meta.fingerprints, 3);
-        assert_eq!(meta.path, b"(null)");
-        // 125 blocks of 128 samples at 16 kHz.
-        assert!((meta.duration - 1.0).abs() < 1e-6);
+            assert_eq!(db.meta.len(), 1);
+            let (id, meta) = &db.meta[0];
+            assert_eq!(*id, 0);
+            assert_eq!(meta.fingerprints, 3);
+            assert_eq!(meta.path, b"(null)");
+            assert!((meta.duration - 1.0).abs() < 1e-6);
+        });
     }
 
     #[test]
