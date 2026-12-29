@@ -106,10 +106,10 @@ statically. Memory use is about the same.
 
 **Part of the lead is compiler settings.** Rust is built with LLVM at full
 optimization. With C built the same way (`clang -O3 -flto`), the Rust engine
-takes 0.63x to 0.64x C's time instead of 0.49x to 0.53x, and the Gabor presets
-take the same time as C
-([measurements](rust/bench/results-tuned-c/README.md), 25 interleaved runs of
-the current code).
+takes 0.51x to 0.52x C's time instead of 0.44x to 0.45x, and the Gabor presets
+take 0.48x to 0.49x instead of 0.37x to 0.38x
+([measurements](rust/bench/results-tuned-c/README.md), 25 interleaved runs
+on 29 December 2026, after 0.2.0).
 
 ### Where the speed came from
 
