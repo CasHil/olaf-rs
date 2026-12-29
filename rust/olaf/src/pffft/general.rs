@@ -301,25 +301,14 @@ impl Setup {
                 store(fft, output);
             }
             (Transform::Complex, Direction::Backward) => {
-                for (v, c) in vin.iter_mut().zip(input.chunks_exact(4)) {
-                    *v = V4::load(c);
+                cplx_reorder_and_preprocess(input, a, &self.e);
+                let in_a = cfftf1(ncvec, &self.factors, &self.twiddle, a, b, 1.0);
+                let fft = if in_a { a } else { b };
+                for (o, c) in output.chunks_exact_mut(8).zip(fft.chunks_exact(2)) {
+                    let (x, y) = V4::interleave2(c[0], c[1]);
+                    x.store(&mut o[..4]);
+                    y.store(&mut o[4..]);
                 }
-                // zreorder, backward.
-                for k in 0..ncvec {
-                    let kk = k / 4 + (k % 4) * (ncvec / 4);
-                    let (x, y) = V4::uninterleave2(vin[2 * kk], vin[2 * kk + 1]);
-                    a[2 * k] = x;
-                    a[2 * k + 1] = y;
-                }
-                cplx_preprocess(ncvec, a, b, &self.e);
-                let in_b = cfftf1(ncvec, &self.factors, &self.twiddle, b, a, 1.0);
-                let fft = if in_b { b } else { a };
-                for k in 0..ncvec {
-                    let (x, y) = V4::interleave2(fft[2 * k], fft[2 * k + 1]);
-                    fft[2 * k] = x;
-                    fft[2 * k + 1] = y;
-                }
-                store(fft, output);
             }
         }
     }
@@ -791,11 +780,18 @@ fn cplx_finalize(ncvec: usize, input: &[V4], out: &mut [V4], e: &[V4]) {
     }
 }
 
-fn cplx_preprocess(ncvec: usize, input: &[V4], out: &mut [V4], e: &[V4]) {
-    for k in 0..ncvec / 4 {
-        let v = &input[8 * k..8 * k + 8];
-        let (r0, i0, r1, i1) = (v[0], v[1], v[2], v[3]);
-        let (r2, i2, r3, i3) = (v[4], v[5], v[6], v[7]);
+fn cplx_reorder_and_preprocess(ordered: &[f32], out: &mut [V4], e: &[V4]) {
+    let load = |c: &[f32]| V4::uninterleave2(V4::load(&c[..4]), V4::load(&c[4..]));
+    let (low, high) = ordered.split_at(ordered.len() / 2);
+    let (q0, q1) = low.split_at(low.len() / 2);
+    let (q2, q3) = high.split_at(high.len() / 2);
+    let halves = q0.chunks_exact(8).zip(q1.chunks_exact(8));
+    let quarters = halves.zip(q2.chunks_exact(8).zip(q3.chunks_exact(8)));
+    for ((o, e), ((c0, c1), (c2, c3))) in
+        out.chunks_exact_mut(8).zip(e.chunks_exact(6)).zip(quarters)
+    {
+        let ((r0, i0), (r1, i1)) = (load(c0), load(c1));
+        let ((r2, i2), (r3, i3)) = (load(c2), load(c3));
         let (sr0, dr0) = (r0 + r2, r0 - r2);
         let (sr1, dr1) = (r1 + r3, r1 - r3);
         let (si0, di0) = (i0 + i2, i0 - i2);
@@ -804,12 +800,12 @@ fn cplx_preprocess(ncvec: usize, input: &[V4], out: &mut [V4], e: &[V4]) {
         let (mut r1, mut i1) = (dr0 - di1, di0 + dr1);
         let (mut r2, mut i2) = (sr0 - sr1, si0 - si1);
         let (mut r3, mut i3) = (dr0 + di1, di0 - dr1);
-        cplx_mul_conj(&mut r1, &mut i1, e[k * 6], e[k * 6 + 1]);
-        cplx_mul_conj(&mut r2, &mut i2, e[k * 6 + 2], e[k * 6 + 3]);
-        cplx_mul_conj(&mut r3, &mut i3, e[k * 6 + 4], e[k * 6 + 5]);
+        cplx_mul_conj(&mut r1, &mut i1, e[0], e[1]);
+        cplx_mul_conj(&mut r2, &mut i2, e[2], e[3]);
+        cplx_mul_conj(&mut r3, &mut i3, e[4], e[5]);
         V4::transpose4(&mut r0, &mut r1, &mut r2, &mut r3);
         V4::transpose4(&mut i0, &mut i1, &mut i2, &mut i3);
-        out[8 * k..8 * k + 8].copy_from_slice(&[r0, i0, r1, i1, r2, i2, r3, i3]);
+        o.copy_from_slice(&[r0, i0, r1, i1, r2, i2, r3, i3]);
     }
 }
 

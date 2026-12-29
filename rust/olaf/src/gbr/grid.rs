@@ -9,6 +9,7 @@
 //! `Gbr_Grid`: streaming constant-Q magnitudes on a uniform hop grid.
 
 use alloc::{vec, vec::Vec};
+use core::ops::Range;
 
 use super::analyze::Coefs;
 use super::{Analyzer, Scale};
@@ -45,6 +46,8 @@ pub struct Grid {
     sample_rate: f64,
     hop: i64,
     n_bands: i32,
+    read_bands: Range<i32>,
+    shifts: Vec<i32>,
     margin: i64,
     align: i64,
     buf: Vec<f32>,
@@ -85,11 +88,12 @@ impl Grid {
             .fold(0, i64::max);
         let align = 1i64 << analyzer.max_step_log2;
         Some(Grid {
-            analyzer,
             scale,
             sample_rate: cfg.sample_rate,
             hop: i64::from(cfg.hop_samples),
             n_bands,
+            read_bands: 0..n_bands,
+            shifts: (0..n_bands).map(|b| analyzer.band_step_log2(b)).collect(),
             margin,
             align,
             buf: Vec::new(),
@@ -101,7 +105,14 @@ impl Grid {
             coefs: None,
             blk1: 0,
             mags: vec![0.0; n_bands.max(1) as usize],
+            analyzer,
         })
+    }
+
+    /// Computes only `bands` from the next block on; the others read as zero.
+    pub fn read_only(&mut self, bands: Range<i32>) {
+        self.read_bands = bands.start.max(0)..bands.end.min(self.n_bands);
+        self.mags.fill(0.0);
     }
 
     /// `gbr_grid_n_bands`.
@@ -202,6 +213,15 @@ impl Grid {
             }
             None => Coefs::new(&self.analyzer),
         };
+        for b in 0..self.analyzer.n_bands_total {
+            let shift = self.analyzer.band_step_log2(b);
+            let read = if self.read_bands.contains(&b) {
+                blk0 >> shift..((blk1 - 1) >> shift) + 1
+            } else {
+                0..0
+            };
+            coefs.compute_only(b, read);
+        }
         let window = &self.buf[(w0 - self.buf_base) as usize..(w1 - self.buf_base) as usize];
         if !self.analyzer.analyze(window, w0, w1, &mut coefs) {
             return false;
@@ -240,9 +260,8 @@ impl Grid {
             }
         }
         let coefs = self.coefs.as_ref()?;
-        for b in 0..self.n_bands {
-            let shift = self.analyzer.band_step_log2(b);
-            self.mags[b as usize] = coefs.magnitude(b, c >> shift);
+        for b in self.read_bands.clone() {
+            self.mags[b as usize] = coefs.magnitude(b, c >> self.shifts[b as usize]);
         }
         let frame = GridFrame {
             frame_index: self.next_frame,
@@ -283,6 +302,41 @@ mod tests {
             assert_eq!(frames, 300_000 / 128 + 1);
             assert!(most <= 2 * GRID_CORE + 2 * g.margin + 1000, "{most}");
             assert!(g.buf_base > 250_000);
+        });
+    }
+
+    #[test]
+    fn limited_bands_match_a_full_grid_and_the_rest_reads_zero() {
+        crate::test_util::time_limited(|| {
+            let cfg = GridConfig {
+                sample_rate: 16000.0,
+                bands_per_octave: 12.0,
+                f_min: 200.0,
+                f_ref: 440.0,
+                hop_samples: 128,
+            };
+            let samples: Vec<f32> = (0..50_000)
+                .map(|i| ((i * 37) % 101) as f32 / 101.0)
+                .collect();
+            let mut full = Grid::new(&cfg).unwrap();
+            let mut limited = Grid::new(&cfg).unwrap();
+            let read = 13..40;
+            limited.read_only(read.clone());
+            for g in [&mut full, &mut limited] {
+                assert!(g.feed(&samples));
+                g.flush();
+            }
+            let mut frames = 0;
+            while let Some(f) = full.next() {
+                let l = limited.next().expect("same frame count");
+                for (b, (want, got)) in (0..).zip(f.mags.iter().zip(l.mags)) {
+                    let want = if read.contains(&b) { *want } else { 0.0 };
+                    assert_eq!(got.to_bits(), want.to_bits(), "band {b}");
+                }
+                frames += 1;
+            }
+            assert!(limited.next().is_none());
+            assert_eq!(frames, 50_000 / 128 + 1);
         });
     }
 }

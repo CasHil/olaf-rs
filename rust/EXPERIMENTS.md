@@ -188,6 +188,24 @@ flash.
 | `build-std` with `panic=immediate-abort` | engine 636 to 327 KB, but needs nightly | no (stable builds only) |
 | A faster PFFFT `radf4` | already matches C's instruction count | nothing to gain |
 
+### Gabor presets, same output (hill climb of 29 December 2026)
+
+One change at a time, scored by `node rust/bench/climb.ts OLD_DIR NEW_DIR`:
+instructions counted by callgrind, which don't vary between runs, then time
+against the noise of the old build timed twice. A change stayed if both halves
+of the corpus, the one it was tuned on and the held-out one, needed at least 2%
+less work with the same output and the FFT engine lost nothing.
+
+| Tried | Instructions, `gabor-triplet` / `robust` | Kept |
+|---|---|---|
+| Skip the bands above 4 kHz and the block margins, which nothing reads | -41% / -38% | yes |
+| Inverse FFT reads its input and writes its output without two extra copies | -7% / -6% | yes |
+| Look up each band's time step once instead of every frame | -6% / -5% | yes |
+| Input check and frequency maximum in loops that vectorize | -6% / -6% | yes |
+| Reserve each band's coefficients once per block | -0.4% / -0.1% | no |
+| Real inverse FFT without its copies | -0.7% / -0.7% | no |
+| All four together | -52% / -48%, time 0.55-0.60x / 0.50x | yes |
+
 ### Embedded: many recordings on an ESP32 (PR 24)
 
 | Tried | Result | Kept |
