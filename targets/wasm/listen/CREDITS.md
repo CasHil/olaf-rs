@@ -6,8 +6,8 @@ played by the US Army Strings, from Musopen
 The recording is in the public domain
 (https://creativecommons.org/publicdomain/mark/1.0/). It comes from librosa/data
 (`audio/Hungarian_Dance_number_5_-_Allegro_in_F_sharp_minor_(string_orchestra).hq.ogg` at
-d151e04). `reference.h` holds its fingerprints, made by `olaf_mem store`, and `reference-next.olafpk` its
-olaf-next packed index, made by `olaf_pack store` of the `olaf-rs-v0.2.0-next.1` pre-release.
+d151e04). `reference.h` holds its fingerprints, made by `olaf_mem store`, and `reference-next.peaks` its
+peaks for olaf-next, made by `rust/olaf-next/examples/bench.rs`.
 `make.sh` rebuilds all three.
 
 It replaced upstream's built-in excerpt on the demo site because that music repeats every four

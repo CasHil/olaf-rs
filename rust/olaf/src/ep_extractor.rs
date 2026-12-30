@@ -140,7 +140,7 @@ impl EpExtractor {
     }
 
     #[cfg(not(lean_engine))]
-    pub(crate) fn spectrum_mut(&mut self) -> &mut [f32; BINS] {
+    pub fn spectrum_mut(&mut self) -> &mut [f32; BINS] {
         &mut self.latest
     }
 

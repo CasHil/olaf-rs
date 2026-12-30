@@ -39,7 +39,7 @@ extern crate alloc;
 #[macro_use]
 pub mod diag;
 
-mod block_spectrum;
+pub mod block_spectrum;
 pub(crate) mod cast;
 pub mod cfmt;
 pub mod config;

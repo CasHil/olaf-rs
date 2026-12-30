@@ -141,6 +141,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
 /* The Listen page's readouts per matcher (Olaf, olaf-next). */
 .panel-title { margin: 32px 0 0; font-size: 21px; }
 .panel-title + .panel { margin-top: 12px; }
+.controls:has(#matcher) > button { min-width: 172px; }
 .controls + .note { margin: 12px 0 0; }
 .stat .label { font-size: 16px; color: var(--muted); }
 .stat .value { margin-top: 4px; font: 800 44px/1 var(--display); color: var(--indigo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -186,6 +187,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
   .idea .sub { font-size: 18px; }
   .stat .value { font-size: 36px; }
   .actions .button, .controls > button { flex: 1 1 auto; }
+  .controls:has(#matcher) > :is(button, .badge) { flex-basis: 100%; }
 }
 .text-link { font-weight: 600; font-size: 17px; }
 .steps .note { margin-top: 10px; }

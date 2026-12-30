@@ -63,7 +63,7 @@ like the original. More on the port is in [rust/README.md](rust/README.md).
 | Gabor backend (`gabor-pair`, `gabor-triplet`, `robust`) | C, with the vendored gbr | Rust, gbr translated too |
 | Index | LMDB | The same vendored LMDB (C), built from Rust's build script. Index files work with both. |
 | Threads | One | `store`, `query` and `print` use all cores (`--threads N`) |
-| Browser (WASM) | `olaf.wasm` and the offline inspector | The same exports from Rust ([`rust/wasm`](rust/wasm), [`rust/wasm-inspector`](rust/wasm-inspector)), so upstream's pages and tests run unchanged |
+| Browser (WASM) | `olaf.wasm` and the offline inspector | The same exports from Rust ([`rust/wasm`](rust/wasm), [`rust/wasm-inspector`](rust/wasm-inspector)), so upstream's pages and tests run unchanged. The demo site also runs [olaf-next](rust/olaf-next), a separate port that gives up the same output for speed |
 | ESP32 | Arduino sketches (matcher, Wi-Fi microphone) | `esp-hal` firmware ([`rust/esp32`](rust/esp32)) for ESP32 and ESP32-C3 |
 | Python wrapper | `libolaf.so` from C | `libolaf.so` from Rust ([`rust/olaf-ffi`](rust/olaf-ffi)); the wrapper runs unchanged |
 | Packaging | Docker image, portable `olaf.com` | The same image layout ([`rust/docker`](rust/docker)) and `olaf.com` around native Rust builds ([`rust/ape`](rust/ape)) |

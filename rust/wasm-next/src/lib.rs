@@ -15,135 +15,90 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `olaf-next.wasm`, the demo site's second matcher. It has the exports
-//! and imports of `olaf.wasm` (`rust/wasm`, whose `exports.rs` it shares),
-//! so the same JavaScript loads it, but it matches against an olaf-next
-//! packed index, `targets/wasm/listen/reference-next.olafpk`, made by
-//! `olaf_pack store` of the `olaf-rs-v0.2.0-next.1` pre-release
-//! (`targets/wasm/listen/make.sh`). It uses the settings that index records:
-//! triplets and the library settings; the index keeps hops in units of two
-//! and no hash stored more than three times.
+//! `olaf-next.wasm`, the demo site's first matcher: it takes the
+//! microphone at the browser's own sample rate, resamples it to 16 kHz and
+//! recognises one recording with [`olaf_next`]. It holds only that, so
+//! that it starts quickly and needs little memory; the exact port is
+//! `rust/wasm`.
 //!
 //! [`Module`] is the platform-free part, tested on the host; the exported
 //! functions only move pointers.
 
-use olaf::config::Config;
-use olaf::ep_extractor::BINS;
-use olaf::listener::{Block, Listener};
+pub mod resampler;
+
 use olaf::matcher::Match;
-use olaf::packed::PackedDb;
+use olaf_next::{Matcher, Recording};
+use resampler::Resampler;
 
-/// The packed index compiled into the module.
-pub static REFERENCE: &[u8] = include_bytes!("../../../targets/wasm/listen/reference-next.olafpk");
+/// The recording's peaks, made by `targets/wasm/listen/make.sh`.
+pub static REFERENCE: &[u8] = include_bytes!("../../../targets/wasm/listen/reference-next.peaks");
 
-/// Where the module's callbacks go: the JavaScript imports in the browser,
-/// a recorder in the tests.
-pub trait Env {
-    /// `olaf_fp_matcher_callback`.
-    fn on_match(m: &Match<'_>);
-    /// `olaf_spectrum_callback`: one block's magnitudes.
-    fn on_spectrum(block_index: i32, magnitudes: &[f32; BINS]);
-    /// `olaf_event_point_callback`.
-    fn on_event_point(time_index: i32, frequency_bin: i32, magnitude: f32);
+const HOP: usize = 256;
+
+/// Resampler and matcher for one stream.
+pub struct Module<F: FnMut(&Match<'_>)> {
+    resampler: Resampler,
+    matcher: Matcher<'static, F>,
+    hop: Vec<f32>,
 }
 
-/// The matcher's state.
-pub struct Module {
-    config: &'static Config,
-    listener: Listener<'static, PackedDb<'static>, fn(&Match<'_>)>,
-}
-
-/// `int` as C converts a `size_t` to it.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    reason = "C's implicit size_t to int conversion"
-)]
-fn c_int(n: usize) -> i32 {
-    n as i32
-}
-
-impl Module {
-    /// The compiled-in index, with the settings it was made with.
+impl<F: FnMut(&Match<'_>)> Module<F> {
+    /// A matcher for audio at `sample_rate` Hz, or `None` when the
+    /// resampler can't take that rate.
     ///
     /// # Panics
-    /// Never: the compiled-in index is valid (see the tests).
-    #[must_use]
-    pub fn new<E: Env>() -> Module {
-        let db = PackedDb::new(REFERENCE).expect("a valid index"); // INFALLIBLE: tested below
-        let config: &'static Config = Box::leak(Box::new(db.settings().config()));
-        let on_match: fn(&Match<'_>) = E::on_match;
-        let mut listener =
-            Listener::new(config, db, on_match).expect("the index's settings are valid"); // INFALLIBLE: fixed settings
-        listener.keep_peaks();
-        Module { config, listener }
+    /// Never: the compiled-in recording has pairs of peaks (see the tests).
+    pub fn new(sample_rate: u32, on_match: F) -> Option<Self> {
+        let reference = Recording {
+            peaks: REFERENCE,
+            audio_id: 1,
+            audio_path: b"",
+        };
+        Some(Module {
+            resampler: Resampler::new(sample_rate)?,
+            matcher: Matcher::new(reference, on_match).expect("a recording with peaks"),
+            hop: Vec::with_capacity(HOP),
+        })
     }
 
-    /// `olaf_wasm_describe`: sample rate, block size, step size and the
-    /// event point latency in blocks.
-    #[must_use]
-    pub fn describe(&self) -> [i32; 4] {
-        let c = self.config;
-        [
-            c.audio_sample_rate,
-            c.audio_block_size,
-            c.audio_step_size,
-            c.filter_size_time - 1 - c.half_filter_size_time,
-        ]
-    }
-
-    /// `olaf_fingerprint_match`: adds mono samples at 16 kHz and returns the
-    /// index of the current audio block, or -1 once extraction failed.
-    /// With `visualize`, every block's spectrum and new event points go to
-    /// `E` before the block is matched.
-    pub fn fingerprint_match<E: Env>(&mut self, samples: &[f32], visualize: bool) -> i32 {
-        // Display the physical center. Hashes retain the legacy time label.
-        let correction = 2 * self.config.half_filter_size_time + 1 - self.config.filter_size_time;
-        self.listener.push_observed(samples, |block: &Block<'_>| {
-            if visualize {
-                E::on_spectrum(c_int(block.index), block.magnitudes);
-                for ep in block.peaks {
-                    E::on_event_point(ep.time_index + correction, ep.frequency_bin, ep.magnitude);
-                }
+    /// Adds mono samples and returns how many blocks were matched so far.
+    pub fn push(&mut self, samples: &[f32]) -> usize {
+        let (matcher, hop) = (&mut self.matcher, &mut self.hop);
+        self.resampler.push(samples, |sample| {
+            hop.push(sample);
+            if hop.len() == HOP {
+                matcher.push(hop);
+                hop.clear();
             }
         });
-        if self.listener.failed() {
-            -1
-        } else {
-            c_int(self.listener.blocks())
-        }
+        matcher.blocks()
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-#[path = "../../wasm/src/exports.rs"]
 mod exports;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use olaf::packed::Settings;
 
-    struct Quiet;
-
-    impl Env for Quiet {
-        fn on_match(_: &Match<'_>) {}
-        fn on_spectrum(_: i32, _: &[f32; BINS]) {}
-        fn on_event_point(_: i32, _: i32, _: f32) {}
+    #[test]
+    fn takes_the_rates_browsers_use() {
+        for rate in [
+            16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 96_000, 192_000,
+        ] {
+            let mut module = Module::new(rate, |_| {}).expect("a common rate");
+            let second = vec![0.0; rate as usize];
+            assert!((61..=62).contains(&module.push(&second)), "{rate} Hz");
+        }
     }
 
     #[test]
-    fn the_index_is_an_olaf_next_library_index() {
-        assert_eq!(&REFERENCE[..8], b"OLAFPK2\0");
-        let db = PackedDb::new(REFERENCE).expect("valid");
-        assert_eq!(db.settings(), Settings::Esp32Library);
-        assert_eq!(db.recordings(), 1);
-    }
-
-    #[test]
-    fn describes_the_same_audio_grid_as_olaf_wasm() {
-        let [rate, block, step, latency] = Module::new::<Quiet>().describe();
-        assert_eq!([rate, block, step], [16000, 1024, 256]);
-        assert!(latency >= 0);
+    fn silence_never_matches() {
+        let mut found = 0;
+        let mut module = Module::new(48_000, |m| found += m.match_count).expect("a common rate");
+        module.push(&vec![0.0; 48_000 * 5]);
+        drop(module);
+        assert_eq!(found, 0);
     }
 }

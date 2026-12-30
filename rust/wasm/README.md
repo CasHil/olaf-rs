@@ -39,13 +39,9 @@ The site's `olaf.wasm` has its own built-in recording, Brahms's Hungarian Dance
 No. 5 (`targets/wasm/listen`, public domain), compiled in with `OLAF_FP_REF_MEM`.
 `targets/wasm/match_tracker_test.mjs` checks how well the Listen and spectrogram
 pages follow it (`js/match_tracker.js`) on the module's own match reports.
-The Listen page can also run `olaf-next.wasm` (`rust/wasm-next`), on its own or
-side by side with this module on the same microphone input. It takes the olaf
-crate from the experimental `olaf-rs-v0.2.0-next.1` pre-release, so olaf-next
-stays off master, and matches against that release's packed index of the same
-recording (`targets/wasm/listen/reference-next.olafpk`).
-`node targets/wasm/olaf_next_test.ts olaf-next.wasm` checks that it recognises
-the recording through noise.
+The Listen page starts with `olaf-next.wasm` (`rust/wasm-next`), which runs
+[olaf-next](../olaf-next), the port that may differ from Olaf to be fast. This module is
+its choice "Original", on its own or on the same microphone input as olaf-next.
 
 ## Checking it against C
 

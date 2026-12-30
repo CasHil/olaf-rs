@@ -10,15 +10,23 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "olaf"
-version = "0.1.0"
-source = "git+https://github.com/CasHil/olaf-rs?tag=olaf-rs-v0.2.0-next.1#85e457e5a8edcd3a1f67b6ace9da717aaba0fdba"
+version = "0.2.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
+name = "olaf-next"
+version = "0.3.0-next.1"
+dependencies = [
+ "libm",
+ "olaf",
+]
+
+[[package]]
 name = "olaf-next-wasm"
-version = "0.2.0-next.1"
+version = "0.3.0-next.1"
 dependencies = [
  "olaf",
+ "olaf-next",
 ]
