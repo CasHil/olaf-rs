@@ -16,10 +16,10 @@ web=$root/targets/wasm
 rm -rf "$out"
 mkdir -p "$out"
 # The public pages: the developer checks (test.html, resample.html) stay out.
-cp "$web"/index.html "$web"/basic.html "$web"/spectrogram.html "$web"/*.css "$web"/*.webp "$out"/
+cp "$web"/index.html "$web"/basic.html "$web"/listen-?.html "$web"/spectrogram.html "$web"/*.css "$web"/*.webp "$out"/
 cp -r "$web/js" "$web/inspector" "$web/fonts" "$out"/
 mkdir "$out/listen"
-cp "$web/listen/hungarian-dance-5.mp3" "$web/listen/CREDITS.md" "$out/listen"/
+cp "$web/listen/hungarian-dance-5.mp3" "$web/listen/reference-next.peaks" "$web/listen/CREDITS.md" "$out/listen"/
 rm "$out/inspector/examples/make.sh"
 # The microphone pages match against the site's own recording (targets/wasm/listen), not
 # upstream's built-in excerpt. Its own target dir, so cargo never mixes the two references.
@@ -27,10 +27,12 @@ OLAF_FP_REF_MEM="$web/listen/reference.h" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-
 	"$here/build.sh" "$out/js/olaf.wasm"
 "$here/build.sh" "$out/js/olaf-next.wasm" "$root/rust/wasm-next"
 node --disable-warning=ExperimentalWarning --input-type=module - "$out/js" <<'JS'
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { globSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-const source = process.argv[2] + "/olaf_next_processor.ts";
-writeFileSync(source.replace(".ts", ".js"), stripTypeScriptTypes(readFileSync(source, "utf8")));
-rmSync(source);
+for (const source of globSync(process.argv[2] + "/*.ts")) {
+	const script = stripTypeScriptTypes(readFileSync(source, "utf8")).replace(/(from "\.\/\w+)\.ts"/g, '$1.js"');
+	writeFileSync(source.replace(/\.ts$/, ".js"), script);
+	rmSync(source);
+}
 JS
 "$here/build.sh" "$out/inspector/olaf-inspector.wasm" "$root/rust/wasm-inspector"

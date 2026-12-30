@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Let Olaf listen · Olaf demo</title>
 <meta name="description" content="Olaf listens through your microphone and follows a song as it plays, in your browser.">
+<script>
+	const variant = new URLSearchParams(location.search).get("variant");
+	if (/^[abc]$/.test(variant)) location.replace("listen-" + variant + ".html");
+</script>
 <link rel="icon" href="inspector/olaf.svg">
 <link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="js/olaf-next.wasm" as="fetch" crossorigin>

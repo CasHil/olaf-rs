@@ -31,9 +31,22 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
-      - uses: CasHil/doubletake/action@067a71795287fcdac7e5ee74132971c29c47d34b # 0.4.0 and later fixes, 28 December 2026
+      - name: The browser hears the recording as its microphone
+        run: |
+          cat > /tmp/microphone.html <<'HTML'
+          <script>
+          navigator.mediaDevices.getUserMedia = async () => {
+            const context = new AudioContext(), speaker = context.createMediaStreamDestination(), song = context.createBufferSource();
+            song.buffer = await context.decodeAudioData(await (await fetch("listen/hungarian-dance-5.mp3")).arrayBuffer());
+            song.connect(speaker);
+            setTimeout(() => song.start(), 1500);
+            return speaker.stream;
+          };
+          </script>
+          HTML
+      - uses: CasHil/doubletake/action@0f560424f8500bee975bf5395a6b70e5a2e7c875 # 0.4.0 and picking between versions, 30 December 2026
         with:
-          build: (cd rust/wasm && rustup toolchain install) && rust/wasm/build_site.sh site
+          build: (cd rust/wasm && rustup toolchain install) && rust/wasm/build_site.sh site && sed -i "/<head>/r /tmp/microphone.html" site/basic.html $(ls site/listen-?.html 2>/dev/null)
           build-timeout: "900"
           start: python3 -m http.server "$PORT" --directory site
           pages: |
