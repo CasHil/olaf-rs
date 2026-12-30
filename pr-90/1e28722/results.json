@@ -1,0 +1,315 @@
+{
+  "version": 4,
+  "sha": "1e287228e6383214aa1ce3030f0b65c35bbfe125",
+  "baseSha": "ea27b2f4c1865f2c4c429b4d3c108da1246e32f4",
+  "preview": null,
+  "problems": [],
+  "none": null,
+  "criteria": [
+    {
+      "n": 1,
+      "title": "The page starts with olaf-next",
+      "path": "/basic.html",
+      "options": {},
+      "steps": [
+        "Then see \"answers as soon as it is sure\""
+      ],
+      "before": {
+        "clip": "1-before.webp",
+        "held": false,
+        "error": "Expected to see \"answers as soon as it is sure\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "1-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 2,
+      "title": "Both can be compared",
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "When choose \"Both\" from \"Matcher\"",
+        "Then see \"Original\""
+      ],
+      "before": {
+        "clip": "2-before.webp",
+        "held": false,
+        "error": "Expected \"Both\" in \"Matcher\", but it only has \"Olaf\", \"olaf-next (experimental)\", \"Both, side by side\"."
+      },
+      "after": {
+        "clip": "2-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-3-before.png",
+      "after": "page-3-after.png",
+      "spots": [
+        {
+          "before": "page-3-spot-1-before.png",
+          "after": "page-3-spot-1-after.png"
+        },
+        {
+          "before": "page-3-spot-2-before.png",
+          "after": "page-3-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "After a few seconds Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too."
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf"
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next (experimental)"
+        },
+        {
+          "kind": "removed",
+          "text": "Both, side by side"
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "added",
+          "text": "Original"
+        },
+        {
+          "kind": "added",
+          "text": "Both"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next is the experimental version from the post. It builds each fingerprint from three peaks instead of two and keeps a smaller index that rounds some detail away. On this one recording it tends to recognise the music about a second sooner and hold on to it through more noise. Its smaller index only pays off with hours of music. Pick Both to run the same sound through each."
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf"
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next answers as soon as it is sure. Original works exactly like Olaf’s own C code and takes about five seconds."
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the experimental matcher on this page, is meant to differ. Source under AGPL-3.0."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the fast matcher on this page, is meant to differ. Source under AGPL-3.0."
+        }
+      ],
+      "path": "/basic.html",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-4-before.png",
+      "after": "page-4-after.png",
+      "spots": [
+        {
+          "before": "page-4-spot-1-before.png",
+          "after": "page-4-spot-1-after.png"
+        },
+        {
+          "before": "page-4-spot-2-before.png",
+          "after": "page-4-spot-2-after.png"
+        },
+        {
+          "before": "page-4-spot-3-before.png",
+          "after": "page-4-spot-3-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "After a few seconds Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too."
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf"
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next (experimental)"
+        },
+        {
+          "kind": "removed",
+          "text": "Both, side by side"
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "added",
+          "text": "Original"
+        },
+        {
+          "kind": "added",
+          "text": "Both"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next is the experimental version from the post. It builds each fingerprint from three peaks instead of two and keeps a smaller index that rounds some detail away. On this one recording it tends to recognise the music about a second sooner and hold on to it through more noise. Its smaller index only pays off with hours of music. Pick Both to run the same sound through each."
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf"
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next answers as soon as it is sure. Original works exactly like Olaf’s own C code and takes about five seconds."
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the experimental matcher on this page, is meant to differ. Source under AGPL-3.0."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the fast matcher on this page, is meant to differ. Source under AGPL-3.0."
+        }
+      ],
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      }
+    }
+  ]
+}
