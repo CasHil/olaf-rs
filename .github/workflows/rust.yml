@@ -71,7 +71,6 @@ jobs:
             wasm_next:
               - '.github/workflows/rust.yml'
               - 'rust/wasm-next/**'
-              - 'rust/olaf-next/**'
               - 'rust/wasm/src/exports.rs'
               - 'rust/wasm/build.sh'
               - 'targets/wasm/js/olaf_wasm.js'

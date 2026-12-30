@@ -108,7 +108,7 @@ def use_checkouts(package):
     if not os.path.isfile(zon_path):
         return
     zon = PINNED.sub(lambda m: checked_out(package, m), open(zon_path).read())
-    assert '"git+' not in zon, f"{zon_path} has a dependency this script can't check out"
+    assert ".url" not in zon, f"{zon_path} has a dependency this script can't check out"
     open(zon_path, "w").write(zon)
 use_checkouts(work)
 PY
