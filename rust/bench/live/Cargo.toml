@@ -1,0 +1,18 @@
+[package]
+name = "olaf-live-bench"
+version = "0.2.0"
+edition = "2021"
+description = "Exact against live matching: time to the first match, misses, wrong places and false alarms"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Its own workspace, like the other tools in rust/.
+[workspace]
+
+[dependencies]
+olaf = { path = "../../olaf", default-features = false, features = ["std"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

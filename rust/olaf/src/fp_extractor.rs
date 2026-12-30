@@ -98,7 +98,7 @@ impl Reach {
 }
 
 impl Fingerprint {
-    fn from_points(a: &EventPoint, b: &EventPoint, c: &EventPoint) -> Fingerprint {
+    pub(crate) fn from_points(a: &EventPoint, b: &EventPoint, c: &EventPoint) -> Fingerprint {
         Fingerprint {
             frequency_bin1: a.frequency_bin,
             time_index1: a.time_index,

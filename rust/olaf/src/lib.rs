@@ -59,6 +59,7 @@ mod lean_kernels;
 #[cfg(any(lean_engine, test))]
 mod lean_peaks;
 pub mod listener;
+pub mod live;
 pub mod log_peaks;
 pub mod matcher;
 pub mod max_filter;
@@ -93,6 +94,13 @@ pub(crate) mod math {
         let r = x.sqrt();
         #[cfg(not(feature = "std"))]
         let r = libm::sqrt(x);
+        r
+    }
+    pub fn ln(x: f32) -> f32 {
+        #[cfg(feature = "std")]
+        let r = x.ln();
+        #[cfg(not(feature = "std"))]
+        let r = libm::logf(x);
         r
     }
     pub fn cosf(x: f32) -> f32 {

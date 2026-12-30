@@ -20,11 +20,11 @@
 
 use crate::config::Config;
 #[cfg(not(lean_engine))]
-use crate::ep_extractor::EpExtractor as Extractor;
+pub(crate) use crate::ep_extractor::EpExtractor as Extractor;
 use crate::ep_extractor::{EventPoint, BINS};
 use crate::fp_extractor::{Fingerprint, FpExtractor};
 #[cfg(lean_engine)]
-use crate::lean_peaks::LeanExtractor as Extractor;
+pub(crate) use crate::lean_peaks::LeanExtractor as Extractor;
 use alloc::vec::Vec;
 
 /// Result of one pull.
