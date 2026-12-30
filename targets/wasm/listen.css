@@ -1,4 +1,4 @@
-.listen { --cream: #fff; --rule: #dcdce6; --track: #f0f0f5; --panel: #1f1d52; --known: #8b89bb; --fresh: #fff; --ink: #1f1d52; }
+.listen { --cream: #fff; --rule: #dcdce6; --track: #f0f0f5; --panel: #1f1d52; --known: #9c9ac8; --fresh: #fff; --ink: #1f1d52; }
 .listen main { padding-top: 24px; }
 .listen h1 { max-width: 12em; font-size: 60px; line-height: 1; letter-spacing: -0.025em; }
 .listen .lead { margin: 16px 0 0; max-width: 34em; font-size: 20px; line-height: 1.45; }
@@ -20,9 +20,8 @@
 #flight { position: absolute; inset: 0; height: 100%; pointer-events: none; }
 .picture { position: relative; }
 #heard { height: 110px; }
-#votes { height: 380px; }
-#sound, #kept { height: 150px; }
-#whole { height: 70px; }
+#sound, #kept { height: 130px; }
+#whole { height: 110px; }
 #flight { z-index: 0; }
 #hears { position: relative; z-index: 1; width: fit-content; padding-right: 8px; background: var(--panel); }
 .noise { display: grid; grid-template-columns: auto 1fr; max-width: 640px; margin-top: 20px; color: var(--indigo); }
@@ -34,26 +33,20 @@
 .noise input::-webkit-slider-thumb { appearance: none; width: 32px; height: 32px; margin-top: -14px; border: 0; border-radius: 50%; background: var(--thumb, var(--indigo)); }
 .noise input::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--thumb, var(--indigo)); }
 .noise small { font-size: 16px; font-weight: 400; color: var(--body); }
-.b { --cream: #1f1d52; --panel: #fff; --indigo: #fff; --body: #d9d8ea; --muted: #b7b5d3; --rule: #45437c; --track: #33316a; --known: #c9c8da; color-scheme: dark; }
-.b .picture .label { color: #1f1d52; }
-.b .skip { color: #1f1d52; }
 .more { max-width: 40em; margin-top: 72px; font-size: 17px; }
 .more fieldset { margin: 0 0 24px; padding: 0; border: 0; }
 .more legend { margin-bottom: 8px; padding: 0; font: 800 24px/1.2 var(--display); color: var(--indigo); }
 .more label { display: flex; align-items: baseline; gap: 12px; padding: 7px 0; font-weight: 400; color: var(--body); font-size: 17px; }
-.listen.b .more input { appearance: none; border: 2px solid var(--muted); border-radius: 50%; }
-.listen.b .more input:checked { border-color: #fff; background: #fff; box-shadow: inset 0 0 0 3px var(--cream); }
 .more input { flex: none; width: 18px; height: 18px; margin: 0; transform: translateY(3px); }
 #log { max-height: 192px; overflow: auto; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 #log p { margin: 0; }
 @media (min-width: 640px) { .listen .top-nav a[aria-current] { background: none; color: var(--indigo); text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 6px; } }
 @media (min-width: 1000px) {
-  .listen main { display: grid; grid-template: "words says" "words picture" "words noise" 1fr / 380px 1fr; column-gap: 56px; }
+  .listen main { display: grid; grid-template: "words says" "words picture" 1fr / 380px 1fr; column-gap: 56px; }
   .listen :is(.top, main, .foot) { max-width: 1240px; }
   .words { grid-area: words; }
   .says { grid-area: says; margin: 0; }
   .picture { grid-area: picture; }
-  .noise { grid-area: noise; }
   .more { grid-column: 1 / -1; }
   .listen .controls button { transition: none; min-width: 0; flex: 1; }
 }
@@ -70,12 +63,14 @@
   .picture canvas + .label { margin-top: 14px; }
   #song { height: 186px; }
   #heard { height: 62px; }
-  #votes { height: 300px; }
-  #sound, #kept { height: 74px; }
-  #whole { height: 58px; }
-  .c .picture canvas + .label { margin-top: 10px; }
-  .c .picture .label { margin-bottom: 6px; }
-  .noise { margin-top: 14px; }
+  #sound, #kept { height: 66px; }
+  #whole { height: 74px; }
+  .b .picture canvas + .label { margin-top: 10px; }
+  .b .picture .label { margin-bottom: 6px; }
+  .noise { gap: 0 16px; align-items: center; margin-top: 10px; }
+  .noise :is(label, input) { grid-column: auto; }
+  .noise small { display: none; }
+  .says { margin-top: 10px; }
   .listen .top-nav { padding: 8px 0 20px; background: var(--cream); }
   .listen .top-nav a { min-height: 56px; padding: 0; font: 800 32px/1 var(--display); color: var(--indigo); letter-spacing: -0.01em; }
   .listen .top-nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--sunflower); text-decoration-thickness: 4px; text-underline-offset: 6px; }

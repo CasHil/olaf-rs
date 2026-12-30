@@ -4,17 +4,19 @@ const ENOUGH_TONES = 20;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 type Message = [headline: string, why: string];
-export interface Words { idle: Message; comparing: Message; found: (listening: Listening) => string }
+export interface Words { idle: Message; comparing: Message; found: string }
 
 const seconds = (value: number) => `${value.toFixed(1)} seconds`;
 
+const NOISY = 0.3;
+
 export function openPage(words: Words, draw: (listening: Listening, now: number) => void): Listening {
 	const log = $("log"), toggle = $("toggle"), status = $("status"), found = $("found");
-	const player = $<HTMLAudioElement>("player"), play = $("play");
+	const player = $<HTMLAudioElement>("player"), play = $("play"), noise = $<HTMLInputElement>("noise");
 	const message: Record<Phase, () => Message> = {
 		idle: () => words.idle,
 		listening: () => listening.heard.length > ENOUGH_TONES ? words.comparing : ["Now play the song out loud", "Headphones won’t work."],
-		found: () => [`${seconds(listening.position ?? LENGTH)} into the song`, listening.active.length > 1 ? after() : words.found(listening)],
+		found: () => [`${seconds(listening.position ?? LENGTH)} into the song`, listening.active.length > 1 ? after() : Number(noise.value) > NOISY ? "Noise hides some tones, but enough are left." : words.found],
 		blocked: () => ["Olaf can’t hear anything", "Allow the microphone in your browser and try again."],
 	};
 
@@ -43,11 +45,13 @@ export function openPage(words: Words, draw: (listening: Listening, now: number)
 
 	const tick = (now: number) => {
 		update();
+		listening.noise = Number(noise.value);
+		listening.mixNoise();
 		draw(listening, now);
 		requestAnimationFrame(tick);
 	};
 
-	toggle.addEventListener("click", () => { if (listening.active.length) { player.pause(); listening.stop(); } else void listening.start(); });
+	toggle.addEventListener("click", () => { if (listening.active.length) { player.pause(); noise.value = "0"; listening.stop(); } else void listening.start(); });
 	for (const choice of document.querySelectorAll<HTMLInputElement>("[name=matcher]")) {
 		choice.addEventListener("change", () => { void listening.choose(choice.value); });
 	}

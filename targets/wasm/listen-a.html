@@ -16,7 +16,7 @@
 <main id="main">
 <div class="words"><h1>Olaf finds your place in a song</h1>
 <p class="lead">Play any part of this song out loud. Olaf listens through your microphone and tells you which second you’re at.</p>
-<div class="controls"><button id="toggle" type="button">Start listening</button><button id="play" type="button">Play the song</button></div></div><div class="says"><p id="status" role="status"></p><p id="found"></p></div>
+<div class="controls"><button id="toggle" type="button">Start listening</button><button id="play" type="button">Play the song</button></div><div class="noise"><label for="noise">Add noise</label><input id="noise" type="range" min="0" max="1" step="0.01" value="0" aria-describedby="none loud"><small id="none">none</small><small id="loud">as loud as the song</small></div></div><div class="says"><p id="status" role="status"></p><p id="found"></p></div>
 <div class="picture"><p class="label">The song, in three lines of ten seconds</p>
 <canvas id="song" role="img" aria-label="The loud tones of the song as dots, ten seconds on each line. The ones Olaf has heard turn yellow."></canvas>
 <p class="label" id="hears">What Olaf hears</p>

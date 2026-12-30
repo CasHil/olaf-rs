@@ -1,7 +1,7 @@
 import { LENGTH, loadPeaks, pitch, SECONDS_PER_HOP, Song, type Peak } from "./listening.ts";
 import { colour, dot, openPage, sheet } from "./listen_page.ts";
 
-const ROWS = 3, ROW_HOPS = LENGTH / ROWS / SECONDS_PER_HOP, FLIGHT = 900;
+const ROWS = 3, ROW_HOPS = LENGTH / ROWS / SECONDS_PER_HOP, FLIGHT = 1400;
 const song = new Song(await loadPeaks());
 const [known, matched, fresh] = [colour("--known"), colour("--sunflower"), colour("--fresh")];
 const drawSong = sheet("song"), drawHeard = sheet("heard"), drawFlight = sheet("flight");
@@ -15,10 +15,10 @@ const easeInOut = (t: number) => t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2
 openPage({
 	idle: ["Each dot is a loud tone", "Olaf remembers only these."],
 	comparing: ["Where are these dots in the song?", "Olaf compares them with all three lines."],
-	found: () => "The same dots are there, in the same order.",
+	found: "The same dots are there, in the same order.",
 }, (listening, now) => {
 	const { pen, width, height } = drawSong();
-	const row = height / ROWS, radius = Math.max(1.5, width / 400), tall = row * 0.8;
+	const row = height / ROWS, radius = Math.max(1.8, width / 360), tall = row * 0.8;
 	const spot = ({ hop, bin }: Peak) => ({
 		x: (hop % ROW_HOPS) / ROW_HOPS * width,
 		y: Math.floor(hop / ROW_HOPS) * row + row * 0.9 - pitch(bin) * tall,
