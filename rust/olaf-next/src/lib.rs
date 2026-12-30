@@ -15,17 +15,59 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+//! The Olaf port that is optimized as far as it goes. It recognises one
+//! recording in live audio as early as the evidence allows, and may differ
+//! from Olaf wherever that helps; `rust/olaf` is the port that doesn't.
+//!
+//! [`olaf::listener::Listener`] follows the C code: it collects 30 peaks,
+//! combines them into at most 30 fingerprints and reports once a second.
+//! [`Matcher`] hashes pairs the same way ([`olaf::fp_extractor::hash`]) but
+//! looks every pair of peaks up as soon as its second peak is found, leaves
+//! no pair out and reports at the first audio block with enough evidence.
+//! Each hit counts for how unlikely it is by chance: hits on a hash the
+//! recording has often say little.
+//!
+//! The recording is stored as its peaks ([`pack_peaks`]), and
+//! [`Matcher::new`] builds the index of pairs from them. `examples/bench.rs`
+//! chose the settings and measures them.
+
+#![cfg_attr(not(test), no_std)]
+
+extern crate alloc;
+
 use alloc::{collections::VecDeque, vec, vec::Vec};
 
-use crate::block_spectrum::{BlockSpectrum, Front, BLOCK};
-use crate::cast::ToF32;
-use crate::config::Config;
-use crate::ep_extractor::{EventPoint, BINS};
-use crate::features::Extractor;
-use crate::fp_extractor::{hash, Fingerprint};
-use crate::listener::Block;
-use crate::matcher::Match;
-use crate::mem::{try_pack, unpack};
+use olaf::block_spectrum::{BlockSpectrum, Front, BLOCK};
+use olaf::config::Config;
+use olaf::ep_extractor::{EventPoint, BINS};
+use olaf::features::Extractor;
+use olaf::fp_extractor::{hash, Fingerprint};
+use olaf::listener::Block;
+use olaf::matcher::Match;
+use olaf::mem::{try_pack, unpack};
+
+trait ToF32 {
+    fn to_f32(self) -> f32;
+}
+
+impl ToF32 for i32 {
+    #[expect(clippy::cast_precision_loss, reason = "counts and hops below 2^24")]
+    fn to_f32(self) -> f32 {
+        self as f32
+    }
+}
+
+impl ToF32 for usize {
+    #[expect(clippy::cast_precision_loss, reason = "counts below 2^24")]
+    fn to_f32(self) -> f32 {
+        self as f32
+    }
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "saturates")]
+fn to_i32(value: f32) -> i32 {
+    value as i32
+}
 
 const HOP: usize = 256;
 const PEAK_FILTER_HOPS: i32 = 4;
@@ -106,7 +148,7 @@ fn unpack_peak(packed: u32) -> EventPoint {
     }
 }
 
-/// The peaks of a recording (mono, 16 kHz) as [`LiveMatcher::new`] takes
+/// The peaks of a recording (mono, 16 kHz) as [`Matcher::new`] takes
 /// them: four bytes per peak, little endian, the hop above nine bits of
 /// frequency bin.
 #[must_use]
@@ -137,9 +179,9 @@ impl RecentPeaks {
     }
 }
 
-/// What the live matcher needs to know about its recording.
+/// What the matcher needs to know about its recording.
 #[derive(Clone, Copy, Debug)]
-pub struct LiveReference<'a> {
+pub struct Recording<'a> {
     /// The recording's peaks, from [`pack_peaks`].
     pub peaks: &'a [u8],
     /// Reported as [`Match::match_identifier`].
@@ -187,7 +229,7 @@ impl PairIndex {
     fn evidence(&self, hits: usize) -> i32 {
         let near_one_offset_by_chance = 3.0 * hits.to_f32() / self.hops.to_f32();
         let likelier = PAIR_SURVIVES_NOISE / near_one_offset_by_chance;
-        crate::cast::to_i32(f64::from(NAT * crate::math::ln(likelier)))
+        to_i32(NAT * libm::logf(likelier))
     }
 }
 
@@ -290,8 +332,8 @@ impl Votes {
 /// Matches live audio against one recording and reports to `on_result` as
 /// soon as it is recognised, then once a second: the match while it lasts,
 /// an empty one (`match_count` 0) otherwise.
-pub struct LiveMatcher<'a, F: FnMut(&Match<'_>)> {
-    reference: LiveReference<'a>,
+pub struct Matcher<'a, F: FnMut(&Match<'_>)> {
+    reference: Recording<'a>,
     stream: PeakStream,
     tracker: OffsetTracker,
     on_result: F,
@@ -363,11 +405,11 @@ impl OffsetTracker {
     }
 }
 
-impl<'a, F: FnMut(&Match<'_>)> LiveMatcher<'a, F> {
+impl<'a, F: FnMut(&Match<'_>)> Matcher<'a, F> {
     /// A matcher for this recording, or `None` when it has no pair of peaks.
-    pub fn new(reference: LiveReference<'a>, on_result: F) -> Option<Self> {
+    pub fn new(reference: Recording<'a>, on_result: F) -> Option<Self> {
         let index = PairIndex::new(reference.peaks)?;
-        Some(LiveMatcher {
+        Some(Matcher {
             reference,
             stream: PeakStream::new(),
             tracker: OffsetTracker {
@@ -395,7 +437,7 @@ impl<'a, F: FnMut(&Match<'_>)> LiveMatcher<'a, F> {
     /// Adds samples like [`Self::push`] and shows every processed block to
     /// `on_block` before it is matched.
     pub fn push_observed(&mut self, samples: &[f32], mut on_block: impl FnMut(&Block<'_>)) {
-        let LiveMatcher {
+        let Matcher {
             reference,
             stream,
             tracker,
@@ -424,7 +466,7 @@ fn no_match() -> Match<'static> {
     }
 }
 
-fn matched<'a>(reference: &LiveReference<'a>, votes: &Votes, offset: i32) -> Match<'a> {
+fn matched<'a>(reference: &Recording<'a>, votes: &Votes, offset: i32) -> Match<'a> {
     let hops = || votes.at(offset).map(|v| v.from.0);
     let (start, stop) = (hops().min().unwrap_or(0), hops().max().unwrap_or(0));
     let seconds = |hop: i32| hop.to_f32() * SECONDS_PER_HOP;
@@ -485,12 +527,12 @@ mod tests {
     fn listen(peaks: &[u8], samples: &[f32]) -> Vec<Heard> {
         let blocks = core::cell::Cell::new(0);
         let mut heard = Vec::new();
-        let reference = LiveReference {
+        let reference = Recording {
             peaks,
             audio_id: 7,
             audio_path: b"melody",
         };
-        let mut matcher = LiveMatcher::new(reference, |m: &Match<'_>| {
+        let mut matcher = Matcher::new(reference, |m: &Match<'_>| {
             heard.push(Heard {
                 blocks: blocks.get(),
                 count: m.match_count,
@@ -561,11 +603,11 @@ mod tests {
 
     #[test]
     fn needs_a_recording_with_peaks() {
-        let reference = LiveReference {
+        let reference = Recording {
             peaks: &pack_peaks(&vec![0.0; 16_000]),
             audio_id: 1,
             audio_path: b"",
         };
-        assert!(LiveMatcher::new(reference, |_| {}).is_none());
+        assert!(Matcher::new(reference, |_| {}).is_none());
     }
 }

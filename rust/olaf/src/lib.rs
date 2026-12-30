@@ -39,7 +39,7 @@ extern crate alloc;
 #[macro_use]
 pub mod diag;
 
-mod block_spectrum;
+pub mod block_spectrum;
 pub(crate) mod cast;
 pub mod cfmt;
 pub mod config;
@@ -59,21 +59,6 @@ mod lean_kernels;
 #[cfg(any(lean_engine, test))]
 mod lean_peaks;
 pub mod listener;
-/// Recognises one recording in live audio as early as the evidence allows
-/// (not in upstream Olaf).
-///
-/// [`crate::listener::Listener`] follows the C code: it collects 30 peaks,
-/// combines them into at most 30 fingerprints and reports once a second.
-/// [`live::LiveMatcher`] hashes the same way ([`crate::fp_extractor::hash`]) but
-/// looks every pair of peaks up as soon as its second peak is found, leaves no pair out
-/// and reports at the first audio block with enough evidence. Each hit
-/// counts for how unlikely it is by chance: hits on a hash the recording
-/// has often say little.
-///
-/// The recording is stored as its peaks ([`live::pack_peaks`]), and
-/// [`live::LiveMatcher::new`] builds the index of pairs from them.
-/// `rust/bench/live` chose the settings and measures them.
-pub mod live;
 pub mod log_peaks;
 pub mod matcher;
 pub mod max_filter;
@@ -108,13 +93,6 @@ pub(crate) mod math {
         let r = x.sqrt();
         #[cfg(not(feature = "std"))]
         let r = libm::sqrt(x);
-        r
-    }
-    pub fn ln(x: f32) -> f32 {
-        #[cfg(feature = "std")]
-        let r = x.ln();
-        #[cfg(not(feature = "std"))]
-        let r = libm::logf(x);
         r
     }
     pub fn cosf(x: f32) -> f32 {

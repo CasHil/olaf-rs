@@ -55,3 +55,4 @@ Joren Six developed Olaf at IPEM, Ghent University. Olaf is available under the 
 - [PFFFT](https://github.com/bungee-audio-stretch/pffft/tree/67a4a6a113179ab4ac398298f46fce8dd60498dc), a BSD-licensed FFT library by [Julien Pommier](https://github.com/julienpommier) and contributors. Olaf uses revision `67a4a6a` from [Bungee Audio](https://github.com/bungee-audio-stretch)’s mirror and retains two allocation checks in `pffft_new_setup`.
 - [LMDB](https://symas.com/lmdb/) (Lightning Memory-Mapped Database), a key-value store by Howard Chu. [OpenLDAP Public License](src/vendored/lmdb/LMDB-LICENSE)
 - [C Algorithms](https://github.com/fragglet/c-algorithms) by Simon Howard provides the hash table and double-ended queue. [ISC license](src/vendored/c-algorithms/queue.h)
+- [libsamplerate-js](https://github.com/aolsenjazz/libsamplerate-js) (MIT) provides browser audio resampling through a WebAssembly build of [libsamplerate](http://www.mega-nerd.com/SRC/) (BSD).

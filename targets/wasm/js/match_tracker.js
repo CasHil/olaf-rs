@@ -5,7 +5,7 @@
 // can lead. The right offset keeps being reported while the audio plays, so each report adds its
 // fingerprints to its offset's score, scores fade with stream time, and the page follows the
 // highest score. It waits until an offset has been reported twice and switches only to a clearly
-// higher score. The live matcher checks a match before it reports one, so for that one the
+// higher score. olaf-next checks a match before it reports one, so for that one the
 // page sets minReports to 1. A report past the end of the reference is left out. match_tracker_test.mjs picked
 // the settings below on the built-in recording.
 const BUCKET = 0.5; // seconds: offsets this close count as the same

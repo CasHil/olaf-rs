@@ -25,8 +25,12 @@ rm "$out/inspector/examples/make.sh"
 # upstream's built-in excerpt. Its own target dir, so cargo never mixes the two references.
 OLAF_FP_REF_MEM="$web/listen/reference.h" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/target}/site" \
 	"$here/build.sh" "$out/js/olaf.wasm"
-"$here/build.sh" "$out/js/olaf-live.wasm" "$root/rust/wasm-live"
-# The Listen page's second matcher: olaf-next (the experimental pre-release) with its own
-# packed index of the same recording, targets/wasm/listen/reference-next.olafpk.
 "$here/build.sh" "$out/js/olaf-next.wasm" "$root/rust/wasm-next"
+node --disable-warning=ExperimentalWarning --input-type=module - "$out/js" <<'JS'
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+const source = process.argv[2] + "/olaf_next_processor.ts";
+writeFileSync(source.replace(".ts", ".js"), stripTypeScriptTypes(readFileSync(source, "utf8")));
+rmSync(source);
+JS
 "$here/build.sh" "$out/inspector/olaf-inspector.wasm" "$root/rust/wasm-inspector"

@@ -22,7 +22,7 @@ For the [inspector](http://127.0.0.1:8001/), serve its build directory separatel
 python3 -m http.server 8001 --bind 127.0.0.1 --directory zig-out/inspector
 ```
 
-The microphone page starts with olaf-rs's own `olaf-live.wasm`, which Zig doesn't build.
+The microphone page starts with olaf-rs's own `olaf-next.wasm`, which Zig doesn't build.
 `rust/wasm/build_site.sh OUT_DIR` puts the pages together with every module; without it,
 choose **Original** as the matcher on that page.
 

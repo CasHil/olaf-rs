@@ -5,14 +5,11 @@ own `v*` tags and CHANGELOG.md are left alone.
 
 ## Unreleased
 
-- `olaf::live` and `olaf-live.wasm` (`rust/wasm-live`): a matcher for one
-  recording that reports as soon as the evidence allows. On the demo site's
-  Listen page the first match comes 0.32 s after the click, was 4.9 s, and
-  Olaf adds 0.8 MiB to the browser's memory, was 9.7 MiB
-  ([how it was measured](https://github.com/CasHil/olaf-rs/blob/master/rust/wasm-live/README.md)).
-  `Listener` and `olaf.wasm` still follow the C code exactly.
-- The browser pages resample with 60 lines of their own JavaScript instead
-  of a 2 MB build of libsamplerate.
+- olaf-next is now its own crate, [`rust/olaf-next`](https://github.com/CasHil/olaf-rs/tree/master/rust/olaf-next)
+  (0.3.0-next.1): the port that is optimized as far as it goes, while `rust/olaf` stays
+  close to the original. It shares only the name with the packed index of
+  `olaf-rs-v0.2.0-next.1`. On the demo site's Listen page the first match comes 0.32 s
+  after the click instead of 4.9 s.
 
 ## 0.2.0
 

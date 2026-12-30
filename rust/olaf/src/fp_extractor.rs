@@ -98,7 +98,9 @@ impl Reach {
 }
 
 impl Fingerprint {
-    pub(crate) fn from_points(a: &EventPoint, b: &EventPoint, c: &EventPoint) -> Fingerprint {
+    /// The fingerprint of three peaks, or of two when `b` and `c` are the same.
+    #[must_use]
+    pub fn from_points(a: &EventPoint, b: &EventPoint, c: &EventPoint) -> Fingerprint {
         Fingerprint {
             frequency_bin1: a.frequency_bin,
             time_index1: a.time_index,

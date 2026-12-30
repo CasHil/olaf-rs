@@ -79,6 +79,9 @@ can say.
 
 ## 5. olaf-next: a day of music on a 4 MB board
 
+This is about the pre-release of December 2026. The crate that has the name now,
+[`rust/olaf-next`](olaf-next), works differently.
+
 ![24 hours of music fit a 4 MB ESP32 best when the index keeps each hash once and matches on less evidence](bench/experiments/figures/6-a-day-on-a-board.svg)
 
 Once the fingerprint method could change too (olaf-next only), three ideas

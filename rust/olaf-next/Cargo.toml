@@ -1,0 +1,18 @@
+[package]
+name = "olaf-next"
+version = "0.3.0-next.1"
+edition = "2021"
+description = "The Olaf port optimized as far as it goes: recognises one recording in live audio as soon as the evidence allows"
+license = "AGPL-3.0-or-later"
+publish = false
+workspace = "../wasm-next"
+
+[dependencies]
+olaf = { path = "../olaf", default-features = false, features = ["lean"] }
+libm = "0.2"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

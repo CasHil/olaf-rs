@@ -7,7 +7,7 @@
 <meta name="description" content="Olaf listens through your microphone and follows a song as it plays, in your browser.">
 <link rel="icon" href="inspector/olaf.svg">
 <link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="js/olaf-live.wasm" as="fetch" crossorigin>
+<link rel="preload" href="js/olaf-next.wasm" as="fetch" crossorigin>
 <link rel="stylesheet" href="olaf_demo.css">
 </head>
 <body>
@@ -32,17 +32,16 @@
 <div class="controls">
 <button id="toggle">Start listening</button>
 <label>Matcher <select id="matcher" aria-describedby="matcher_note">
-<option value="live" selected>Live</option>
+<option value="next" selected>olaf-next</option>
 <option value="olaf">Original</option>
-<option value="next">olaf-next (experimental)</option>
-<option value="all">All three</option>
+<option value="both">Both</option>
 </select></label>
 <span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
 </div>
-<p class="note" id="matcher_note"><strong>Live</strong> answers as soon as it is sure. <strong>Original</strong> works exactly like Olaf’s own C code and needs four to five seconds. <strong>olaf-next</strong> is the experiment from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">the post</a>, with three peaks in each fingerprint instead of two.</p>
+<p class="note" id="matcher_note"><strong>olaf-next</strong> answers as soon as it is sure. <strong>Original</strong> works exactly like Olaf’s own C code and needs four to five seconds.</p>
 
-<section class="panel-group" id="panel_live" aria-labelledby="title_live">
-<h2 class="panel-title" id="title_live">Live</h2>
+<section class="panel-group" id="panel_next" aria-labelledby="title_next">
+<h2 class="panel-title" id="title_next">olaf-next</h2>
 <div class="panel">
 <div class="stat"><div class="label">Position in the recording</div><div class="value"><span data-el="time">0.00</span><span class="unit">s</span></div></div>
 <div class="stat"><div class="label">Fingerprints that agree</div><div class="value" data-el="count">&ndash;</div></div>
@@ -57,34 +56,25 @@
 <div class="stat"><div class="label">First match after</div><div class="value"><span data-el="first">&ndash;</span><span class="unit">s</span></div></div>
 </div>
 </section>
-<section class="panel-group" id="panel_next" aria-labelledby="title_next" hidden>
-<h2 class="panel-title" id="title_next">olaf-next</h2>
-<div class="panel">
-<div class="stat"><div class="label">Position in the recording</div><div class="value"><span data-el="time">0.00</span><span class="unit">s</span></div></div>
-<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" data-el="count">&ndash;</div></div>
-<div class="stat"><div class="label">First match after</div><div class="value"><span data-el="first">&ndash;</span><span class="unit">s</span></div></div>
-</div>
-</section>
 
 <p class="log-title">What Olaf hears</p>
 <div id="log" class="log"><div>Press “Start listening” to begin.</div></div>
 </main>
 <footer class="foot">
-<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. Live and olaf-next, the other matchers on this page, are meant to differ. Source under AGPL-3.0.</p>
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the fast matcher on this page, is meant to differ. Source under AGPL-3.0.</p>
 <p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a> · <a href="https://cashil.dev/privacy">Privacy</a></p>
 </footer>
 
 <script type="module">
-	import { createLiveNode, createOlafNode } from "./js/olaf.js";
+	import { createOlafNextNode, createOlafNode } from "./js/olaf.js";
 	import { MatchTracker } from "./js/match_tracker.js";
 
 	// Length of the built-in reference, listen/hungarian-dance-5.mp3 (listen/reference.h), in seconds.
 	const RECORDING_LENGTH = 30;
 
 	const MATCHERS = {
-		live: { name: "Live", create: createLiveNode, minReports: 1, panel: document.getElementById("panel_live") },
+		next: { name: "olaf-next", create: createOlafNextNode, minReports: 1, panel: document.getElementById("panel_next") },
 		olaf: { name: "Original", create: createOlafNode, panel: document.getElementById("panel_olaf") },
-		next: { name: "olaf-next", create: (context) => createOlafNode(context, { wasm: "olaf-next.wasm" }), panel: document.getElementById("panel_next") },
 	};
 	for (const m of Object.values(MATCHERS)) {
 		m.tracker = new MatchTracker({ length: RECORDING_LENGTH, minReports: m.minReports });
@@ -137,7 +127,7 @@
 
 	function selected() {
 		const choice = matcherSelect.value;
-		return choice === "all" ? Object.values(MATCHERS) : [MATCHERS[choice] ?? MATCHERS.live];
+		return choice === "both" ? Object.values(MATCHERS) : [MATCHERS[choice] ?? MATCHERS.next];
 	}
 
 	function showPanels() {

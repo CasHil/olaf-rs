@@ -14,10 +14,10 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
-//! Compares the live matcher (`olaf::live`) with the exact one on the same clips.
+//! Compares olaf-next (`olaf_next::Matcher`) with the exact one on the same clips.
 //!
-//!     cargo run --release -- eval [CORPUS_DIR]
-//!     cargo run --release -- peaks RECORDING.raw OUT.peaks
+//!     cargo run --release -p olaf-next --example bench -- eval [CORPUS_DIR]
+//!     cargo run --release -p olaf-next --example bench -- peaks RECORDING.raw OUT.peaks
 //!
 //! `eval` takes the first 30 s of eight recordings of the corpus
 //! (`rust/bench/fetch_corpus.sh`) as references, or in another directory
@@ -28,7 +28,14 @@
 //! noise. The settings were chosen on the corpus, so only another
 //! directory is an independent check. A match counts from the first block that the
 //! Listen page would act on: the second report of the same place for the
-//! exact matcher (`js/match_tracker.js`), the first for the live one.
+//! exact matcher (`js/match_tracker.js`), the first for olaf-next.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "seconds of audio and small counts"
+)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -41,10 +48,10 @@ use olaf::config::Config;
 use olaf::features::{Features, Status};
 use olaf::fp_extractor::hash;
 use olaf::listener::Listener;
-use olaf::live::{pack_peaks, LiveMatcher, LiveReference};
 use olaf::matcher::Match;
 use olaf::mem::{try_pack, MemDb, Reference};
 use olaf::spectral::Spectral;
+use olaf_next::{pack_peaks, Matcher, Recording};
 
 const RATE: usize = 16_000;
 const REFERENCES: [&str; 8] = [
@@ -199,12 +206,12 @@ fn exact(samples: &[f32], index: &[u64]) -> Option<Found> {
 
 fn live(samples: &[f32], peaks: &[u8]) -> Option<Found> {
     let (clock, found) = (Cell::new(0.0), RefCell::new(None));
-    let reference = LiveReference {
+    let reference = Recording {
         peaks,
         audio_id: 1,
         audio_path: b"",
     };
-    let mut matcher = LiveMatcher::new(reference, |m: &Match<'_>| {
+    let mut matcher = Matcher::new(reference, |m: &Match<'_>| {
         if m.match_count > 0 {
             let offset = m.reference_start - m.query_start;
             found.borrow_mut().get_or_insert(Found {
@@ -352,7 +359,7 @@ fn eval(corpus: &str) -> Result<(), Box<dyn Error>> {
     println!(
         "matcher  sound   median   90%  right place  wrong place  no match in {CLIP_SECONDS} s"
     );
-    for matcher in ["exact", "live"] {
+    for matcher in ["exact", "next"] {
         let found = on_all_cores(&clips, |c| listen(matcher, c.reference, &c.samples));
         for (sound, sound_name) in SOUNDS.iter().enumerate() {
             let chosen = clips.iter().zip(&found).filter(|(c, _)| c.sound == sound);
@@ -384,9 +391,9 @@ fn eval(corpus: &str) -> Result<(), Box<dyn Error>> {
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["eval"] => eval(concat!(env!("CARGO_MANIFEST_DIR"), "/../corpus/raw")),
+        ["eval"] => eval(concat!(env!("CARGO_MANIFEST_DIR"), "/../bench/corpus/raw")),
         ["eval", corpus] => eval(corpus),
         ["peaks", recording, out] => Ok(fs::write(out, pack_peaks(&read_raw(recording)?))?),
-        _ => Err("usage: olaf-live-bench eval [CORPUS_DIR] | peaks RECORDING.raw OUT.peaks".into()),
+        _ => Err("usage: bench eval [CORPUS_DIR] | peaks RECORDING.raw OUT.peaks".into()),
     }
 }

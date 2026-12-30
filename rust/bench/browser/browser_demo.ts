@@ -110,7 +110,7 @@ async function standIn(name: string, url: string, site: string, audio: string): 
 	await browser.close();
 	const copy = join(work, name);
 	cpSync(site, copy, { recursive: true });
-	writeFileSync(join(copy, "js/olaf_processor.js"), `const POSTED = ${JSON.stringify(posted)};
+	const worklet = `const POSTED = ${JSON.stringify(posted)};
 class StandIn extends AudioWorkletProcessor {
 	process(inputs) {
 		if (!inputs[0][0]) return true;
@@ -123,7 +123,8 @@ class StandIn extends AudioWorkletProcessor {
 		return true;
 	}
 }
-for (const name of ["olaf-processor", "olaf-live-processor"]) registerProcessor(name, StandIn);`);
+for (const name of ["olaf-processor", "olaf-next-processor"]) registerProcessor(name, StandIn);`;
+	for (const script of ["olaf_processor.js", "olaf_next_processor.js"]) writeFileSync(join(copy, "js", script), worklet);
 	return serve(copy);
 }
 

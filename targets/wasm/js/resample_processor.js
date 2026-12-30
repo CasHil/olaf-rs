@@ -1,23 +1,42 @@
-import { createResampler } from "./olaf_wasm.js";
-
-const TARGET_RATE = 16000;
+import { create } from "./libsamplerate.worklet.js";
 
 class ResampleProcessor extends AudioWorkletProcessor {
-	constructor(options) {
-		super(options);
-		this.resample = createResampler(sampleRate, TARGET_RATE);
-		this.samplesIn = 0;
-		this.samplesOut = 0;
-	}
+    constructor(options){
+        super(options);
 
-	process(inputs) {
-		const input = inputs[0]?.[0];
-		if (!input) return true;
-		this.samplesIn += input.length;
-		this.resample(input, () => this.samplesOut++);
-		if (this.samplesIn % 12800 === 0) this.port.postMessage(this.samplesOut / this.samplesIn);
-		return true;
-	}
+        this.src = null;
+
+        //We expect mono
+        let nChannels = 1;
+        let inputSampleRate = sampleRate;
+        let outputSampleRate = 16000; //or another target sample rate
+
+        create(nChannels, inputSampleRate, outputSampleRate,{})
+        .then((src) => {
+            this.src = src;
+            console.log(src);
+        })
+        .catch((err) => {
+            // unable to find the WASM file. handle however you choose
+            console.log(err);
+        });
+        
+    }
+
+    process(inputs,outputs,parameters){
+        //mono first channel
+        var audioInputBuffer = inputs.length > 0 ? inputs[0][0] : undefined;
+        //http://www.mega-nerd.com/SRC/api_full.html
+        if(this.src != null && audioInputBuffer && audioInputBuffer.length > 0){
+          let resampled = this.src.full(audioInputBuffer);
+          //do something with the resampled audio, 
+          let resampleRatio = resampled.length / audioInputBuffer.length;
+          this.port.postMessage(resampleRatio)
+          //this.port.postMessage(resampled)
+        }
+
+        return true;
+    }
 }
 
-registerProcessor("resample-processor", ResampleProcessor);
+registerProcessor('resample-processor', ResampleProcessor);

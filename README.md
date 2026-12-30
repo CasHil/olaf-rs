@@ -63,7 +63,7 @@ like the original. More on the port is in [rust/README.md](rust/README.md).
 | Gabor backend (`gabor-pair`, `gabor-triplet`, `robust`) | C, with the vendored gbr | Rust, gbr translated too |
 | Index | LMDB | The same vendored LMDB (C), built from Rust's build script. Index files work with both. |
 | Threads | One | `store`, `query` and `print` use all cores (`--threads N`) |
-| Browser (WASM) | `olaf.wasm` and the offline inspector | The same exports from Rust ([`rust/wasm`](rust/wasm), [`rust/wasm-inspector`](rust/wasm-inspector)), so upstream's pages and tests run unchanged. Beyond upstream: [`rust/wasm-live`](rust/wasm-live), which recognises a recording in under half a second |
+| Browser (WASM) | `olaf.wasm` and the offline inspector | The same exports from Rust ([`rust/wasm`](rust/wasm), [`rust/wasm-inspector`](rust/wasm-inspector)), so upstream's pages and tests run unchanged. The demo site also runs [olaf-next](rust/olaf-next), a separate port that gives up the same output for speed |
 | ESP32 | Arduino sketches (matcher, Wi-Fi microphone) | `esp-hal` firmware ([`rust/esp32`](rust/esp32)) for ESP32 and ESP32-C3 |
 | Python wrapper | `libolaf.so` from C | `libolaf.so` from Rust ([`rust/olaf-ffi`](rust/olaf-ffi)); the wrapper runs unchanged |
 | Packaging | Docker image, portable `olaf.com` | The same image layout ([`rust/docker`](rust/docker)) and `olaf.com` around native Rust builds ([`rust/ape`](rust/ape)) |
@@ -238,7 +238,8 @@ The test clips in `rust/fixtures/` and the benchmark corpus come from
 [librosa/data](https://github.com/librosa/data). Their licenses are listed in
 [rust/fixtures/ATTRIBUTION.md](rust/fixtures/ATTRIBUTION.md).
 
-The original project's other third-party component (FFmpeg) is credited in [README.upstream.md](README.upstream.md).
+The original project's other third-party components (FFmpeg,
+libsamplerate-js) are credited in [README.upstream.md](README.upstream.md).
 
 ## License
 
