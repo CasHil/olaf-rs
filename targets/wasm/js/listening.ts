@@ -195,7 +195,10 @@ export class Listening {
 			return;
 		}
 		if (report.type === "status") {
-			if (report.time !== undefined) matcher.streamStart = report.time;
+			if (report.time !== undefined) {
+				matcher.streamStart = report.time;
+				this.log(`${matcher.name}: processing audio`);
+			}
 			if (report.error) this.log(report.error);
 			return;
 		}

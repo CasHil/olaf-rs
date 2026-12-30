@@ -14,10 +14,10 @@ export function openPage(words: Words, draw: (listening: Listening, now: number)
 	const log = $("log"), toggle = $("toggle"), status = $("status"), found = $("found");
 	const player = $<HTMLAudioElement>("player"), play = $("play"), noise = $<HTMLInputElement>("noise");
 	const message: Record<Phase, () => Message> = {
-		idle: () => words.idle,
-		listening: () => listening.heard.length > ENOUGH_TONES ? words.comparing : ["Now play the song out loud", "Headphones won’t work."],
+		idle: () => player.paused ? words.idle : ["Now press Start listening", "Olaf hears the song once you do."],
+		listening: () => listening.heard.length > ENOUGH_TONES ? words.comparing : player.paused ? ["Now play the song out loud", "Headphones won’t work."] : ["Listening to the song", "Headphones won’t work."],
 		found: () => [`${seconds(listening.position ?? LENGTH)} into the song`, listening.active.length > 1 ? after() : Number(noise.value) > NOISY ? "Noise hides some tones, but enough are left." : words.found],
-		blocked: () => ["Olaf can’t hear anything", "Allow the microphone in your browser and try again."],
+		blocked: () => ["Olaf can’t hear anything", "Allow the microphone and try again."],
 	};
 
 	const say = (element: HTMLElement, text: string) => { if (element.textContent !== text) element.textContent = text; };
@@ -29,6 +29,7 @@ export function openPage(words: Words, draw: (listening: Listening, now: number)
 	const update = () => {
 		document.body.dataset.phase = listening.phase;
 		document.body.toggleAttribute("data-next-is-play", listening.phase === "listening" && player.paused);
+		noise.disabled = !listening.sound;
 		say(toggle, listening.active.length ? "Stop" : "Start listening");
 		say(play, player.paused ? "Play the song" : "Pause the song");
 		const [headline, why] = message[listening.phase]();
@@ -68,14 +69,13 @@ export function openPage(words: Words, draw: (listening: Listening, now: number)
 
 export interface Sheet { pen: CanvasRenderingContext2D; width: number; height: number }
 
-export function sheet(id: string, resized: () => void = () => {}): () => Sheet {
+export function sheet(id: string): () => Sheet {
 	const canvas = $<HTMLCanvasElement>(id), pen = canvas.getContext("2d")!;
 	let width = 0, height = 0;
 	const fit = () => {
 		({ clientWidth: width, clientHeight: height } = canvas);
 		canvas.width = Math.round(width * devicePixelRatio);
 		canvas.height = Math.round(height * devicePixelRatio);
-		resized();
 	};
 	new ResizeObserver(fit).observe(canvas);
 	fit();

@@ -16,7 +16,7 @@ web=$root/targets/wasm
 rm -rf "$out"
 mkdir -p "$out"
 # The public pages: the developer checks (test.html, resample.html) stay out.
-cp "$web"/index.html "$web"/basic.html "$web"/listen-?.html "$web"/spectrogram.html "$web"/*.css "$web"/*.webp "$out"/
+cp "$web"/index.html "$web"/basic.html "$web"/spectrogram.html "$web"/*.css "$web"/*.webp "$out"/
 cp -r "$web/js" "$web/inspector" "$web/fonts" "$out"/
 mkdir "$out/listen"
 cp "$web/listen/hungarian-dance-5.mp3" "$web/listen/reference-next.peaks" "$web/listen/sound.webp" "$web/listen/CREDITS.md" "$out/listen"/

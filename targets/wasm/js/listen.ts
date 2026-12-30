@@ -4,8 +4,8 @@ import { colour, dot, openPage, sheet } from "./listen_page.ts";
 const WHOLE = LENGTH / SECONDS_PER_HOP;
 const SHOWN = 6 / SECONDS_PER_HOP;
 const song = new Song(await loadPeaks());
-const [paper, matched, kept] = [colour("--panel"), colour("--sunflower"), colour("--known")];
-const picture = document.createElement("canvas"), brush = picture.getContext("2d", { willReadFrequently: false })!;
+const [paper, matched, kept, heardPart] = [colour("--panel"), colour("--sunflower"), colour("--known"), colour("--heard-part")];
+const picture = document.createElement("canvas"), brush = picture.getContext("2d")!;
 const TALL = 160, WIDE = Math.round(SHOWN);
 [picture.width, picture.height] = [WIDE, TALL];
 const drawSound = sheet("sound"), drawKept = sheet("kept"), drawSong = sheet("whole");
@@ -31,18 +31,18 @@ const example = new Image();
 example.src = "listen/sound.webp";
 
 openPage({
-	idle: ["Only the loudest tones stay", "Olaf forgets the rest, and still knows the song."],
+	idle: ["6.0 seconds into the song", "An example: the loudest tones are enough."],
 	comparing: ["Are these tones in the song?", "Olaf looks up only the loudest ones."],
 	found: "The yellow tones are at that spot in the song.",
 }, (listening) => {
-	const { sound, shift } = listening, idle = listening.phase === "idle" || !sound;
+	const { sound } = listening, idle = listening.phase === "idle", shift = idle ? 0 : listening.shift;
 	const hop = idle ? SHOWN : listening.hop, from = Math.max(0, hop - SHOWN);
 	const top = drawSound(), low = drawKept(), all = drawSong(), twins = new Set<number>();
+	if (column > hop + 1) { column = 0; brush.clearRect(0, 0, WIDE, TALL); }
 	if (sound) paint(sound, Math.floor(hop));
-	else if (column) { column = 0; brush.clearRect(0, 0, WIDE, TALL); }
 
 	const seam = column % WIDE, cut = (WIDE - seam) / WIDE * top.width;
-	if (!sound) { if (example.complete && example.naturalWidth) top.pen.drawImage(example, 0, 0, top.width, top.height); }
+	if (!sound) { if (idle && example.complete && example.naturalWidth) top.pen.drawImage(example, 0, 0, top.width, top.height); }
 	else if (column <= WIDE) top.pen.drawImage(picture, 0, 0, top.width, top.height);
 	else {
 		top.pen.drawImage(picture, seam, 0, WIDE - seam, TALL, 0, 0, cut, top.height);
@@ -56,9 +56,13 @@ openPage({
 		low.pen.fillStyle = twin === undefined ? kept : matched;
 		dot(low.pen, (peak.hop - from) / SHOWN * low.width, height(peak.bin, low), twin === undefined ? 2 : 3);
 	}
+	if (shift !== null) {
+		all.pen.fillStyle = heardPart;
+		all.pen.fillRect((from + shift) / WHOLE * all.width, 0, (hop - from) / WHOLE * all.width, all.height);
+	}
 	song.peaks.forEach((peak, i) => {
 		all.pen.fillStyle = twins.has(i) ? matched : kept;
-		dot(all.pen, peak.hop / WHOLE * all.width, height(peak.bin, all), twins.has(i) ? 1.7 : 1.1);
+		dot(all.pen, peak.hop / WHOLE * all.width, height(peak.bin, all), twins.has(i) ? 1.9 : 1.1);
 	});
 	if (shift !== null) {
 		all.pen.fillStyle = matched;
