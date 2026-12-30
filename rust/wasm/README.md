@@ -31,10 +31,10 @@ The toolchain and the `wasm32-unknown-unknown` target are pinned in
 `targets/wasm/basic.html`, or run `node targets/wasm/olaf_wasm_test.mjs`.
 
 `rust/wasm/build_site.sh OUT_DIR` puts the pages of `targets/wasm` together with
-both Rust modules (this one and `rust/wasm-inspector`). `rust/wasm/deploy_site.sh`
-builds it into `rust/wasm/site` and deploys it with wrangler to the Cloudflare
-Worker in `wrangler.jsonc`, served at https://olaf.cashil.dev/
-(`--dry-run` checks it without deploying).
+both Rust modules (this one and `rust/wasm-inspector`). `npm run build` in the
+repository root builds it into `dist`. After a merge into `master`,
+[a workflow in cashil.dev](https://github.com/CasHil/cashil.dev/blob/main/.github/workflows/sites.yml)
+does the same and puts it online at https://olaf.cashil.dev/, within about an hour.
 The site's `olaf.wasm` has its own built-in recording, Brahms's Hungarian Dance
 No. 5 (`targets/wasm/listen`, public domain), compiled in with `OLAF_FP_REF_MEM`.
 `targets/wasm/match_tracker_test.mjs` checks how well the Listen and spectrogram
