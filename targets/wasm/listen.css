@@ -23,7 +23,8 @@
 #votes { height: 380px; }
 #sound, #kept { height: 150px; }
 #whole { height: 70px; }
-#hears { transition: opacity 120ms; }
+#flight { z-index: 0; }
+#hears { position: relative; z-index: 1; width: fit-content; padding-right: 8px; background: var(--panel); }
 .noise { display: grid; grid-template-columns: auto 1fr; max-width: 640px; margin-top: 20px; color: var(--indigo); }
 .noise label { grid-column: 1 / -1; font-size: 18px; font-weight: 600; }
 .noise small:last-child { justify-self: end; }
@@ -70,8 +71,8 @@
   #song { height: 186px; }
   #heard { height: 62px; }
   #votes { height: 300px; }
-  #sound, #kept { height: 84px; }
-  #whole { height: 48px; }
+  #sound, #kept { height: 74px; }
+  #whole { height: 58px; }
   .c .picture canvas + .label { margin-top: 10px; }
   .c .picture .label { margin-bottom: 6px; }
   .noise { margin-top: 14px; }

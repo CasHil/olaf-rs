@@ -30,6 +30,11 @@ openPage({
 
 	const low = drawHeard(), from = Math.max(0, listening.hop - ROW_HOPS);
 	const lane = ({ hop, bin }: Peak) => ({ x: (hop - from) / ROW_HOPS * low.width, y: low.height * 0.92 - pitch(bin) * tall });
+	if (listening.phase === "idle") {
+		low.pen.font = "400 16px Figtree, sans-serif";
+		low.pen.fillStyle = known;
+		low.pen.fillText("Dots appear here when Olaf hears the song.", 0, low.height / 2);
+	}
 	const flying: Peak[] = [];
 	for (const peak of listening.heard) {
 		const twin = shift === null ? undefined : song.twin(peak, shift);
@@ -44,7 +49,6 @@ openPage({
 		pen.fillStyle = lit.has(i) ? matched : known;
 		dot(pen, x, y, lit.has(i) ? radius * 1.25 : radius);
 	});
-	place("hears").style.opacity = String(flight > 0 && flight < 1 ? 0 : 1);
 	const air = drawFlight().pen, [above, below] = [within("song"), within("heard")];
 	air.fillStyle = pen.fillStyle = matched;
 	for (const peak of flying) {

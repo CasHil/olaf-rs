@@ -21,7 +21,7 @@ const paint = (sound: AnalyserNode, hop: number) => {
 	const strip = brush.createImageData(1, TALL);
 	for (let y = 0; y < TALL; y++) {
 		const level = levels[Math.round(binAt(1 - y / TALL) * perBin)] ?? -120;
-		const bright = Math.min(1, Math.max(0, (level + 78) / 52)) ** 1.8;
+		const bright = Math.min(1, Math.max(0, (level + 100) / 72)) ** 2.6;
 		for (let i = 0; i < 3; i++) strip.data[y * 4 + i] = dark[i]! + (light[i]! - dark[i]!) * bright;
 		strip.data[y * 4 + 3] = 255;
 	}
@@ -35,10 +35,11 @@ const NOISY = 0.3;
 openPage({
 	idle: ["Only the loudest tones stay", "Olaf forgets the rest, and still knows the song."],
 	comparing: ["Are these tones in the song?", "Olaf looks up only the loudest ones."],
-	found: () => Number(slider.value) > NOISY ? "Noise hides the sound, not the loud tones." : "The yellow tones are at that spot in the song.",
+	found: () => Number(slider.value) > NOISY ? "Noise hides some tones, but enough are left." : "The yellow tones are at that spot in the song.",
 }, (listening) => {
 	listening.noise = Number(slider.value);
 	listening.mixNoise();
+	if (listening.phase === "idle" && column) slider.value = "0";
 	const { sound, shift } = listening, idle = listening.phase === "idle" || !sound;
 	const hop = idle ? SHOWN : listening.hop, from = Math.max(0, hop - SHOWN);
 	const top = drawSound(), low = drawKept(), all = drawSong(), twins = new Set<number>();

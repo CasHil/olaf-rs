@@ -41,7 +41,7 @@ const count = (heard: Peak[]) => {
 
 const [ink, winner, quiet] = [colour("--ink"), colour("--sunflower"), colour("--known")];
 const draw = sheet("votes");
-const LANE = 72, LANE_HOPS = 1.8 / SECONDS_PER_HOP, FULL = 240;
+const LANE = 72, LANE_HOPS = 1.8 / SECONDS_PER_HOP, STRIP = 0.62, FULL = 460, FEW_HOPS = 40;
 const example = (): Clue => {
 	for (let i = song.findIndex(({ hop }) => hop > EXAMPLE_AT); i < song.length; i++) for (const pair of pairs(song, i)) {
 		const places = known.get(key(pair))!;
@@ -51,12 +51,13 @@ const example = (): Clue => {
 };
 const first = example();
 const EXAMPLE_HOP = first.pair[1].hop + LANE_HOPS / 6;
-let tallest = FULL, agreeing = 0;
+const fewVotes = song.flatMap((peak, i) => peak.hop > EXAMPLE_HOP || peak.hop < EXAMPLE_HOP - FEW_HOPS ? [] : [...pairs(song, i)].flatMap((pair) => known.get(key(pair))!.map((place) => ({ heard: peak.hop, shift: place - pair[0].hop }))));
+let tallest = FULL;
 
 openPage({
 	idle: ["Two tones make a clue", "Each clue fits a few places in the song."],
 	comparing: ["Which place keeps coming back?", "Each clue fits a few places in the song."],
-	found: () => `${agreeing} clues point there.`,
+	found: () => "Most clues point there.",
 }, (listening, now) => {
 	const idle = listening.phase === "idle";
 	if (!listening.heard.length) { votes.length = 0; counted = undefined; clue = idle ? first : null; newest = null; tallest = FULL; }
@@ -65,19 +66,19 @@ openPage({
 	while (votes.length && votes[0]!.heard < listening.hop - WINDOW_HOPS) votes.shift();
 
 	const { pen, width, height } = draw();
-	const floor = height - 26, room = floor - LANE - 56, wide = HOPS / PLACES;
+	const strip = Math.min(width * STRIP, 420), song0 = LANE + 62;
+	const floor = height - 26, room = floor - song0 - 24, wide = HOPS / PLACES;
 	const hop = idle ? EXAMPLE_HOP : listening.hop, shift = listening.shift;
 	const slot = (of: number) => Math.round((of - (shift ?? 0)) / wide);
 	const bins = new Map<number, number>();
-	for (const vote of votes) bins.set(slot(vote.shift), (bins.get(slot(vote.shift)) ?? 0) + 1);
-	agreeing = bins.get(0) ?? 0;
+	for (const vote of idle ? fewVotes : votes) bins.set(slot(vote.shift), (bins.get(slot(vote.shift)) ?? 0) + 1);
 	tallest = Math.max(FULL, tallest, ...bins.values());
 	const across = (at: number) => at / HOPS * width;
 	const middle = (bin: number) => across(bin * wide + (shift ?? 0) + hop);
 	const tall = (bin: number) => (bins.get(bin) ?? 0) / tallest * room;
 	const bar = Math.min(width / PLACES - 1, 10);
 
-	const lane = ({ hop: at, bin }: Peak) => ({ x: width - (hop - at) / LANE_HOPS * width, y: LANE - 4 - pitch(bin) * (LANE - 12) });
+	const lane = ({ hop: at, bin }: Peak) => ({ x: strip - (hop - at) / LANE_HOPS * strip, y: LANE - 4 - pitch(bin) * (LANE - 12) });
 	pen.fillStyle = quiet;
 	for (const peak of idle ? song : listening.heard) if (peak.hop <= hop && peak.hop > hop - LANE_HOPS) dot(pen, lane(peak).x, lane(peak).y, 2);
 	if (clue && lane(clue.pair[0]).x > 0) {
@@ -110,6 +111,13 @@ openPage({
 	}
 	pen.fillStyle = quiet;
 	pen.fillRect(0, floor, width, 2);
+	pen.font = "600 16px Figtree, sans-serif";
+	pen.fillStyle = ink;
+	pen.textAlign = "left";
+	pen.lineWidth = 6;
+	pen.strokeStyle = colour("--panel");
+	pen.strokeText("The song", 0, song0 - 14);
+	pen.fillText("The song", 0, song0 - 14);
 	pen.font = "600 15px Figtree, sans-serif";
 	pen.fillStyle = ink;
 	for (const second of [0, 10, 20, 30]) {
