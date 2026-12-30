@@ -1,0 +1,8 @@
+{
+  "name": "olaf-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cd rust/wasm && rustup toolchain install && ./build_site.sh ../../dist"
+  }
+}
