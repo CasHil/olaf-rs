@@ -31,7 +31,7 @@ The toolchain and the `wasm32-unknown-unknown` target are pinned in
 `targets/wasm/basic.html`, or run `node targets/wasm/olaf_wasm_test.mjs`.
 
 `rust/wasm/build_site.sh OUT_DIR` puts the pages of `targets/wasm` together with
-both Rust modules (this one and `rust/wasm-inspector`). `rust/wasm/deploy_site.sh`
+the Rust modules (this one, `rust/wasm-live`, `rust/wasm-next` and `rust/wasm-inspector`). `rust/wasm/deploy_site.sh`
 builds it into `rust/wasm/site` and deploys it with wrangler to the Cloudflare
 Worker in `wrangler.jsonc`, served at https://olaf.cashil.dev/
 (`--dry-run` checks it without deploying).
@@ -39,7 +39,8 @@ The site's `olaf.wasm` has its own built-in recording, Brahms's Hungarian Dance
 No. 5 (`targets/wasm/listen`, public domain), compiled in with `OLAF_FP_REF_MEM`.
 `targets/wasm/match_tracker_test.mjs` checks how well the Listen and spectrogram
 pages follow it (`js/match_tracker.js`) on the module's own match reports.
-The Listen page can also run `olaf-next.wasm` (`rust/wasm-next`), on its own or
+The Listen page starts with `olaf-live.wasm` ([`rust/wasm-live`](../wasm-live)), which
+answers sooner than the exact port. It can also run `olaf-next.wasm` (`rust/wasm-next`), on its own or
 side by side with this module on the same microphone input. It takes the olaf
 crate from the experimental `olaf-rs-v0.2.0-next.1` pre-release, so olaf-next
 stays off master, and matches against that release's packed index of the same

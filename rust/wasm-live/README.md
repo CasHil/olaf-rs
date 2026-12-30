@@ -17,19 +17,20 @@ listens to more peaks and decides differently.
 ## Measured
 
 Listen page, before (libsamplerate and the exact port) and after, in headless
-Chromium on a 4-core cloud machine, median and all runs:
+Chromium on a 4-core cloud machine, median, and the lowest and highest:
 
 | | Before | After | |
 |---|---:|---:|---:|
-| Click to first match | 4.92 s | 0.40 s | 12x |
-| Click to first processed sample | 76 ms | 38 ms | 2x |
+| Click to first match | 4.91 s (3.4 to 6.1) | 0.32 s (0.28 to 0.45) | 15x |
+| Click to first processed sample | 75 ms | 37 ms | 2x |
 | Memory Olaf adds, listening to silence | 9.7 MiB (9.6 to 9.9) | 0.8 MiB (0.4 to 1.3) | 12x |
 | Memory Olaf adds, recording playing | 9.8 MiB (9.0 to 10.0) | 0.7 MiB (0.0 to 1.2) | 14x |
 | The page's whole process, recording playing | 43 MiB | 40 MiB | |
 
 The browser and the page take most of the process, with or without Olaf. "Olaf adds" is
 the difference with the same page, running at the same time, whose worklet does nothing but
-post the same messages at the same moments. Six runs for the times, five for memory.
+post the same messages at the same moments. Times: 12 runs each, three from
+0, 5, 10 and 15 s into the recording, with the range of the four medians. Memory: five runs each.
 
 ```sh
 rust/wasm/build_site.sh new   # and the same from the commit to compare with, as old
@@ -46,7 +47,7 @@ Recognition, clips of 6 s played from 24 places in each recording:
 | Named the wrong place | 85 of 3,888 | 37 |
 | False alarms | 206 of 65,241 | 53 |
 
-With noise or a room the live matcher is about five times as fast, not twelve. The 54 are the
+With noise or a room the live matcher is about five times as fast, not fifteen. The 54 are the
 MP3s of at least 31 s in Tonejs/audio (`berklee`), goldfire/howler.js and
 mdn/webaudio-examples: some music, many sound effects and loops, which resemble each other
 more than songs do. On the eight recordings of the corpus, which the settings were chosen on,

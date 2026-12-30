@@ -3,6 +3,17 @@
 Releases of the Rust port. Tags are `olaf-rs-v<version>`; upstream Olaf's
 own `v*` tags and CHANGELOG.md are left alone.
 
+## Unreleased
+
+- `olaf::live` and `olaf-live.wasm` (`rust/wasm-live`): a matcher for one
+  recording that reports as soon as the evidence allows. On the demo site's
+  Listen page the first match comes 0.32 s after the click, was 4.9 s, and
+  Olaf adds 0.8 MiB to the browser's memory, was 9.7 MiB
+  ([how it was measured](https://github.com/CasHil/olaf-rs/blob/master/rust/wasm-live/README.md)).
+  `Listener` and `olaf.wasm` still follow the C code exactly.
+- The browser pages resample with 60 lines of their own JavaScript instead
+  of a 2 MB build of libsamplerate.
+
 ## 0.2.0
 
 Faster, with the same output byte for byte (every comparison suite against

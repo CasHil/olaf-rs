@@ -5,7 +5,7 @@ Rust modules of olaf-rs; upstream's C build is at
 [jorensix.github.io/Olaf](https://jorensix.github.io/Olaf/). The audio stays on
 your device.
 
-- **Microphone match** listens for the compiled reference. Allow microphone access.
+- **Microphone match** listens for the compiled reference. Allow microphone access. Choose between the live matcher, which answers first, the exact port of Olaf and olaf-next.
 - **Live spectrogram** shows peaks from your microphone, a local file or the test excerpt.
 - **Sample match** runs the known excerpt and a noise control.
 - **Resampler test** compares the measured and expected sample rate ratios.
