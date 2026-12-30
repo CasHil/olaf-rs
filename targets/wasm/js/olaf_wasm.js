@@ -1,6 +1,68 @@
 // Loads the Olaf WebAssembly module (targets/wasm/js/olaf.wasm, built with `zig build web`).
 // Shared by the AudioWorklet (olaf_processor.js) and the node test (../olaf_wasm_test.mjs).
 
+const PASS_HZ = 6600; // the resampler keeps everything below
+const STOP_DB = 90; // and removes what would fold back from above half the output rate by this much
+
+function besselI0(x) {
+	let term = 1, sum = 1;
+	for (let k = 1; term > 1e-12 * sum; k++) sum += term *= (x / (2 * k)) ** 2;
+	return sum;
+}
+
+const greatestCommonDivisor = (a, b) => (b === 0 ? a : greatestCommonDivisor(b, a % b));
+
+// A streaming resampler for one channel: a Kaiser-windowed sinc, stored once per position an
+// output sample can have between two input samples. resample(input, onSample) passes every
+// output sample that input completes.
+export function createResampler(inputRate, outputRate) {
+	if (inputRate === outputRate) return (input, onSample) => input.forEach((sample) => onSample(sample));
+	const divisor = greatestCommonDivisor(inputRate, outputRate);
+	const phases = outputRate / divisor;
+	const step = inputRate / divisor;
+	const stopHz = Math.min(inputRate, outputRate) / 2;
+	const transition = (stopHz - PASS_HZ * stopHz / 8000) / inputRate;
+	const cutoff = stopHz / inputRate - transition / 2;
+	const beta = 0.1102 * (STOP_DB - 8.7);
+	const taps = 2 * Math.ceil((STOP_DB - 8) / (2.285 * 2 * Math.PI * transition) / 2);
+	const filter = new Float32Array(phases * taps);
+	for (let phase = 0; phase < phases; phase++) {
+		const row = filter.subarray(phase * taps, (phase + 1) * taps);
+		let sum = 0;
+		const weights = Array.from(row, (_, tap) => {
+			const t = tap - taps / 2 + 1 - phase / phases;
+			const window = besselI0(beta * Math.sqrt(Math.max(0, 1 - (2 * t / taps) ** 2)));
+			const weight = window * (t === 0 ? 2 * Math.PI * cutoff : Math.sin(2 * Math.PI * cutoff * t) / t);
+			sum += weight;
+			return weight;
+		});
+		row.set(weights.map((weight) => weight / sum));
+	}
+
+	const history = new Float32Array(taps * 8);
+	let filled = taps / 2 - 1; // the filter's first half looks back at silence
+	let position = 0; // of the next output sample, in steps of 1 / phases input samples
+	return (input, onSample) => {
+		for (let i = 0; i < input.length; i++) {
+			history[filled++] = input[i];
+			let start = Math.floor(position / phases);
+			while (start + taps <= filled) {
+				const row = (position % phases) * taps;
+				let sum = 0;
+				for (let tap = 0; tap < taps; tap++) sum += history[start + tap] * filter[row + tap];
+				onSample(sum);
+				position += step;
+				start = Math.floor(position / phases);
+			}
+			if (filled === history.length) {
+				history.copyWithin(0, start, filled);
+				filled -= start;
+				position -= start * phases;
+			}
+		}
+	};
+}
+
 // Samples copied into wasm memory per olaf_fingerprint_match call
 const INPUT_CAPACITY = 4096;
 

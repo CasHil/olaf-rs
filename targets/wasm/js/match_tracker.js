@@ -5,7 +5,8 @@
 // can lead. The right offset keeps being reported while the audio plays, so each report adds its
 // fingerprints to its offset's score, scores fade with stream time, and the page follows the
 // highest score. It waits until an offset has been reported twice and switches only to a clearly
-// higher score. A report past the end of the reference is left out. match_tracker_test.mjs picked
+// higher score. The live matcher checks a match before it reports one, so for that one the
+// page sets minReports to 1. A report past the end of the reference is left out. match_tracker_test.mjs picked
 // the settings below on the built-in recording.
 const BUCKET = 0.5; // seconds: offsets this close count as the same
 const HALF_LIFE = 2; // seconds of stream time for a score to halve
@@ -13,8 +14,9 @@ const SWITCH = 1.25; // another offset needs this many times the score to take o
 const MIN_REPORTS = 2; // a lone report can be a repeat elsewhere in the music
 
 export class MatchTracker {
-	constructor({ length = Infinity } = {}) {
+	constructor({ length = Infinity, minReports = MIN_REPORTS } = {}) {
 		this.length = length;
+		this.minReports = minReports;
 		this.reset();
 	}
 
@@ -43,7 +45,7 @@ export class MatchTracker {
 		}
 		let best = null;
 		for (const [key, entry] of this.offsets) {
-			if (entry.reports >= MIN_REPORTS && (best === null || entry.score > this.offsets.get(best).score)) best = key;
+			if (entry.reports >= this.minReports && (best === null || entry.score > this.offsets.get(best).score)) best = key;
 		}
 		const current = this.offsets.get(this.current);
 		if (best !== null && (!current || this.offsets.get(best).score > current.score * SWITCH)) this.current = best;
