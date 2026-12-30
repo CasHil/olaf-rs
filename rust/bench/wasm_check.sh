@@ -60,4 +60,9 @@ done
 
 # olaf_wasm_test.mjs decodes its query with ffmpeg; give it the mp3.
 node "$root/targets/wasm/olaf_wasm_test.mjs" "$work/rust0.wasm" "$root/targets/wasm/1051039_34s-54s.mp3" || fail=1
+
+live=$root/rust/wasm-live
+(cd "$live" && cargo fmt --check && cargo clippy -q --all-targets --locked -- -D warnings && cargo test -q --locked) || fail=1
+CARGO_TARGET_DIR="$work/rust-target" "$root/rust/wasm/build.sh" "$work/olaf-live.wasm" "$live" || { echo "live build failed"; exit 2; }
+node "$root/targets/wasm/olaf_live_test.ts" "$work/olaf-live.wasm" || fail=1
 exit $fail
