@@ -12,12 +12,13 @@ class OlafNextProcessor extends AudioWorkletProcessor {
 	input = 0;
 	view = new Float32Array(0);
 	calls = 0;
+	peaks: number[] = [];
 
 	constructor(options: { processorOptions: { wasmBytes: ArrayBuffer } }) {
 		super();
 		const on_match = (match_count: number, query_time_start: number, query_time_stop: number, reference_time_start: number, reference_time_stop: number) =>
 			this.port.postMessage({ match_count, query_time_start, query_time_stop, match_name: "", match_id: 1, reference_time_start, reference_time_stop });
-		WebAssembly.instantiate(options.processorOptions.wasmBytes, { env: { on_match } })
+		WebAssembly.instantiate(options.processorOptions.wasmBytes, { env: { on_match, on_peak: (hop: number, bin: number) => { this.peaks.push(hop, bin); } } })
 			.then(({ instance }) => {
 				const olaf = instance.exports as Exports;
 				this.input = olaf.start(sampleRate);
@@ -37,6 +38,7 @@ class OlafNextProcessor extends AudioWorkletProcessor {
 		if (this.view.buffer !== memory.buffer) this.view = new Float32Array(memory.buffer);
 		this.view.set(samples, this.input / 4);
 		const block = push(samples.length);
+		if (this.peaks.length) this.port.postMessage({ type: "peaks", peaks: this.peaks.splice(0) });
 		if (this.calls % 1000 === 0) this.port.postMessage({ type: "status", message: "audio block index " + block + " after " + this.calls + " calls" });
 		return true;
 	}

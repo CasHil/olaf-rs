@@ -1,40 +1,71 @@
-import { LENGTH, loadPeaks } from "./listening.ts";
-import { openPage } from "./listen_page.ts";
+import { binAt, LENGTH, loadPeaks, pitch, SECONDS_PER_HOP, Song } from "./listening.ts";
+import { colour, dot, openPage, sheet } from "./listen_page.ts";
 
-const flake = document.getElementById("flake")!;
-const ARMS = 6, RINGS = 11, INNER = 15, OUTER = 94;
-const PER_ARM = LENGTH / ARMS, PER_RING = PER_ARM / RINGS;
-const peaks = await loadPeaks();
-const counts = Array.from({ length: ARMS * RINGS }, (_, i) => peaks.filter(({ time }) => Math.floor(time / PER_RING) === i).length);
-const [least, most] = [Math.min(...counts), Math.max(...counts)];
+const WHOLE = LENGTH / SECONDS_PER_HOP;
+const SHOWN = 6 / SECONDS_PER_HOP;
+const song = new Song(await loadPeaks());
+const [paper, matched, kept] = [colour("--panel"), colour("--sunflower"), colour("--known")];
+const slider = document.getElementById("noise") as HTMLInputElement;
+const picture = document.createElement("canvas"), brush = picture.getContext("2d", { willReadFrequently: false })!;
+const TALL = 160, WIDE = Math.round(SHOWN);
+[picture.width, picture.height] = [WIDE, TALL];
+const drawSound = sheet("sound"), drawKept = sheet("kept"), drawSong = sheet("whole");
+let column = 0;
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const [dark, light] = [rgb(paper), [255, 255, 255]];
 
-const line = (d: string) => {
-	const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-	path.setAttribute("d", d);
-	return path;
-};
-const parts = counts.map((count, i) => {
-	const arm = Math.floor(i / RINGS), ring = i % RINGS;
-	const step = (OUTER - INNER) / RINGS, at = INNER + ring * step;
-	const reach = Math.min((3 + 21 * ((count - least) / (most - least))) * Math.sin(Math.PI * (0.16 + 0.76 * ((ring + 1) / RINGS))), at * 0.6);
-	const [out, side] = [reach * 0.5, reach * 0.866];
-	const part = line(`M0 ${-at}V${-(at + step)}M${-side} ${-(at + step * 0.5 + out)}L0 ${-(at + step * 0.5)}L${side} ${-(at + step * 0.5 + out)}`);
-	part.setAttribute("transform", `rotate(${arm * 60})`);
-	return part;
-});
-const hub = line(`M0 -${INNER}L${INNER * 0.866} -${INNER / 2}V${INNER / 2}L0 ${INNER}L-${INNER * 0.866} ${INNER / 2}V-${INNER / 2}Z`);
-flake.append(hub, ...parts);
-
-let last = -1;
-openPage(({ phase, position }) => {
-	hub.setAttribute("class", phase === "listening" ? "" : "heard");
-	if (phase !== "found") {
-		last = -1;
-		parts.forEach((part) => part.setAttribute("class", phase === "listening" ? "" : "heard"));
+const paint = (sound: AnalyserNode, hop: number) => {
+	const levels = new Float32Array(sound.frequencyBinCount);
+	sound.getFloatFrequencyData(levels);
+	const perBin = 16000 / 1024 / (sound.context.sampleRate / sound.fftSize);
+	const strip = brush.createImageData(1, TALL);
+	for (let y = 0; y < TALL; y++) {
+		const level = levels[Math.round(binAt(1 - y / TALL) * perBin)] ?? -120;
+		const bright = Math.min(1, Math.max(0, (level + 78) / 52)) ** 1.8;
+		for (let i = 0; i < 3; i++) strip.data[y * 4 + i] = dark[i]! + (light[i]! - dark[i]!) * bright;
+		strip.data[y * 4 + 3] = 255;
 	}
-	if (position === null) return;
-	const at = Math.min(parts.length - 1, Math.floor(position / PER_RING));
-	const from = last < 0 || at < last ? Math.max(0, at - 1) : last;
-	for (let i = from; i <= at; i++) parts[i]!.setAttribute("class", i === at ? "now" : "heard");
-	last = at;
+	for (; column <= hop; column++) brush.putImageData(strip, column % WIDE, 0);
+};
+
+const example = new Image();
+example.src = "listen/sound.webp";
+const NOISY = 0.3;
+
+openPage({
+	idle: ["Only the loudest tones stay", "Olaf forgets the rest, and still knows the song."],
+	comparing: ["Are these tones in the song?", "Olaf looks up only the loudest ones."],
+	found: () => Number(slider.value) > NOISY ? "Noise hides the sound, not the loud tones." : "The yellow tones are at that spot in the song.",
+}, (listening) => {
+	listening.noise = Number(slider.value);
+	listening.mixNoise();
+	const { sound, shift } = listening, idle = listening.phase === "idle" || !sound;
+	const hop = idle ? SHOWN : listening.hop, from = Math.max(0, hop - SHOWN);
+	const top = drawSound(), low = drawKept(), all = drawSong(), twins = new Set<number>();
+	if (sound) paint(sound, Math.floor(hop));
+	else if (column) { column = 0; brush.clearRect(0, 0, WIDE, TALL); }
+
+	const seam = column % WIDE, cut = (WIDE - seam) / WIDE * top.width;
+	if (!sound) { if (example.complete && example.naturalWidth) top.pen.drawImage(example, 0, 0, top.width, top.height); }
+	else if (column <= WIDE) top.pen.drawImage(picture, 0, 0, top.width, top.height);
+	else {
+		top.pen.drawImage(picture, seam, 0, WIDE - seam, TALL, 0, 0, cut, top.height);
+		if (seam) top.pen.drawImage(picture, 0, 0, seam, TALL, cut, 0, top.width - cut, top.height);
+	}
+	const height = (bin: number, { height }: { height: number }) => (1 - pitch(bin)) * (height - 12) + 6;
+	for (const peak of idle ? song.peaks : listening.heard) {
+		if (peak.hop < from || peak.hop > hop) continue;
+		const twin = shift === null ? undefined : song.twin(peak, shift);
+		if (twin !== undefined) twins.add(twin);
+		low.pen.fillStyle = twin === undefined ? kept : matched;
+		dot(low.pen, (peak.hop - from) / SHOWN * low.width, height(peak.bin, low), twin === undefined ? 2 : 3);
+	}
+	song.peaks.forEach((peak, i) => {
+		all.pen.fillStyle = twins.has(i) ? matched : kept;
+		dot(all.pen, peak.hop / WHOLE * all.width, height(peak.bin, all), twins.has(i) ? 1.7 : 1.1);
+	});
+	if (shift !== null) {
+		all.pen.fillStyle = matched;
+		all.pen.fillRect((hop + shift) / WHOLE * all.width, 0, 2, all.height);
+	}
 });

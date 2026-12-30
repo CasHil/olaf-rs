@@ -19,7 +19,7 @@ mkdir -p "$out"
 cp "$web"/index.html "$web"/basic.html "$web"/listen-?.html "$web"/spectrogram.html "$web"/*.css "$web"/*.webp "$out"/
 cp -r "$web/js" "$web/inspector" "$web/fonts" "$out"/
 mkdir "$out/listen"
-cp "$web/listen/hungarian-dance-5.mp3" "$web/listen/reference-next.peaks" "$web/listen/CREDITS.md" "$out/listen"/
+cp "$web/listen/hungarian-dance-5.mp3" "$web/listen/reference-next.peaks" "$web/listen/sound.webp" "$web/listen/CREDITS.md" "$out/listen"/
 rm "$out/inspector/examples/make.sh"
 # The microphone pages match against the site's own recording (targets/wasm/listen), not
 # upstream's built-in excerpt. Its own target dir, so cargo never mixes the two references.

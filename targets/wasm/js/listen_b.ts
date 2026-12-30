@@ -1,41 +1,119 @@
-import { LENGTH, loadPeaks } from "./listening.ts";
-import { openPage } from "./listen_page.ts";
+import { LENGTH, loadPeaks, pitch, SECONDS_PER_HOP, type Peak } from "./listening.ts";
+import { colour, dot, openPage, sheet } from "./listen_page.ts";
 
-const print = document.getElementById("print")!;
-const TURNS = 19, INNER = 3, OUTER = 92, PIECES = 420, STEPS = 7, QUIETEST = 0.13;
-const peaks = await loadPeaks();
-const seconds = LENGTH / PIECES;
-const loudness = Array.from({ length: PIECES }, (_, i) => peaks.filter(({ time }) => Math.abs(time - (i + 0.5) * seconds) < seconds).length);
-const quiet = [...loudness].sort((a, b) => a - b)[Math.floor(PIECES * QUIETEST)]!;
+const EXAMPLE_AT = 9 / SECONDS_PER_HOP;
+const PAIR_HOPS = 17, PAIR_BINS = 128, WINDOW_HOPS = 190, PLACES = 60;
+const HOPS = LENGTH / SECONDS_PER_HOP;
 
-function ridge(at: number): string {
-	const out = Math.sqrt(at), angle = out * TURNS * 2 * Math.PI - Math.PI / 2;
-	const radius = INNER + out * (OUTER - INNER);
-	const x = radius * 0.8 * Math.cos(angle), y = radius * Math.sin(angle);
-	const bend = 1 - out * 0.72, ripple = 1 - out * 0.8;
-	const dx = 5 * Math.sin(y / 17 + 0.6) * bend + 2.2 * Math.sin((x + y) / 11) * ripple;
-	const dy = 6 * Math.sin(x / 19 + 1.1) * bend + 2 * Math.cos((x - y) / 13) * ripple;
-	return `${(x + dx).toFixed(2)} ${(y + dy).toFixed(2)}`;
-}
-
-const pieces = loudness.map((loud, i) => {
-	const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-	const until = loud <= quiet ? 0.45 : 1;
-	path.setAttribute("d", "M" + Array.from({ length: STEPS }, (_, step) => ridge((i + (until * step) / (STEPS - 1)) / PIECES)).join("L"));
-	return path;
-});
-print.append(...pieces);
-
-let last = -1;
-const TIP = 5;
-openPage(({ phase, position }) => {
-	if (phase !== "found") {
-		last = -1;
-		pieces.forEach((piece) => piece.setAttribute("class", phase === "listening" ? "" : "heard"));
+function* pairs(peaks: Peak[], to: number): Generator<[Peak, Peak]> {
+	const end = peaks[to]!;
+	for (let i = to - 1; i >= 0 && end.hop - peaks[i]!.hop <= PAIR_HOPS; i--) {
+		const start = peaks[i]!, apart = Math.abs(start.bin - end.bin);
+		if (start.hop < end.hop && apart >= 1 && apart <= PAIR_BINS) yield [start, end];
 	}
-	if (position === null) return;
-	const at = Math.min(PIECES - 1, Math.floor(position / seconds));
-	const from = last < 0 || at < last ? Math.max(0, at - Math.round(0.5 / seconds)) : Math.max(0, last - TIP);
-	for (let i = from; i <= at; i++) pieces[i]!.setAttribute("class", i > at - TIP ? "now" : "heard");
-	last = at;
+}
+const easyToSee = ([start, end]: [Peak, Peak]) => end.hop - start.hop >= PAIR_HOPS / 2 && Math.abs(pitch(start.bin) - pitch(end.bin)) > 0.12;
+const key = ([start, end]: [Peak, Peak]) => (start.bin * 512 + end.bin) * 32 + end.hop - start.hop;
+
+const known = new Map<number, number[]>();
+const song = await loadPeaks();
+song.forEach((_, i) => {
+	for (const pair of pairs(song, i)) known.set(key(pair), [...known.get(key(pair)) ?? [], pair[0].hop]);
+});
+
+interface Vote { heard: number; shift: number }
+interface Clue { pair: [Peak, Peak]; shifts: number[]; at: number }
+const votes: Vote[] = [];
+const CLUE_LASTS = 800, FITS = 6;
+let clue: Clue | null = null, newest: Omit<Clue, "at"> | null = null;
+let counted: Peak | undefined;
+const count = (heard: Peak[]) => {
+	const from = counted ? heard.lastIndexOf(counted) + 1 : 0;
+	for (let i = from; i < heard.length; i++) {
+		for (const pair of pairs(heard, i)) {
+			const shifts = (known.get(key(pair)) ?? []).map((place) => place - pair[0].hop);
+			for (const shift of shifts) votes.push({ heard: pair[1].hop, shift });
+			if (shifts.length > 1 && shifts.length <= FITS && easyToSee(pair)) newest = { pair, shifts };
+		}
+	}
+	counted = heard.at(-1);
+};
+
+const [ink, winner, quiet] = [colour("--ink"), colour("--sunflower"), colour("--known")];
+const draw = sheet("votes");
+const LANE = 72, LANE_HOPS = 1.8 / SECONDS_PER_HOP, FULL = 240;
+const example = (): Clue => {
+	for (let i = song.findIndex(({ hop }) => hop > EXAMPLE_AT); i < song.length; i++) for (const pair of pairs(song, i)) {
+		const places = known.get(key(pair))!;
+		if (places.length === 4 && easyToSee(pair)) return { pair, shifts: places.map((place) => place - pair[0].hop), at: 0 };
+	}
+	throw new Error("no clue in the song fits four places");
+};
+const first = example();
+const EXAMPLE_HOP = first.pair[1].hop + LANE_HOPS / 6;
+let tallest = FULL, agreeing = 0;
+
+openPage({
+	idle: ["Two tones make a clue", "Each clue fits a few places in the song."],
+	comparing: ["Which place keeps coming back?", "Each clue fits a few places in the song."],
+	found: () => `${agreeing} clues point there.`,
+}, (listening, now) => {
+	const idle = listening.phase === "idle";
+	if (!listening.heard.length) { votes.length = 0; counted = undefined; clue = idle ? first : null; newest = null; tallest = FULL; }
+	else count(listening.heard);
+	if (newest && (!clue || clue === first || now - clue.at > CLUE_LASTS)) { clue = { ...newest, at: now }; newest = null; }
+	while (votes.length && votes[0]!.heard < listening.hop - WINDOW_HOPS) votes.shift();
+
+	const { pen, width, height } = draw();
+	const floor = height - 26, room = floor - LANE - 56, wide = HOPS / PLACES;
+	const hop = idle ? EXAMPLE_HOP : listening.hop, shift = listening.shift;
+	const slot = (of: number) => Math.round((of - (shift ?? 0)) / wide);
+	const bins = new Map<number, number>();
+	for (const vote of votes) bins.set(slot(vote.shift), (bins.get(slot(vote.shift)) ?? 0) + 1);
+	agreeing = bins.get(0) ?? 0;
+	tallest = Math.max(FULL, tallest, ...bins.values());
+	const across = (at: number) => at / HOPS * width;
+	const middle = (bin: number) => across(bin * wide + (shift ?? 0) + hop);
+	const tall = (bin: number) => (bins.get(bin) ?? 0) / tallest * room;
+	const bar = Math.min(width / PLACES - 1, 10);
+
+	const lane = ({ hop: at, bin }: Peak) => ({ x: width - (hop - at) / LANE_HOPS * width, y: LANE - 4 - pitch(bin) * (LANE - 12) });
+	pen.fillStyle = quiet;
+	for (const peak of idle ? song : listening.heard) if (peak.hop <= hop && peak.hop > hop - LANE_HOPS) dot(pen, lane(peak).x, lane(peak).y, 2);
+	if (clue && lane(clue.pair[0]).x > 0) {
+		const [left, right] = [lane(clue.pair[0]), lane(clue.pair[1])];
+		const from = { x: (left.x + right.x) / 2, y: LANE + 6 };
+		pen.lineWidth = 1.5;
+		for (const fit of clue.shifts) {
+			const own = shift !== null && slot(fit) === 0, x = middle(slot(fit));
+			if (x < 0 || x > width) continue;
+			pen.strokeStyle = own ? winner : quiet;
+			pen.beginPath();
+			pen.moveTo(from.x, from.y);
+			pen.lineTo(x, floor - tall(slot(fit)) - 4);
+			pen.stroke();
+		}
+		pen.strokeStyle = pen.fillStyle = ink;
+		pen.lineWidth = 2;
+		pen.beginPath();
+		pen.moveTo(left.x, left.y);
+		pen.lineTo(right.x, right.y);
+		pen.stroke();
+		dot(pen, left.x, left.y, 5);
+		dot(pen, right.x, right.y, 5);
+	}
+	for (const bin of bins.keys()) {
+		const x = middle(bin);
+		if (x < 0 || x > width) continue;
+		pen.fillStyle = shift !== null && bin === 0 ? winner : ink;
+		pen.fillRect(x - bar / 2, floor - tall(bin), bar, tall(bin));
+	}
+	pen.fillStyle = quiet;
+	pen.fillRect(0, floor, width, 2);
+	pen.font = "600 15px Figtree, sans-serif";
+	pen.fillStyle = ink;
+	for (const second of [0, 10, 20, 30]) {
+		pen.textAlign = second === 0 ? "left" : second === LENGTH ? "right" : "center";
+		pen.fillText(`${second} s`, second / LENGTH * width, height - 6);
+	}
 });

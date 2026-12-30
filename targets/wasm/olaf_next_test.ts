@@ -29,6 +29,7 @@ const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 0x100000000
 async function listen(samples: Float32Array, onMatch: (match: Match, heard: number) => void) {
 	let heard = 0;
 	const { exports } = await WebAssembly.instantiate(module, { env: {
+		on_peak() {},
 		on_match(match_count: number, query_time_start: number, query_time_stop: number, reference_time_start: number, reference_time_stop: number) {
 			if (match_count > 0) onMatch({ match_count, query_time_start, query_time_stop, reference_time_start, reference_time_stop }, heard / RATE);
 		},
