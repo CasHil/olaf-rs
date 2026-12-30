@@ -25,7 +25,8 @@ const option = (name: string, fallback: string) => {
 };
 const runs = Number(option("runs", "3"));
 const starts = option("starts", "0,5,10,15").split(",").map(Number);
-const memoryRuns = process.platform === "linux" ? Number(option("memory-runs", String(runs))) : 0;
+const memoryRunsAsked = Number(option("memory-runs", String(runs)));
+const memoryRuns = process.platform === "linux" ? memoryRunsAsked : 0;
 const hold = Number(option("hold", "14"));
 const kbps = Number(option("kbps", "0"));
 if (args.length !== 2) { console.error(HELP); process.exit(2); }

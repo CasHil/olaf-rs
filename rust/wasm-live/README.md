@@ -27,6 +27,9 @@ Chromium on a 4-core cloud machine, median, and the lowest and highest:
 | Memory Olaf adds, recording playing | 9.8 MiB (9.0 to 10.0) | 0.7 MiB (0.0 to 1.2) | 14x |
 | The page's whole process, recording playing | 43 MiB | 40 MiB | |
 
+On a MacBook with an M5 (Chrome 159, a busy machine on battery) the first match went from
+5.00 s to 0.47 s, 11x, over 12 runs each; the first processed sample took 0.15 s in both.
+
 The browser and the page take most of the process, with or without Olaf. "Olaf adds" is
 the difference with the same page, running at the same time, whose worklet does nothing but
 post the same messages at the same moments. Times: 12 runs each, three from
