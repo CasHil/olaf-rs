@@ -65,8 +65,7 @@ python3 - "$work" "${OLAF_UPSTREAM_DEPS:-$work/checkouts}" <<'PY'
 import os, re, shutil, subprocess, sys, time
 work, checkouts = sys.argv[1:]
 WAITS_BEFORE_RETRY = [15, 30, 60, 120, 240]
-zon_path = f"{work}/build.zig.zon"
-zon = open(zon_path).read()
+PINNED = re.compile(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",(\s*\.lazy = true,)?\s*\}')
 def clone(url, dest):
     for wait in WAITS_BEFORE_RETRY:
         if subprocess.run(["git", "clone", "-q", url, dest]).returncode == 0:
@@ -74,8 +73,8 @@ def clone(url, dest):
         print(f"cloning {url} failed, next try in {wait} s", flush=True)
         time.sleep(wait)
     subprocess.run(["git", "clone", "-q", url, dest], check=True)
-def local(m):
-    name, url, commit = m.group(1), m.group(2), m.group(3)
+def checked_out(package, m):
+    name, url, commit, lazy = m.group(1), m.group(2), m.group(3), m.group(4) or ""
     checkout = f"{checkouts}/{name}-{commit}"
     if not os.path.isdir(checkout):
         unfinished = f"{checkout}.unfinished"
@@ -83,11 +82,18 @@ def local(m):
         clone(url, unfinished)
         subprocess.run(["git", "-C", unfinished, "checkout", "-q", commit], check=True)
         os.rename(unfinished, checkout)
-    shutil.copytree(checkout, f"{work}/deps/{name}", symlinks=True)
-    return f'.{name} = .{{ .path = "deps/{name}" }}'
-zon = re.sub(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",\s*\}', local, zon)
-assert ".url" not in zon, "build.zig.zon has a dependency this script can't check out"
-open(zon_path, "w").write(zon)
+    dependency = f"{package}/deps/{name}"
+    shutil.copytree(checkout, dependency, symlinks=True)
+    use_checkouts(dependency)
+    return f'.{name} = .{{ .path = "deps/{name}",{lazy} }}'
+def use_checkouts(package):
+    zon_path = f"{package}/build.zig.zon"
+    if not os.path.isfile(zon_path):
+        return
+    zon = PINNED.sub(lambda m: checked_out(package, m), open(zon_path).read())
+    assert '"git+' not in zon, f"{zon_path} has a dependency this script can't check out"
+    open(zon_path, "w").write(zon)
+use_checkouts(work)
 PY
 cd "$work"
 zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary failures
