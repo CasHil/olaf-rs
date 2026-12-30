@@ -62,32 +62,55 @@ PY
 # Zig's own fetch fails TLS set-up on some hosts (TlsInitializationFailed);
 # check the pinned dependencies out with git and point build.zig.zon at them.
 python3 - "$work" "${OLAF_UPSTREAM_DEPS:-$work/checkouts}" <<'PY'
-import os, re, shutil, subprocess, sys, time
+import os, re, shutil, subprocess, sys, tempfile, time
 work, checkouts = sys.argv[1:]
 WAITS_BEFORE_RETRY = [15, 30, 60, 120, 240]
-zon_path = f"{work}/build.zig.zon"
-zon = open(zon_path).read()
-def clone(url, dest):
-    for wait in WAITS_BEFORE_RETRY:
-        if subprocess.run(["git", "clone", "-q", url, dest]).returncode == 0:
+PINNED = re.compile(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "([^"]*)",(\s*\.lazy = true,)?\s*\}')
+def fetched_with_git(url, commit, dest):
+    subprocess.run(["git", "init", "-q", dest], check=True)
+    fetched = subprocess.run(["git", "-C", dest, "fetch", "-q", "--depth", "1", url, commit]).returncode == 0
+    return fetched and subprocess.run(["git", "-C", dest, "checkout", "-q", commit]).returncode == 0
+def fetched_as_archive(url, commit, pinned_hash, dest):
+    with tempfile.TemporaryDirectory() as folder:
+        archive = f"{folder}/package.tar.gz"
+        source = f"{url.removesuffix('.git')}/archive/{commit}.tar.gz"
+        if subprocess.run(["curl", "-fsSL", "--max-time", "120", "-o", archive, source]).returncode != 0:
+            return False
+        found = subprocess.run(["zig", "fetch", archive], capture_output=True, text=True, check=True).stdout.strip()
+        assert found == pinned_hash, f"{source} has hash {found}, build.zig.zon pins {pinned_hash}"
+        os.makedirs(dest)
+        subprocess.run(["tar", "-xzf", archive, "--strip-components=1", "-C", dest], check=True)
+    return True
+def fetch_commit(url, commit, pinned_hash, dest):
+    for wait in [*WAITS_BEFORE_RETRY, None]:
+        shutil.rmtree(dest, ignore_errors=True)
+        if fetched_with_git(url, commit, dest):
             return
-        print(f"cloning {url} failed, next try in {wait} s", flush=True)
+        shutil.rmtree(dest, ignore_errors=True)
+        if fetched_as_archive(url, commit, pinned_hash, dest):
+            return
+        assert wait is not None, f"{url} can't be fetched"
+        print(f"fetching {url} failed, next try in {wait} s", flush=True)
         time.sleep(wait)
-    subprocess.run(["git", "clone", "-q", url, dest], check=True)
-def local(m):
-    name, url, commit = m.group(1), m.group(2), m.group(3)
+def checked_out(package, m):
+    name, url, commit, pinned_hash, lazy = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5) or ""
     checkout = f"{checkouts}/{name}-{commit}"
     if not os.path.isdir(checkout):
         unfinished = f"{checkout}.unfinished"
-        shutil.rmtree(unfinished, ignore_errors=True)
-        clone(url, unfinished)
-        subprocess.run(["git", "-C", unfinished, "checkout", "-q", commit], check=True)
+        fetch_commit(url, commit, pinned_hash, unfinished)
         os.rename(unfinished, checkout)
-    shutil.copytree(checkout, f"{work}/deps/{name}", symlinks=True)
-    return f'.{name} = .{{ .path = "deps/{name}" }}'
-zon = re.sub(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",\s*\}', local, zon)
-assert ".url" not in zon, "build.zig.zon has a dependency this script can't check out"
-open(zon_path, "w").write(zon)
+    dependency = f"{package}/deps/{name}"
+    shutil.copytree(checkout, dependency, symlinks=True)
+    use_checkouts(dependency)
+    return f'.{name} = .{{ .path = "deps/{name}",{lazy} }}'
+def use_checkouts(package):
+    zon_path = f"{package}/build.zig.zon"
+    if not os.path.isfile(zon_path):
+        return
+    zon = PINNED.sub(lambda m: checked_out(package, m), open(zon_path).read())
+    assert ".url" not in zon, f"{zon_path} has a dependency this script can't check out"
+    open(zon_path, "w").write(zon)
+use_checkouts(work)
 PY
 cd "$work"
 zig build test -Doptimize=ReleaseFast -Dcpu=baseline --summary failures
