@@ -62,27 +62,42 @@ PY
 # Zig's own fetch fails TLS set-up on some hosts (TlsInitializationFailed);
 # check the pinned dependencies out with git and point build.zig.zon at them.
 python3 - "$work" "${OLAF_UPSTREAM_DEPS:-$work/checkouts}" <<'PY'
-import os, re, shutil, subprocess, sys, time
+import os, re, shutil, subprocess, sys, tempfile, time
 work, checkouts = sys.argv[1:]
 WAITS_BEFORE_RETRY = [15, 30, 60, 120, 240]
-PINNED = re.compile(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",(\s*\.lazy = true,)?\s*\}')
-def fetch_commit(url, commit, dest):
+PINNED = re.compile(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "([^"]*)",(\s*\.lazy = true,)?\s*\}')
+def fetched_with_git(url, commit, dest):
     subprocess.run(["git", "init", "-q", dest], check=True)
-    fetch = ["git", "-C", dest, "fetch", "-q", "--depth", "1", url, commit]
-    for wait in WAITS_BEFORE_RETRY:
-        if subprocess.run(fetch).returncode == 0:
+    fetched = subprocess.run(["git", "-C", dest, "fetch", "-q", "--depth", "1", url, commit]).returncode == 0
+    return fetched and subprocess.run(["git", "-C", dest, "checkout", "-q", commit]).returncode == 0
+def fetched_as_archive(url, commit, pinned_hash, dest):
+    with tempfile.TemporaryDirectory() as folder:
+        archive = f"{folder}/package.tar.gz"
+        source = f"{url.removesuffix('.git')}/archive/{commit}.tar.gz"
+        if subprocess.run(["curl", "-fsSL", "--max-time", "120", "-o", archive, source]).returncode != 0:
+            return False
+        found = subprocess.run(["zig", "fetch", archive], capture_output=True, text=True, check=True).stdout.strip()
+        assert found == pinned_hash, f"{source} has hash {found}, build.zig.zon pins {pinned_hash}"
+        os.makedirs(dest)
+        subprocess.run(["tar", "-xzf", archive, "--strip-components=1", "-C", dest], check=True)
+    return True
+def fetch_commit(url, commit, pinned_hash, dest):
+    for wait in [*WAITS_BEFORE_RETRY, None]:
+        shutil.rmtree(dest, ignore_errors=True)
+        if fetched_with_git(url, commit, dest):
             return
+        shutil.rmtree(dest, ignore_errors=True)
+        if fetched_as_archive(url, commit, pinned_hash, dest):
+            return
+        assert wait is not None, f"{url} can't be fetched"
         print(f"fetching {url} failed, next try in {wait} s", flush=True)
         time.sleep(wait)
-    subprocess.run(fetch, check=True)
 def checked_out(package, m):
-    name, url, commit, lazy = m.group(1), m.group(2), m.group(3), m.group(4) or ""
+    name, url, commit, pinned_hash, lazy = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5) or ""
     checkout = f"{checkouts}/{name}-{commit}"
     if not os.path.isdir(checkout):
         unfinished = f"{checkout}.unfinished"
-        shutil.rmtree(unfinished, ignore_errors=True)
-        fetch_commit(url, commit, unfinished)
-        subprocess.run(["git", "-C", unfinished, "checkout", "-q", commit], check=True)
+        fetch_commit(url, commit, pinned_hash, unfinished)
         os.rename(unfinished, checkout)
     dependency = f"{package}/deps/{name}"
     shutil.copytree(checkout, dependency, symlinks=True)
