@@ -15,9 +15,6 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! A streaming resampler to 16 kHz: a Kaiser-windowed sinc, stored once per
-//! position an output sample can have between two input samples.
-
 use std::f64::consts::PI;
 
 const OUTPUT_HZ: u32 = 16_000;
@@ -25,7 +22,8 @@ const PASS_HZ: f64 = 6_600.0;
 const STOP_DB: f64 = 90.0;
 const MAX_PHASES: u32 = 640;
 
-/// Resamples one channel.
+/// Resamples one channel to 16 kHz with a Kaiser-windowed sinc, stored once
+/// per position an output sample can have between two input samples.
 pub struct Resampler {
     filter: Vec<f32>,
     taps: usize,

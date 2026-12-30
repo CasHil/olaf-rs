@@ -56,7 +56,7 @@ impl<F: FnMut(&Match<'_>)> Module<F> {
         };
         Some(Module {
             resampler: Resampler::new(sample_rate)?,
-            matcher: LiveMatcher::new(reference, on_match).expect("a recording with peaks"), // INFALLIBLE: tested below
+            matcher: LiveMatcher::new(reference, on_match).expect("a recording with peaks"),
             hop: Vec::with_capacity(HOP),
         })
     }

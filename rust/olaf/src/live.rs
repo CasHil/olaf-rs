@@ -15,21 +15,6 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! Recognises one recording in live audio as early as the evidence allows
-//! (not in upstream Olaf).
-//!
-//! [`crate::listener::Listener`] follows the C code: it collects 30 peaks,
-//! combines them into at most 30 fingerprints and reports once a second.
-//! [`LiveMatcher`] hashes the same way ([`crate::fp_extractor::hash`]) but
-//! looks every pair of peaks up as soon as its second peak is found, leaves no pair out
-//! and reports at the first audio block with enough evidence. Each hit
-//! counts for how unlikely it is by chance: hits on a hash the recording
-//! has often say little.
-//!
-//! The recording is stored as its peaks ([`pack_peaks`]), and
-//! [`LiveMatcher::new`] builds the index of pairs from them.
-//! `rust/bench/live` chose the settings and measures them.
-
 use alloc::{collections::VecDeque, vec, vec::Vec};
 
 use crate::block_spectrum::{BlockSpectrum, Front, BLOCK};
@@ -54,6 +39,7 @@ const SECONDS_PER_HOP: f32 = 256.0 / 16000.0;
 const NAT: f32 = 1024.0;
 const EVIDENCE_TO_MATCH: f32 = 60.0 * NAT;
 const EVIDENCE_TO_FOLLOW: f32 = 15.0 * NAT;
+const PAIR_SURVIVES_NOISE: f32 = 0.4;
 const TIMES_CHANCE: f32 = 8.0;
 const TIMES_RUNNER_UP: f32 = 1.5;
 const SAME_OFFSET_HOPS: usize = 8;
@@ -75,7 +61,7 @@ struct PeakStream {
 impl PeakStream {
     fn new() -> PeakStream {
         PeakStream {
-            front: Front::new(HOP).expect("a 1024-point FFT exists"), // INFALLIBLE: fixed size
+            front: Front::new(HOP).expect("a 1024-point FFT exists"),
             extractor: Extractor::new(&settings()),
             hops: 0,
         }
@@ -198,11 +184,10 @@ impl PairIndex {
         &self.sorted[start..start + len]
     }
 
-    /// The logarithm of how much likelier a hit is at the right offset than
-    /// by chance, when a pair survives noise four times out of ten.
     fn evidence(&self, hits: usize) -> i32 {
-        let by_chance = 3.0 * hits.to_f32() / self.hops.to_f32();
-        crate::cast::to_i32(f64::from(NAT * crate::math::ln(0.4 / by_chance)))
+        let near_one_offset_by_chance = 3.0 * hits.to_f32() / self.hops.to_f32();
+        let likelier = PAIR_SURVIVES_NOISE / near_one_offset_by_chance;
+        crate::cast::to_i32(f64::from(NAT * crate::math::ln(likelier)))
     }
 }
 
