@@ -1,0 +1,523 @@
+{
+  "version": 4,
+  "sha": "5b1d95db40b58277e8454d1f50fd631a26bb9c00",
+  "baseSha": "cc4d4072e3c419ebd3cb6d7588f2264a3f118482",
+  "preview": null,
+  "problems": [],
+  "none": null,
+  "criteria": [
+    {
+      "n": 1,
+      "title": "The page shows how Olaf finds the place",
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "Then see \"What Olaf keeps\"",
+        "And see \"Where that is in the song\""
+      ],
+      "before": {
+        "clip": "1-before.webp",
+        "held": false,
+        "error": "Expected to see \"What Olaf keeps\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "1-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 2,
+      "title": "Playing the song first tells you what to press",
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "Then see \"An example: the loudest tones are enough.\"",
+        "When click \"Play the song\"",
+        "Then see \"Now press Start listening\""
+      ],
+      "before": {
+        "clip": "2-before.webp",
+        "held": false,
+        "error": "Expected to see \"An example: the loudest tones are enough.\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "2-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-3-before.png",
+      "after": "page-3-after.png",
+      "spots": [
+        {
+          "before": "page-3-spot-1-before.png",
+          "after": "page-3-spot-1-after.png"
+        },
+        {
+          "before": "page-3-spot-2-before.png",
+          "after": "page-3-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "↗"
+        },
+        {
+          "kind": "removed",
+          "text": "Microphone match"
+        },
+        {
+          "kind": "removed",
+          "text": "Let Olaf listen"
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf has the fingerprints of one recording built into this page: the opening of Brahms’s Hungarian Dance No. 5. Play it near your computer and Olaf recognises it through your microphone, then follows along."
+        },
+        {
+          "kind": "removed",
+          "text": "Press Start listening below and allow the microphone."
+        },
+        {
+          "kind": "removed",
+          "text": "Play the recording below from your speakers, or open the recording on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it."
+        },
+        {
+          "kind": "removed",
+          "text": "Hungarian Dance No. 5 by Johannes Brahms, played by the US Army Strings, from Musopen, public domain. The first 30 seconds."
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf finds your place in a song"
+        },
+        {
+          "kind": "added",
+          "text": "Play any part of this song out loud. Olaf listens through your microphone and tells you which second you’re at."
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Matcher"
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "removed",
+          "text": "Original"
+        },
+        {
+          "kind": "removed",
+          "text": "Both"
+        },
+        {
+          "kind": "removed",
+          "text": "idle"
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next answers as soon as it is sure. Original works exactly like Olaf’s own C code and takes about five seconds."
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "removed",
+          "text": "Position in the recording"
+        },
+        {
+          "kind": "removed",
+          "text": "0.00s"
+        },
+        {
+          "kind": "removed",
+          "text": "Fingerprints that agree"
+        },
+        {
+          "kind": "removed",
+          "text": "–"
+        },
+        {
+          "kind": "removed",
+          "text": "First match after"
+        },
+        {
+          "kind": "removed",
+          "text": "–s"
+        },
+        {
+          "kind": "removed",
+          "text": "What Olaf hears"
+        },
+        {
+          "kind": "removed",
+          "text": "Press “Start listening” to begin."
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the fast matcher on this page, is meant to differ. Source under AGPL-3.0."
+        },
+        {
+          "kind": "removed",
+          "text": "By Casper Hildebrand · Blog · Privacy"
+        },
+        {
+          "kind": "added",
+          "text": "Play the song"
+        },
+        {
+          "kind": "added",
+          "text": "Add noise"
+        },
+        {
+          "kind": "added",
+          "text": "none"
+        },
+        {
+          "kind": "added",
+          "text": "as loud as the song"
+        },
+        {
+          "kind": "added",
+          "text": "6.0 seconds into the song"
+        },
+        {
+          "kind": "added",
+          "text": "An example: the loudest tones are enough."
+        },
+        {
+          "kind": "added",
+          "text": "What the microphone hears"
+        },
+        {
+          "kind": "added",
+          "text": "What Olaf keeps"
+        },
+        {
+          "kind": "added",
+          "text": "Where that is in the song"
+        },
+        {
+          "kind": "added",
+          "text": "Which Olaf listens?"
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next, answers as soon as it is sure"
+        },
+        {
+          "kind": "added",
+          "text": "Original, works exactly like Olaf’s own C code and takes about five seconds"
+        },
+        {
+          "kind": "added",
+          "text": "Both, to compare"
+        },
+        {
+          "kind": "added",
+          "text": "The recording is the first 30 seconds of Brahms’s Hungarian Dance No. 5 by the US Army Strings, from Musopen, public domain. You can also open it on another device and hold that close by."
+        },
+        {
+          "kind": "added",
+          "text": "Show every report"
+        },
+        {
+          "kind": "added",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port that gives the same results as Olaf’s own C on every test case. olaf-next is meant to differ. Source under AGPL-3.0. Made by Casper Hildebrand, who also has a blog and a privacy page."
+        }
+      ],
+      "path": "/basic.html",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-4-before.png",
+      "after": "page-4-after.png",
+      "spots": [
+        {
+          "before": "page-4-spot-1-before.png",
+          "after": "page-4-spot-1-after.png"
+        },
+        {
+          "before": "page-4-spot-2-before.png",
+          "after": "page-4-spot-2-after.png"
+        },
+        {
+          "before": "page-4-spot-3-before.png",
+          "after": "page-4-spot-3-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Microphone match"
+        },
+        {
+          "kind": "removed",
+          "text": "Let Olaf listen"
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf has the fingerprints of one recording built into this page: the opening of Brahms’s Hungarian Dance No. 5. Play it near your computer and Olaf recognises it through your microphone, then follows along."
+        },
+        {
+          "kind": "removed",
+          "text": "Press Start listening below and allow the microphone."
+        },
+        {
+          "kind": "removed",
+          "text": "Play the recording below from your speakers, or open the recording on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it."
+        },
+        {
+          "kind": "removed",
+          "text": "Hungarian Dance No. 5 by Johannes Brahms, played by the US Army Strings, from Musopen, public domain. The first 30 seconds."
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf finds your place in a song"
+        },
+        {
+          "kind": "added",
+          "text": "Play any part of this song out loud. Olaf listens through your microphone and tells you which second you’re at."
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Matcher"
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "removed",
+          "text": "Original"
+        },
+        {
+          "kind": "removed",
+          "text": "Both"
+        },
+        {
+          "kind": "removed",
+          "text": "idle"
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next answers as soon as it is sure. Original works exactly like Olaf’s own C code and takes about five seconds."
+        },
+        {
+          "kind": "removed",
+          "text": "olaf-next"
+        },
+        {
+          "kind": "removed",
+          "text": "Position in the recording"
+        },
+        {
+          "kind": "removed",
+          "text": "0.00s"
+        },
+        {
+          "kind": "removed",
+          "text": "Fingerprints that agree"
+        },
+        {
+          "kind": "removed",
+          "text": "–"
+        },
+        {
+          "kind": "removed",
+          "text": "First match after"
+        },
+        {
+          "kind": "removed",
+          "text": "–s"
+        },
+        {
+          "kind": "removed",
+          "text": "What Olaf hears"
+        },
+        {
+          "kind": "removed",
+          "text": "Press “Start listening” to begin."
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the fast matcher on this page, is meant to differ. Source under AGPL-3.0."
+        },
+        {
+          "kind": "removed",
+          "text": "By Casper Hildebrand · Blog · Privacy"
+        },
+        {
+          "kind": "added",
+          "text": "Play the song"
+        },
+        {
+          "kind": "added",
+          "text": "Add noise"
+        },
+        {
+          "kind": "added",
+          "text": "6.0 seconds into the song"
+        },
+        {
+          "kind": "added",
+          "text": "An example: the loudest tones are enough."
+        },
+        {
+          "kind": "added",
+          "text": "What the microphone hears"
+        },
+        {
+          "kind": "added",
+          "text": "What Olaf keeps"
+        },
+        {
+          "kind": "added",
+          "text": "Where that is in the song"
+        },
+        {
+          "kind": "added",
+          "text": "Which Olaf listens?"
+        },
+        {
+          "kind": "added",
+          "text": "olaf-next, answers as soon as it is sure"
+        },
+        {
+          "kind": "added",
+          "text": "Original, works exactly like Olaf’s own C code and takes about five seconds"
+        },
+        {
+          "kind": "added",
+          "text": "Both, to compare"
+        },
+        {
+          "kind": "added",
+          "text": "The recording is the first 30 seconds of Brahms’s Hungarian Dance No. 5 by the US Army Strings, from Musopen, public domain. You can also open it on another device and hold that close by."
+        },
+        {
+          "kind": "added",
+          "text": "Show every report"
+        },
+        {
+          "kind": "added",
+          "text": "Olaf is by Joren Six. These pages run olaf-rs, a Rust port that gives the same results as Olaf’s own C on every test case. olaf-next is meant to differ. Source under AGPL-3.0. Made by Casper Hildebrand, who also has a blog and a privacy page."
+        }
+      ],
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      }
+    }
+  ]
+}
