@@ -225,6 +225,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/zig-packages
           key: zig-packages-${{ hashFiles('build.zig.zon', 'rust/ci/upstream_tests.sh') }}
+          restore-keys: zig-packages-
       - name: ffmpeg for the live UI test
         run: rust/ci/install_ffmpeg.sh
       - name: Key of the files the tests are compiled from, new every week

@@ -66,20 +66,22 @@ import os, re, shutil, subprocess, sys, time
 work, checkouts = sys.argv[1:]
 WAITS_BEFORE_RETRY = [15, 30, 60, 120, 240]
 PINNED = re.compile(r'\.(\w+) = \.\{\s*\.url = "git\+([^"?#]+)[^"#]*#([0-9a-f]+)",\s*\.hash = "[^"]*",(\s*\.lazy = true,)?\s*\}')
-def clone(url, dest):
+def fetch_commit(url, commit, dest):
+    subprocess.run(["git", "init", "-q", dest], check=True)
+    fetch = ["git", "-C", dest, "fetch", "-q", "--depth", "1", url, commit]
     for wait in WAITS_BEFORE_RETRY:
-        if subprocess.run(["git", "clone", "-q", url, dest]).returncode == 0:
+        if subprocess.run(fetch).returncode == 0:
             return
-        print(f"cloning {url} failed, next try in {wait} s", flush=True)
+        print(f"fetching {url} failed, next try in {wait} s", flush=True)
         time.sleep(wait)
-    subprocess.run(["git", "clone", "-q", url, dest], check=True)
+    subprocess.run(fetch, check=True)
 def checked_out(package, m):
     name, url, commit, lazy = m.group(1), m.group(2), m.group(3), m.group(4) or ""
     checkout = f"{checkouts}/{name}-{commit}"
     if not os.path.isdir(checkout):
         unfinished = f"{checkout}.unfinished"
         shutil.rmtree(unfinished, ignore_errors=True)
-        clone(url, unfinished)
+        fetch_commit(url, commit, unfinished)
         subprocess.run(["git", "-C", unfinished, "checkout", "-q", commit], check=True)
         os.rename(unfinished, checkout)
     dependency = f"{package}/deps/{name}"
