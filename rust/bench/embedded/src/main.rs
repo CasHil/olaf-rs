@@ -33,7 +33,8 @@
 //! - index bytes, peak heap and CPU time per second of audio.
 //!
 //! Usage: `olaf-embedded-bench <corpus/raw> [hours] [key=value]...`, where
-//! the keys override [`Config::esp_32`] (see `apply`).
+//! the keys override [`Config::esp_32`] (see `apply`). With `clip=FILE.raw`
+//! it plays only that clip and prints what the listener makes of it.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -269,6 +270,8 @@ struct Outcome {
     correct: bool,
     wrong: bool,
     any: bool,
+    /// The best match: recording and seconds into it where the clip starts.
+    best: Option<(u32, f64)>,
     /// Seconds of audio heard when the right answer was first reported.
     latency: Option<f64>,
     /// Peak heap bytes the listener used.
@@ -313,9 +316,24 @@ fn listen(config: &Config, db: PackedDb<'_>, audio: &[f32], truth: Option<(u32, 
         correct,
         wrong: best.is_some() && !correct,
         any,
+        best: best.map(|(_, id, offset)| (id, offset)),
         latency,
         heap,
     }
+}
+
+fn play_one(config: &Config, db: PackedDb<'_>, recordings: &[Recording<'_>], clip: &[f32]) {
+    let Some(truth) = listen(config, db, clip, None).best else {
+        println!("CLIP no answer after {:.1} s", clip.len() as f64 / RATE);
+        return;
+    };
+    let latency = listen(config, db, clip, Some(truth)).latency.expect("it was reported before");
+    let name = recordings.iter().find(|r| r.id == truth.0).expect("a match is in the index").path;
+    println!(
+        "CLIP {}, {:.1} s in, after {latency:.2} s",
+        String::from_utf8_lossy(name),
+        truth.1
+    );
 }
 
 fn main() {
@@ -329,12 +347,15 @@ fn main() {
     let mut store_fps = None;
     let mut library_store = false;
     let mut store_only = Vec::new();
+    let mut one_clip = None;
     for kv in args.iter().skip(3) {
         if let Some(rest) = kv.strip_prefix("store:") {
             store_only.push(rest.to_string());
             continue;
         }
-        if kv == "library" {
+        if let Some(file) = kv.strip_prefix("clip=") {
+            one_clip = Some(read_raw(std::path::Path::new(file)));
+        } else if kv == "library" {
             config = Settings::Esp32Library.config();
             library_store = true;
         } else if let Some(n) = kv.strip_prefix("store_fps=") {
@@ -443,6 +464,10 @@ fn main() {
     let fps: usize = refs.iter().map(|r| r.3.len()).sum();
     let bytes = pack(&recordings, Settings::Esp32).expect("index fits");
     let build_time = t0.elapsed().as_secs_f64();
+    if let Some(x) = one_clip {
+        play_one(&config, PackedDb::new(&bytes).expect("valid"), &recordings, &x);
+        return;
+    }
 
     // Clips: 6 per indexed recording and condition, 12 per held-out one.
     let clip = (clip_seconds * RATE) as usize;

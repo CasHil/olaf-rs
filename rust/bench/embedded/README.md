@@ -122,11 +122,14 @@ cd rust/bench/embedded && cargo build --release
 target/release/olaf-embedded-bench ../corpus/raw 12            # upstream settings, 12 h index
 target/release/olaf-embedded-bench ../corpus/raw 12 library    # library settings
 target/release/olaf-embedded-bench ../corpus/raw 12 eps=3 range=2 store_fps=30
+target/release/olaf-embedded-bench ../corpus/raw 12 library clip=clip.raw   # one clip of your own
 ```
 
 The keys after the hours override settings (see `apply` in
 [src/main.rs](src/main.rs)). `CLIP=5` changes the clip length. A 12-hour run
-takes about a minute on four cores.
+takes about a minute on four cores. A recording of your own joins the index
+when you put it in `../corpus/raw`, and `clip=` prints what the listener makes
+of one clip (both 32-bit float, mono, 16 kHz).
 
 Caveats: the corpus is small (16 recordings, 12 minutes), so distractors are
 transformed copies of the indexed music, and each clip is about 0.3% of
