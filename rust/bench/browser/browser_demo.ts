@@ -78,8 +78,8 @@ const MARKS = `addEventListener("DOMContentLoaded", () => {
 	new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) {
 		if (n.textContent.includes("processing audio")) mark("sample");
 	} }).observe(document.getElementById("log"), { childList: true });
-	new MutationObserver(() => { if (document.getElementById("badge_text").textContent === "match found") mark("match"); })
-		.observe(document.getElementById("badge_text"), { childList: true, characterData: true, subtree: true });
+	new MutationObserver(() => { if (document.body.dataset.phase === "found" || document.getElementById("badge_text")?.textContent === "match found") mark("match"); })
+		.observe(document.body, { attributes: true, attributeFilter: ["data-phase"], childList: true, characterData: true, subtree: true });
 });`;
 const RECORD = `{
 	const port = MessagePort.prototype, get = port.__lookupGetter__("onmessage"), set = port.__lookupSetter__("onmessage");

@@ -9,274 +9,37 @@
 <link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="js/olaf-next.wasm" as="fetch" crossorigin>
 <link rel="stylesheet" href="olaf_demo.css">
+<link rel="stylesheet" href="listen.css">
 </head>
-<body>
+<body class="listen">
 <a class="skip" href="#main">Skip to the demo</a>
-<header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="inspector/">Inspector</a><a href="basic.html" aria-current="page">Listen</a><a href="spectrogram.html">Spectrogram</a><a href="https://blog.cashil.dev/posts/olaf-in-rust/">The post<span class="ext" aria-hidden="true">↗</span></a></nav></header>
+<header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="inspector/">Inspector</a><a href="basic.html" aria-current="page">Listen</a><a href="spectrogram.html">Spectrogram</a><a href="https://blog.cashil.dev/posts/olaf-in-rust/">The post</a></nav></header>
 <script src="js/menu.js"></script>
 <main id="main">
-<section class="intro-panel">
-<p class="meta">Microphone match</p>
-<h1>Let Olaf listen</h1>
-<p class="lead">Olaf has the fingerprints of one recording built into this page: the opening of Brahms’s Hungarian Dance No. 5. Play it near your computer and Olaf recognises it through your microphone, then follows along.</p>
+<div class="words"><h1>Olaf finds your place in a song</h1>
+<p class="lead">Play any part of this song out loud. Olaf listens through your microphone and tells you which second you’re at.</p>
+<div class="controls"><button id="toggle" type="button">Start listening</button><button id="play" type="button">Play the song</button></div><div class="noise"><label for="noise">Add noise</label><input id="noise" type="range" min="0" max="1" step="0.01" value="0" aria-describedby="none loud"><small id="none">none</small><small id="loud">as loud as the song</small></div></div><div class="says"><p id="status" role="status"></p><p id="found"></p></div>
+<div class="picture"><p class="label">What the microphone hears</p>
+<canvas id="sound" role="img" aria-label="The sound as a picture: time across, pitch up, louder is brighter."></canvas>
+<p class="label">What Olaf keeps</p>
+<canvas id="kept" role="img" aria-label="Only the loudest tones, as dots. The ones that are in the song are yellow."></canvas>
+<p class="label">Where that is in the song</p>
+<canvas id="whole" role="img" aria-label="All 30 seconds of the song as dots. The part Olaf hears now is yellow."></canvas></div>
+<section class="more">
+<fieldset><legend>Which Olaf listens?</legend>
+<label><input type="radio" name="matcher" value="next" checked> olaf-next, answers as soon as it is sure</label>
+<label><input type="radio" name="matcher" value="olaf"> Original, works exactly like Olaf’s own C code and takes about five seconds</label>
+<label><input type="radio" name="matcher" value="both"> Both, to compare</label>
+</fieldset>
+<p>The recording is the first 30 seconds of Brahms’s Hungarian Dance No. 5 by the US Army Strings, <a href="https://musopen.org/music/43805-hungarian-dance-no-5-in-f-sharp-minor-woo-1-string-orchestra-arr/">from Musopen</a>, public domain. You can also <a href="listen/hungarian-dance-5.mp3">open it on another device</a> and hold that close by.</p>
+<button class="quiet" id="reports" type="button">Show every report</button>
+<div id="log" hidden></div>
 </section>
-
-<ol class="steps">
-<li><p>Press <strong>Start listening</strong> below and allow the microphone.</p></li>
-<li><div><p>Play the recording below from your speakers, or open <a href="listen/hungarian-dance-5.mp3">the recording</a> on your phone and hold it near the computer. Headphones won’t work: the microphone has to hear it.</p>
-<audio id="player" controls preload="metadata" src="listen/hungarian-dance-5.mp3"></audio>
-<p class="note">Hungarian Dance No. 5 by Johannes Brahms, played by the US Army Strings, <a href="https://musopen.org/music/43805-hungarian-dance-no-5-in-f-sharp-minor-woo-1-string-orchestra-arr/">from Musopen</a>, public domain. The first 30 seconds.</p></div></li>
-<li><p>Olaf recognises it and shows where in the recording you are. Start it partway and the position starts partway too.</p></li>
-</ol>
-
-<div class="controls">
-<button id="toggle">Start listening</button>
-<label>Matcher <select id="matcher" aria-describedby="matcher_note">
-<option value="next" selected>olaf-next</option>
-<option value="olaf">Original</option>
-<option value="both">Both</option>
-</select></label>
-<span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
-</div>
-<p class="note" id="matcher_note"><strong>olaf-next</strong> answers as soon as it is sure. <strong>Original</strong> works exactly like Olaf’s own C code and takes about five seconds.</p>
-
-<section class="panel-group" id="panel_next" aria-labelledby="title_next">
-<h2 class="panel-title" id="title_next">olaf-next</h2>
-<div class="panel">
-<div class="stat"><div class="label">Position in the recording</div><div class="value"><span data-el="time">0.00</span><span class="unit">s</span></div></div>
-<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" data-el="count">&ndash;</div></div>
-<div class="stat"><div class="label">First match after</div><div class="value"><span data-el="first">&ndash;</span><span class="unit">s</span></div></div>
-</div>
-</section>
-<section class="panel-group" id="panel_olaf" aria-labelledby="title_olaf" hidden>
-<h2 class="panel-title" id="title_olaf">Original</h2>
-<div class="panel">
-<div class="stat"><div class="label">Position in the recording</div><div class="value"><span data-el="time">0.00</span><span class="unit">s</span></div></div>
-<div class="stat"><div class="label">Fingerprints that agree</div><div class="value" data-el="count">&ndash;</div></div>
-<div class="stat"><div class="label">First match after</div><div class="value"><span data-el="first">&ndash;</span><span class="unit">s</span></div></div>
-</div>
-</section>
-
-<p class="log-title">What Olaf hears</p>
-<div id="log" class="log"><div>Press “Start listening” to begin.</div></div>
 </main>
 <footer class="foot">
-<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next, the fast matcher on this page, is meant to differ. Source under AGPL-3.0.</p>
-<p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a> · <a href="https://cashil.dev/privacy">Privacy</a></p>
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port that gives the same results as Olaf’s own C on every test case. olaf-next is meant to differ. Source under AGPL-3.0. Made by <a href="https://cashil.dev">Casper Hildebrand</a>, who also has a <a href="https://blog.cashil.dev">blog</a> and a <a href="https://cashil.dev/privacy">privacy page</a>.</p>
 </footer>
-
-<script type="module">
-	import { createOlafNextNode, createOlafNode } from "./js/olaf.js";
-	import { MatchTracker } from "./js/match_tracker.js";
-
-	// Length of the built-in reference, listen/hungarian-dance-5.mp3 (listen/reference.h), in seconds.
-	const RECORDING_LENGTH = 30;
-
-	const MATCHERS = {
-		next: { name: "olaf-next", create: createOlafNextNode, minReports: 1, panel: document.getElementById("panel_next") },
-		olaf: { name: "Original", create: createOlafNode, panel: document.getElementById("panel_olaf") },
-	};
-	for (const m of Object.values(MATCHERS)) {
-		m.tracker = new MatchTracker({ length: RECORDING_LENGTH, minReports: m.minReports });
-		m.delta = null; // reference time minus stream time of the followed match, or null
-		m.streamStart = 0; // audio context time of the matcher's stream time 0
-		m.lastLogged = null; // audio context time of the last match line
-		m.node = null;
-		for (const el of m.panel.querySelectorAll("[data-el]")) m[el.dataset.el] = el;
-	}
-
-	var audioContext = null;
-	var microphoneStream = null;
-	var startedAt = 0; // audio context time when the selected matchers were connected
-	var active = [];
-
-	// Seeking needs HTTP range requests, which the host doesn't always answer, and then
-	// Chrome restarts the recording from 0. The clip is small, so load it whole and play
-	// it from memory, keeping the position if someone already pressed play.
-	(async () => {
-		const player = document.getElementById("player");
-		try {
-			const response = await fetch(player.getAttribute("src"));
-			if (!response.ok) return;
-			const url = URL.createObjectURL(await response.blob());
-			const time = player.currentTime, playing = !player.paused;
-			player.src = url;
-			player.currentTime = time;
-			if (playing) player.play().catch(() => {});
-		} catch (e) { /* keep streaming from the server */ }
-	})();
-
-	const toggleButton = document.getElementById("toggle");
-	const matcherSelect = document.getElementById("matcher");
-	const badge = document.getElementById("badge");
-	const badgeText = document.getElementById("badge_text");
-	const logEl = document.getElementById("log");
-
-	function log(message, cls) {
-		const line = document.createElement("div");
-		line.textContent = message;
-		if (cls) line.className = cls;
-		logEl.appendChild(line);
-		logEl.scrollTop = logEl.scrollHeight;
-	}
-
-	function setBadge(state, text) {
-		badge.className = "badge" + (state ? " " + state : "");
-		badgeText.textContent = text;
-	}
-
-	function selected() {
-		const choice = matcherSelect.value;
-		return choice === "both" ? Object.values(MATCHERS) : [MATCHERS[choice] ?? MATCHERS.next];
-	}
-
-	function showPanels() {
-		const shown = selected();
-		for (const m of Object.values(MATCHERS)) m.panel.hidden = !shown.includes(m);
-	}
-
-	function resetReadout(m) {
-		m.delta = null;
-		m.lastLogged = null;
-		m.tracker.reset();
-		m.time.textContent = (0).toFixed(2);
-		m.count.textContent = "–";
-		m.first.textContent = "–";
-	}
-
-	function updateBadge() {
-		if (audioContext == null) setBadge("", "idle");
-		else if (active.some((m) => m.delta !== null)) setBadge("match", "match found");
-		else setBadge("listening", "listening…");
-	}
-
-	function updateMatch(m, match_info) {
-		const found_match = match_info["query_time_start"];
-		const match_time = match_info["time"];
-		const prefix = active.length > 1 ? m.name + "  " : "";
-
-		// Follow the offset that most reports agree on (js/match_tracker.js), not the latest.
-		const followed = found_match ? m.tracker.add(match_info) : null;
-		const was_following = m.delta !== null;
-		if (followed) {
-			const count = match_info["match_count"];
-			const estimated = (audioContext.currentTime - m.streamStart + followed.delta).toFixed(2);
-			const agrees = Math.abs(followed.delta - (match_info["reference_time_start"] - match_info["query_time_start"])) < 0.5;
-			m.delta = followed.delta;
-			m.count.textContent = followed.match["match_count"];
-			// One line per audio block: a block can report the same offset twice.
-			if (agrees && (m.lastLogged === null || match_time - m.lastLogged > 0.1)) {
-				m.lastLogged = match_time;
-				log(prefix + match_time.toFixed(2) + " s  match: " + count + " fingerprints agree, " + estimated + " s into the recording", "ok");
-			}
-		} else if (!found_match) {
-			m.delta = null;
-			m.count.textContent = "–";
-			log(prefix + match_time.toFixed(2) + " s  no match yet");
-		}
-
-		if (m.delta !== null && !was_following) {
-			if (m.first.textContent === "–") m.first.textContent = (match_time - startedAt).toFixed(1);
-			showEstimatedTime(m);
-		}
-		if (m.delta === null && was_following) m.time.textContent = (0).toFixed(2);
-		updateBadge();
-	}
-
-	// The offset can be exactly 0 (the recording played from its start), so null means no match.
-	function showEstimatedTime(m) {
-		if (m.delta !== null && audioContext != null) {
-			m.time.textContent = (audioContext.currentTime - m.streamStart + m.delta).toFixed(2);
-			requestAnimationFrame(() => showEstimatedTime(m));
-		}
-	}
-
-	function stopAudio() {
-		if (microphoneStream != null) {
-			microphoneStream.getTracks().forEach(function(track) {
-				if (track.readyState == "live") track.stop();
-			});
-		}
-		if (audioContext != null) audioContext.close();
-		microphoneStream = null;
-		audioContext = null;
-		generation++;
-		for (const m of Object.values(MATCHERS)) m.node = null;
-		active = [];
-		for (const m of Object.values(MATCHERS)) resetReadout(m);
-		toggleButton.textContent = "Start listening";
-		setBadge("", "idle");
-		log("stopped");
-	}
-
-	// Connects the selected matchers to the microphone, replacing the ones that run.
-	let generation = 0;
-	async function connectMatchers() {
-		const context = audioContext, microphone = context.microphone, current = ++generation;
-		for (const m of Object.values(MATCHERS)) {
-			if (m.node) {
-				m.node.port.onmessage = null;
-				m.node.disconnect();
-				m.node = null;
-			}
-			resetReadout(m);
-		}
-		active = selected();
-		startedAt = context.currentTime;
-		try {
-			for (const m of active) {
-				const node = await m.create(context);
-				if (current !== generation) return; // stopped or switched meanwhile
-				m.node = node;
-				microphone.connect(node);
-				node.port.onmessage = (event) => {
-					const data = event.data;
-					if (data.type === "status") {
-						if (data.time !== undefined) m.streamStart = data.time;
-						log("[" + m.name + "] " + (data.error || data.message), data.error ? "err" : undefined);
-						return;
-					}
-					data["time"] = context.currentTime;
-					updateMatch(m, data);
-				};
-			}
-			log("listening with " + active.map((m) => m.name).join(" and "));
-			updateBadge();
-		} catch (err) {
-			if (current !== generation) return;
-			log("could not load the fingerprint worklet: " + err, "err");
-			stopAudio();
-		}
-	}
-
-	function startAudio() {
-		// Voice processing (echo cancellation, noise suppression, gain control)
-		// distorts the spectral peaks Olaf fingerprints: switch it off.
-		const constraints = { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-		navigator.mediaDevices.getUserMedia({ audio: constraints, video: false }).then(stream => {
-			microphoneStream = stream;
-			audioContext = new AudioContext();
-			audioContext.microphone = audioContext.createMediaStreamSource(stream);
-			log("audio context at " + audioContext.sampleRate + "Hz, resampled to 16kHz");
-			toggleButton.textContent = "Stop";
-			setBadge("listening", "listening…");
-			connectMatchers();
-		}).catch(err => {
-			log("microphone access is required: " + err, "err");
-			setBadge("", "idle");
-		});
-	}
-
-	toggleButton.addEventListener("click", () => {
-		if (audioContext == null) startAudio();
-		else stopAudio();
-	});
-
-	matcherSelect.addEventListener("change", () => {
-		showPanels();
-		if (audioContext != null) connectMatchers();
-	});
-	showPanels();
-</script>
+<audio id="player" preload="metadata" src="listen/hungarian-dance-5.mp3"></audio>
+<script type="module" src="js/listen.js"></script>
 </body>
 </html>

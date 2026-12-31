@@ -26,6 +26,7 @@
 
 pub mod resampler;
 
+use olaf::ep_extractor::EventPoint;
 use olaf::matcher::Match;
 use olaf_next::{Matcher, Recording};
 use resampler::Resampler;
@@ -61,13 +62,14 @@ impl<F: FnMut(&Match<'_>)> Module<F> {
         })
     }
 
-    /// Adds mono samples and returns how many blocks were matched so far.
-    pub fn push(&mut self, samples: &[f32]) -> usize {
+    /// Adds mono samples, shows every peak found in them to `on_peak` and
+    /// returns how many blocks were matched so far.
+    pub fn push(&mut self, samples: &[f32], mut on_peak: impl FnMut(&EventPoint)) -> usize {
         let (matcher, hop) = (&mut self.matcher, &mut self.hop);
         self.resampler.push(samples, |sample| {
             hop.push(sample);
             if hop.len() == HOP {
-                matcher.push(hop);
+                matcher.push_observed(hop, |block| block.peaks.iter().for_each(&mut on_peak));
                 hop.clear();
             }
         });
@@ -89,7 +91,10 @@ mod tests {
         ] {
             let mut module = Module::new(rate, |_| {}).expect("a common rate");
             let second = vec![0.0; rate as usize];
-            assert!((61..=62).contains(&module.push(&second)), "{rate} Hz");
+            assert!(
+                (61..=62).contains(&module.push(&second, |_| {})),
+                "{rate} Hz"
+            );
         }
     }
 
@@ -97,7 +102,7 @@ mod tests {
     fn silence_never_matches() {
         let mut found = 0;
         let mut module = Module::new(48_000, |m| found += m.match_count).expect("a common rate");
-        module.push(&vec![0.0; 48_000 * 5]);
+        module.push(&vec![0.0; 48_000 * 5], |_| {});
         drop(module);
         assert_eq!(found, 0);
     }

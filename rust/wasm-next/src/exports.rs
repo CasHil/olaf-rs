@@ -17,6 +17,7 @@
 
 use std::cell::RefCell;
 
+use olaf::ep_extractor::EventPoint;
 use olaf::matcher::Match;
 
 use crate::Module;
@@ -32,6 +33,12 @@ extern "C" {
         reference_start: f32,
         reference_stop: f32,
     );
+    fn on_peak(hop: i32, bin: i32);
+}
+
+fn show(peak: &EventPoint) {
+    // SAFETY: a plain call into JavaScript with numbers only.
+    unsafe { on_peak(peak.time_index, peak.frequency_bin) }
 }
 
 fn report(m: &Match<'_>) {
@@ -73,7 +80,7 @@ pub extern "C" fn start(sample_rate: u32) -> *mut f32 {
 #[no_mangle]
 pub extern "C" fn push(len: usize) -> usize {
     STREAM.with_borrow_mut(|stream| match stream {
-        Some(Stream { module, input }) => module.push(&input[..len.min(INPUT_CAPACITY)]),
+        Some(Stream { module, input }) => module.push(&input[..len.min(INPUT_CAPACITY)], show),
         None => 0,
     })
 }
