@@ -8,12 +8,13 @@
 <link rel="icon" href="inspector/olaf.svg">
 <link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="olaf_demo.css">
+<link rel="stylesheet" href="menu.css">
 </head>
 <body>
-<div class="band">
 <a class="skip" href="#main">Skip to the demo</a>
-<header class="top"><a class="brand" href="./" aria-current="page">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="inspector/">Inspector</a><a href="basic.html">Listen</a><a href="spectrogram.html">Spectrogram</a><a href="https://blog.cashil.dev/posts/olaf-in-rust/">The post<span class="ext" aria-hidden="true">↗</span></a></nav></header>
+<header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><span></span><span></span></span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="./" aria-current="page"><span class="menu-name">Overview</span></a><a href="inspector/"><span class="menu-name">Inspector</span></a><a href="basic.html"><span class="menu-name">Listen</span></a><a href="spectrogram.html"><span class="menu-name">Spectrogram</span></a><a class="menu-post" href="https://blog.cashil.dev/posts/olaf-in-rust/">Blog post<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a></nav></header>
 <script src="js/menu.js"></script>
+<div class="band">
 <div class="hero">
 <h1>Hear how a computer recognises a song</h1>
 <p class="lead">Olaf names a recording from a few seconds of sound, and tells you where in it you are. These demos run olaf-rs, the Rust port from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">my post</a>, in your browser. Nothing you play or record leaves your device.</p>

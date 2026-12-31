@@ -2,8 +2,7 @@
 .listen main { padding-top: 24px; }
 .listen h1 { max-width: 12em; font-size: 60px; line-height: 1; letter-spacing: -0.025em; }
 .listen .lead { margin: 16px 0 0; max-width: 34em; font-size: 20px; line-height: 1.45; }
-.listen .foot, .listen .top-nav, .listen .top-nav a { border-color: transparent; }
-.listen .brand-sub { padding-left: 0; border: 0; }
+.listen .foot { border-color: transparent; }
 .listen .controls { gap: 14px; }
 .listen .controls button { transition: none; min-width: 176px; box-shadow: inset 0 0 0 2px var(--line, var(--indigo)); background: none; color: var(--indigo); }
 .listen:is([data-phase=idle], [data-phase=blocked]) #toggle, .listen[data-next-is-play] #play { background: var(--indigo); color: var(--cream); }
@@ -36,10 +35,10 @@
 .more input { flex: none; width: 18px; height: 18px; margin: 0; transform: translateY(3px); }
 #log { max-height: 192px; overflow: auto; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 #log p { margin: 0; }
-@media (min-width: 640px) { .listen .top-nav a[aria-current] { background: none; color: var(--indigo); text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 6px; } }
 @media (min-width: 1000px) {
   .listen main { display: grid; grid-template: "words says" "words picture" 1fr / 380px 1fr; column-gap: 56px; }
-  .listen :is(.top, main, .foot) { max-width: 1240px; }
+  .listen { --page: 1240px; }
+  .listen :is(main, .foot) { max-width: 1240px; }
   .words { grid-area: words; }
   .says { grid-area: says; margin: 0; }
   .picture { grid-area: picture; }
@@ -65,8 +64,4 @@
   .noise :is(label, input) { grid-column: auto; }
   .noise small { display: none; }
   .says { margin-top: 10px; }
-  .listen .top-nav { padding: 8px 0 20px; background: var(--cream); }
-  .listen .top-nav a { min-height: 56px; padding: 0; font: 800 32px/1 var(--display); color: var(--indigo); letter-spacing: -0.01em; }
-  .listen .top-nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--sunflower); text-decoration-thickness: 4px; text-underline-offset: 6px; }
-  .listen .top-nav a[aria-current]::before { content: none; }
 }
