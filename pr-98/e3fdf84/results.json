@@ -1,0 +1,462 @@
+{
+  "version": 4,
+  "sha": "e3fdf8416e6aacaf7d5c32a09448dade441d6bd5",
+  "baseSha": "4d6b6ec6c1381de29b3996f311517ffb444f93da",
+  "preview": null,
+  "problems": [],
+  "none": null,
+  "criteria": [
+    {
+      "n": 1,
+      "title": "The spectrogram page shows an example first",
+      "path": "/spectrogram.html",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "Then see \"An example: the opening of Brahms’s Hungarian Dance No. 5.\""
+      ],
+      "before": {
+        "clip": "1-before.webp",
+        "held": false,
+        "error": "Expected to see \"An example: the opening of Brahms’s Hungarian Dance No. 5.\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "1-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 2,
+      "title": "The home page still leads to the inspector",
+      "path": "/",
+      "options": {
+        "phone": true,
+        "kept": true
+      },
+      "steps": [
+        "When click \"Hear it and try your own\"",
+        "Then see \"Found: 0:20 to 0:30\""
+      ],
+      "before": {
+        "clip": "2-before.webp",
+        "held": true,
+        "error": null
+      },
+      "after": {
+        "clip": "2-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": {
+        "look": "different",
+        "reason": null,
+        "before": "2-end-before.png",
+        "after": "2-end-after.png",
+        "spots": [
+          {
+            "before": "2-end-spot-1-before.png",
+            "after": "2-end-spot-1-after.png"
+          },
+          {
+            "before": "2-end-spot-2-before.png",
+            "after": "2-end-spot-2-after.png"
+          }
+        ],
+        "moreSpots": 0
+      },
+      "verdict": "pass",
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-1-before.png",
+      "after": "page-1-after.png",
+      "spots": [
+        {
+          "before": "page-1-spot-1-before.png",
+          "after": "page-1-spot-1-after.png"
+        },
+        {
+          "before": "page-1-spot-2-before.png",
+          "after": "page-1-spot-2-after.png"
+        },
+        {
+          "before": "page-1-spot-3-before.png",
+          "after": "page-1-spot-3-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from."
+        },
+        {
+          "kind": "added",
+          "text": "Every dot is a loud tone. The blue ones are in both the clip and the song, so Olaf knows where the clip comes from."
+        }
+      ],
+      "path": "/",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-2-before.png",
+      "after": "page-2-after.png",
+      "spots": [
+        {
+          "before": "page-2-spot-1-before.png",
+          "after": "page-2-spot-1-after.png"
+        },
+        {
+          "before": "page-2-spot-2-before.png",
+          "after": "page-2-spot-2-after.png"
+        },
+        {
+          "before": "page-2-spot-3-before.png",
+          "after": "page-2-spot-3-after.png"
+        },
+        {
+          "before": "page-2-spot-4-before.png",
+          "after": "page-2-spot-4-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from."
+        },
+        {
+          "kind": "added",
+          "text": "Every dot is a loud tone. The blue ones are in both the clip and the song, so Olaf knows where the clip comes from."
+        }
+      ],
+      "path": "/",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-3-before.png",
+      "after": "page-3-after.png",
+      "spots": [
+        {
+          "before": "page-3-spot-1-before.png",
+          "after": "page-3-spot-1-after.png"
+        },
+        {
+          "before": "page-3-spot-2-before.png",
+          "after": "page-3-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/basic.html",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-4-before.png",
+      "after": "page-4-after.png",
+      "spots": [
+        {
+          "before": "page-4-spot-1-before.png",
+          "after": "page-4-spot-1-after.png"
+        },
+        {
+          "before": "page-4-spot-2-before.png",
+          "after": "page-4-spot-2-after.png"
+        },
+        {
+          "before": "page-4-spot-3-before.png",
+          "after": "page-4-spot-3-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-5-before.png",
+      "after": "page-5-after.png",
+      "spots": [
+        {
+          "before": "page-5-spot-1-before.png",
+          "after": "page-5-spot-1-after.png"
+        },
+        {
+          "before": "page-5-spot-2-before.png",
+          "after": "page-5-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Live spectrogram"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "This is the picture Olaf works from: time runs left to right, pitch bottom to top, and louder is darker. The yellow dots are the peaks it keeps. Background noise changes the faint parts, but the peaks of the music mostly survive, and those are what become fingerprints."
+        },
+        {
+          "kind": "added",
+          "text": "Time runs left to right, pitch bottom to top, and louder is darker. The blue dots are the peaks Olaf keeps."
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Stop"
+        },
+        {
+          "kind": "removed",
+          "text": "idle"
+        },
+        {
+          "kind": "removed",
+          "text": "Start a source to see the spectrogram."
+        },
+        {
+          "kind": "removed",
+          "text": "Zoom"
+        },
+        {
+          "kind": "removed",
+          "text": "1 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "2 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "3 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "4 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "Log frequency"
+        },
+        {
+          "kind": "removed",
+          "text": "Time"
+        },
+        {
+          "kind": "removed",
+          "text": "0.00s"
+        },
+        {
+          "kind": "removed",
+          "text": "Peaks kept"
+        },
+        {
+          "kind": "removed",
+          "text": "0"
+        },
+        {
+          "kind": "removed",
+          "text": "Match in the built-in recording"
+        },
+        {
+          "kind": "removed",
+          "text": "–"
+        },
+        {
+          "kind": "removed",
+          "text": "What Olaf hears"
+        },
+        {
+          "kind": "added",
+          "text": "An example: the opening of Brahms’s Hungarian Dance No. 5."
+        }
+      ],
+      "path": "/spectrogram.html",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-6-before.png",
+      "after": "page-6-after.png",
+      "spots": [
+        {
+          "before": "page-6-spot-1-before.png",
+          "after": "page-6-spot-1-after.png"
+        },
+        {
+          "before": "page-6-spot-2-before.png",
+          "after": "page-6-spot-2-after.png"
+        },
+        {
+          "before": "page-6-spot-3-before.png",
+          "after": "page-6-spot-3-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Live spectrogram"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "This is the picture Olaf works from: time runs left to right, pitch bottom to top, and louder is darker. The yellow dots are the peaks it keeps. Background noise changes the faint parts, but the peaks of the music mostly survive, and those are what become fingerprints."
+        },
+        {
+          "kind": "added",
+          "text": "Time runs left to right, pitch bottom to top, and louder is darker. The blue dots are the peaks Olaf keeps."
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Stop"
+        },
+        {
+          "kind": "removed",
+          "text": "idle"
+        },
+        {
+          "kind": "removed",
+          "text": "Start a source to see the spectrogram."
+        },
+        {
+          "kind": "removed",
+          "text": "Zoom"
+        },
+        {
+          "kind": "removed",
+          "text": "1 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "2 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "3 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "4 px per block"
+        },
+        {
+          "kind": "removed",
+          "text": "Log frequency"
+        },
+        {
+          "kind": "removed",
+          "text": "Time"
+        },
+        {
+          "kind": "removed",
+          "text": "0.00s"
+        },
+        {
+          "kind": "removed",
+          "text": "Peaks kept"
+        },
+        {
+          "kind": "removed",
+          "text": "0"
+        },
+        {
+          "kind": "removed",
+          "text": "Match in the built-in recording"
+        },
+        {
+          "kind": "removed",
+          "text": "–"
+        },
+        {
+          "kind": "removed",
+          "text": "What Olaf hears"
+        },
+        {
+          "kind": "added",
+          "text": "An example: the opening of Brahms’s Hungarian Dance No. 5."
+        }
+      ],
+      "path": "/spectrogram.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-7-before.png",
+      "after": "page-7-after.png",
+      "spots": [
+        {
+          "before": "page-7-spot-1-before.png",
+          "after": "page-7-spot-1-after.png"
+        },
+        {
+          "before": "page-7-spot-2-before.png",
+          "after": "page-7-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-8-before.png",
+      "after": "page-8-after.png",
+      "spots": [
+        {
+          "before": "page-8-spot-1-before.png",
+          "after": "page-8-spot-1-after.png"
+        },
+        {
+          "before": "page-8-spot-2-before.png",
+          "after": "page-8-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      }
+    }
+  ]
+}
