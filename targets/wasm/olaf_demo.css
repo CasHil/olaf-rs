@@ -117,15 +117,14 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
 .idea { display: grid; gap: 28px; padding: 28px 0 40px; border-bottom: 1px solid var(--rule); }
 .idea + .idea { padding-top: 40px; }
 .idea:last-child { border-bottom: 0; }
-@media (min-width: 960px) { .idea.has-fig { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); gap: 48px; align-items: center; } }
-.idea .when { margin: 0 0 10px; font-size: 16px; color: var(--muted); }
+@media (min-width: 960px) { .idea.has-fig { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); gap: 0 48px; } .has-fig picture { grid-area: 1 / 2 / 3; } .has-fig > :first-child { align-self: end; } .has-fig > .actions { align-self: start; } }
 .idea h3 { margin: 0; font-size: 32px; line-height: 1.1; }
 .idea h3 a { text-decoration: none; }
 .idea h3 a:hover { text-decoration: underline; text-decoration-color: var(--sunflower); }
 .idea .sub { margin: 12px 0 0; font-size: 20px; line-height: 1.45; max-width: 30em; }
-.idea figure { margin: 0; min-width: 0; }
-.idea figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
-.idea figcaption { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 16px; line-height: 1.5; color: var(--muted); }
+.has-fig img { display: block; width: 100%; height: auto; }
+.has-fig > .actions { margin-top: 0; }
+@media (min-width: 960px) { .has-fig > .actions { margin-top: 24px; } }
 
 @media (max-width: 639px) {
   .hero { padding-top: 32px; }

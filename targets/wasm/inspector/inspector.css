@@ -1,117 +1,55 @@
-/* The fingerprint inspector, on top of ../olaf_demo.css (the brand of blog.cashil.dev): the
-   site header, then a full-height tool. Controls are smaller pills than the page buttons, the
-   spectra are indigo panels (the only filled areas), and the marks use the brand's sunflower. */
-html { scrollbar-gutter: auto; }
-body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; font-size: 16px; line-height: 1.4; }
-body > .top { flex: none; }
-[hidden], #status:empty, #tracks:empty { display: none !important; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.inspector { --cream: #fff; --rule: #dcdce6; --panel: #1f1d52; --quiet: #7d7bb0; --found: #f2b705; --mark: #fff; --dark: #1f1d52; }
+.inspector main { padding-top: 28px; }
+.inspector h1 { max-width: 16em; font-size: 60px; line-height: 1; letter-spacing: -0.025em; }
 
-#workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: none; width: 100%; margin: 0; padding: 0 20px 8px; }
-#workspace.dragging { outline: 3px dashed var(--indigo); outline-offset: -6px; border-radius: 12px; }
-body:has(#workspace.focused) > .top { display: none; }
-#workspace.focused :is(.masthead, #timeline) { display: none; }
-#workspace.focused { padding-top: 8px; }
+.choice { display: flex; align-items: center; gap: 28px; margin: 12px 0 16px; padding: 0; border: 0; }
+.choice legend { position: absolute; clip-path: inset(50%); }
+.choice label { position: relative; min-height: 48px; padding: 0; font-size: 18px; color: var(--muted); cursor: pointer; }
+.choice label:has(:checked) { color: var(--indigo); font-weight: 700; box-shadow: inset 0 -4px var(--sunflower); }
+.choice label:has(:focus-visible) { outline: 3px solid var(--indigo); outline-offset: 4px; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
-/* Controls of the tool: small pills, outlined, with the sunflower one for adding audio. */
-#workspace button, #workspace .add { min-height: 36px; padding: 0 14px; border: 1px solid rgb(31 29 82 / 0.35); border-radius: 999px; background: none; color: var(--indigo); font: 600 15px/1 var(--sans); white-space: nowrap; }
-#workspace button:hover, #workspace .add:hover { opacity: 1; background: var(--track); }
-#workspace .add { position: relative; display: inline-flex; align-items: center; gap: 6px; background: var(--sunflower); border-color: var(--sunflower); cursor: pointer; }
-#workspace .add:hover { background: var(--sunflower); opacity: 0.9; }
-#workspace .add input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
-#workspace select { min-height: 36px; font-size: 15px; min-width: 0; flex: 1; text-overflow: ellipsis; }
-#workspace select:disabled { opacity: 0.55; cursor: default; }
-#workspace label { font-size: 15px; }
+.inspector .lead { margin: 14px 0 0; max-width: 44em; font-size: 20px; line-height: 1.45; }
+.own, #problem { display: none; }
+[data-choice=own]:is([data-state=asking], [data-state=problem]) .own, [data-state=problem] #problem { display: block; }
+:is([data-state=asking], [data-state=problem]) .demo, [data-choice=own] .credit { display: none; }
+#problem { margin: 0 0 16px; font-weight: 600; color: var(--bad); }
+.own .picture > div + div { margin-top: 36px; }
+.own [role=status] { margin: 2px 0 14px; color: #c9c8e4; overflow-wrap: anywhere; }
+.own .pick { position: relative; min-width: 112px; margin-right: 12px; }
+.pick { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: #fff; color: var(--dark); font: 700 17px/1.2 var(--sans); cursor: pointer; }
+.pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.own .says [role=status] { margin: 0; color: var(--dark); }
 
-.masthead, .toolbar, .layers, #timeline, .navigation, .track-head, .track-actions, #readout, .legend { display: flex; align-items: center; gap: 8px; }
-.masthead { padding: 6px 0 12px; gap: 16px; border-bottom: 1px solid var(--rule); }
-.toolbar { flex: 1; min-width: 0; gap: 20px; }
-.toolbar > label { flex: 1; max-width: 24rem; min-width: 0; color: var(--muted); font-weight: 600; }
-.layers { gap: 16px; white-space: nowrap; }
-.layers label { cursor: pointer; }
-.layers input { width: 16px; height: 16px; }
-#record { gap: 8px; margin-left: auto; }
-.rec { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
-#record[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--cream); }
-#record[aria-pressed=true] .rec { background: var(--cream); }
-@media (prefers-reduced-motion: no-preference) { #record[aria-pressed=true] .rec { animation: pulse 1.2s var(--soft) infinite; } }
+.picture { padding: 28px; background: var(--panel); }
+.picture canvas { display: block; width: 100%; }
+.picture .label { margin: 0; color: #fff; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.says { padding: 18px 28px 20px; background: var(--sunflower); font-variant-numeric: tabular-nums; }
+.says p { margin: 0; color: var(--dark); font-size: 18px; line-height: 1.4; }
+.says p:first-child { font: 800 40px/1.1 var(--display); letter-spacing: -0.02em; }
 
-#timeline { gap: 12px; padding: 10px 0; }
-.navigation { gap: 4px; }
-#workspace .navigation button { min-width: 40px; padding: 0 10px; }
-#scrub { flex: 1; min-width: 0; cursor: pointer; accent-color: var(--indigo); }
-#time-range, #details { font-variant-numeric: tabular-nums; }
-#time-range { color: var(--muted); white-space: nowrap; font-size: 15px; }
-#status { margin: 6px 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
-#credit { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
-#credit a { color: var(--muted); }
+.play { flex: none; width: 56px; min-height: 56px; padding: 0; border-radius: 50%; background: #fff; color: var(--dark); }
+.play svg { width: 26px; height: 26px; fill: currentColor; }
+.play .wait, .play[data-on] .go { display: none; }
+.play[data-on] .wait { display: inline; }
+.play:focus-visible { outline-color: var(--sunflower); }
 
-/* Before any audio: an opening like the other pages, centred in the space the tracks will use. */
-#empty { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 40rem; margin: 0 auto; padding: 32px 0 48px; }
-#empty .meta { margin: 0 0 14px; color: var(--muted); }
-#empty h2 { margin: 0; font-size: clamp(36px, 5vw, 52px); line-height: 1.04; }
-#empty .lead { margin: 16px 0 0; font-size: 20px; line-height: 1.45; color: var(--body); }
-.starters { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-#workspace .starters button { min-height: 48px; padding: 12px 24px; font-size: 17px; font-weight: 700; }
-#workspace .starters #example { background: var(--sunflower); border-color: var(--sunflower); }
-#workspace .starters #example:hover { opacity: 0.9; }
-.hint { margin: 16px 0 0; color: var(--muted); font-size: 16px; }
-#strategy { margin-top: 4px; }
+.line { display: flex; align-items: center; gap: 14px; }
+.strip { height: 116px; margin: 8px 0 16px; }
+#whole-song { height: 16px; margin-top: 10px; }
 
-/* Equal lanes share the remaining height. Only the stack scrolls once the frequency labels
-   would be too close together to read. */
-#tracks { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(160px, 1fr); gap: 12px; overflow-y: auto; padding-top: 4px; }
-.track { display: flex; flex-direction: column; min-height: 0; }
-.track-head { padding: 0 0 6px; white-space: nowrap; gap: 12px; }
-.track-name, .track-state, #detail-name { overflow: hidden; text-overflow: ellipsis; }
-.track-name { flex-shrink: 2; min-width: min(18%, 12rem); font-weight: 700; color: var(--indigo); }
-.track-state { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-.track[data-state="matched"] .track-state:not(.error) { color: var(--indigo); font-weight: 600; }
-.track[data-state="matched"] .track-name::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--sunflower); vertical-align: 0; }
-.track-actions { margin-left: auto; gap: 4px; }
-#workspace .track-actions button { min-height: 30px; padding: 0 12px; font-size: 14px; }
-.plot { position: relative; flex: 1; min-height: 0; border-radius: 8px; overflow: hidden; background: #1f1d52; }
-.plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.plot .overlay { touch-action: pan-y; cursor: crosshair; outline-offset: -3px; }
-.plot .error { padding: 16px; color: var(--cream); }
+.credit { margin: 24px 0 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
+.credit a { color: var(--muted); }
 
-/* Swapping the legend for a readout must never move a hovered point. */
-#readout { flex: 0 0 44px; font-size: 14px; border-top: 1px solid var(--rule); margin-top: 8px; }
-.legend { gap: 18px; color: var(--muted); }
-.legend i { display: inline-block; border-radius: 50%; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; background: #b9b6e6; box-shadow: 0 0 0 1px var(--indigo); }
-.legend .support i { background: var(--sunflower); }
-.legend .active i { background: #fff; box-shadow: 0 0 0 2px var(--bad); }
-#details { display: flex; align-items: center; min-width: 0; gap: 8px; white-space: nowrap; }
-#details strong { color: var(--indigo); }
-#details #detail-links { color: var(--muted); }
-#focus { margin-left: auto; gap: 6px; }
-#focus svg { width: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; }
-#focus[aria-pressed=true] { background: var(--indigo); border-color: var(--indigo); color: var(--cream); }
-.error { color: var(--bad); }
-
-@media (max-width: 1140px) {
-  .masthead { flex-wrap: wrap; gap: 8px 12px; }
-  .toolbar { order: 1; flex-basis: 100%; flex-wrap: wrap; gap: 8px 16px; }
+@media (max-width: 767px) {
+  .inspector main { padding-top: 20px; }
+  .inspector h1 { font-size: 36px; }
+  .inspector .lead { margin-top: 10px; font-size: 17px; }
+  .choice { gap: 24px; margin: 8px 0 12px; }
+  .picture, .says { margin-inline: -20px; padding-inline: 20px; }
+  .picture { padding-block: 20px; }
+  .says { padding-block: 14px 16px; }
+  .says p { font-size: 17px; }
+  .says p:first-child { font-size: 32px; }
+  .strip { height: 104px; margin: 6px 0 14px; }
 }
-@media (max-width: 760px) {
-  #workspace { padding-inline: 12px; }
-  .layers { width: 100%; justify-content: flex-start; gap: 6px 16px; flex-wrap: wrap; }
-  .track-head { flex-wrap: wrap; gap: 2px 8px; }
-  .track-name { flex: 1; }
-  .track-state { order: 1; flex-basis: 100%; overflow-x: auto; text-overflow: clip; scrollbar-width: thin; }
-  #tracks { grid-auto-rows: minmax(190px, 1fr); }
-  #readout { flex-basis: 52px; }
-  .legend { flex-wrap: wrap; gap: 2px 12px; }
-  #details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 6px; }
-  #detail-links { overflow: hidden; text-overflow: ellipsis; }
-  #empty .lead { font-size: 18px; }
-}
-@media (max-width: 520px) {
-  .toolbar > label { flex-basis: 100%; max-width: none; }
-  #timeline { flex-wrap: wrap; gap: 6px; justify-content: space-between; }
-  #scrub { flex-basis: 100%; order: 1; }
-  #time-range { font-size: 13px; }
-  #readout, .layers label { font-size: 13px; }
-  .starters button { flex: 1 1 auto; }
-}
-body { --page: 100%; }

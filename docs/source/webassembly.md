@@ -2,7 +2,7 @@
 
 Start with a [source checkout](build.md). The classic demos use an AudioWorklet,
 a 16 kHz resampler and the [embedded reference](embedded-esp32.md).
-The inspector uses a separate worker and analyzes uploaded tracks with all five presets.
+The inspector uses a separate worker and analyzes a song and a clip with the Robust preset.
 
 ```sh
 zig build web web-inspector test-web-inspector
@@ -16,14 +16,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory targets/wasm
 ```
 
 Open [the sample test](http://127.0.0.1:8000/test.html).
-For the [inspector](http://127.0.0.1:8001/), serve its build directory separately:
-
-```sh
-python3 -m http.server 8001 --bind 127.0.0.1 --directory zig-out/inspector
-```
-
-The microphone page starts with olaf-rs's own `olaf-next.wasm`, which Zig doesn't build.
-`rust/wasm/build_site.sh OUT_DIR` puts the pages together with every module; without it,
-choose **Original** as the matcher on that page.
+The microphone page starts with olaf-rs's own `olaf-next.wasm`, which Zig doesn't build,
+and the inspector's scripts are TypeScript. `rust/wasm/build_site.sh OUT_DIR` puts the pages
+together with every module and turns TypeScript into JavaScript. Without it, choose **Original**
+as the matcher on the microphone page.
 
 See [Browser demos](browser.md) for the controls.

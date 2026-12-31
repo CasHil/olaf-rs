@@ -1,5 +1,3 @@
-import { TILE, OVERVIEW_STEP, DB_MIN, DB_MAX } from "./renderer.js";
-
 const CACHE_BUDGET = 160 * 1024 * 1024;
 const CHUNK = 8192;
 const inputs = new Map(), cache = new Map();
@@ -29,28 +27,11 @@ async function loadWasm() {
     if (entry.module === "wasi_snapshot_preview1" && !Object.hasOwn(wasi, entry.name)) wasi[entry.name] = () => 52;
   }
   const env = {
-    olaf_inspect_axis(ptr, bins, rate, hop, exponent) {
+    olaf_inspect_axis(ptr, bins, rate, hop) {
       capture.hz = new Float64Array(wasm.memory.buffer, ptr, bins).slice();
       capture.step = hop / rate;
-      capture.exponent = exponent;
     },
-    olaf_inspect_frame(frame, ptr, bins) {
-      const c = capture;
-      const tile = Math.floor(frame / TILE), row = frame % TILE * bins;
-      const overviewFrame = Math.floor(frame / OVERVIEW_STEP);
-      const overviewTile = Math.floor(overviewFrame / TILE), overviewRow = overviewFrame % TILE * bins;
-      c.tiles[tile] ??= new Uint8Array(TILE * bins);
-      c.overview[overviewTile] ??= new Uint8Array(TILE * bins);
-      const values = new Float32Array(wasm.memory.buffer, ptr, bins);
-      for (let bin = 0; bin < bins; bin++) {
-        const db = c.exponent * Math.log10(Math.max(1e-20, values[bin]));
-        c.maxDb = Math.max(c.maxDb, db);
-        const byte = Math.round(Math.max(0, Math.min(1, (db - DB_MIN) / (DB_MAX - DB_MIN))) * 255);
-        c.tiles[tile][row + bin] = byte;
-        const j = overviewRow + bin;
-        c.overview[overviewTile][j] = Math.max(c.overview[overviewTile][j], byte);
-      }
-    },
+    olaf_inspect_frame() {},
     olaf_inspect_peak(frame, bin, power) {
       capture.peaks.push({ frame, bin, power });
     },
@@ -89,7 +70,7 @@ async function extract(wasm, job, id, role) {
   }
   const pcm = inputs.get(id);
   if (!pcm) throw Error("The audio was removed.");
-  const c = { hz: null, step: 0, exponent: 10, maxDb: DB_MIN, tiles: [], overview: [], peaks: [], tuples: [], records: [] };
+  const c = { hz: null, step: 0, peaks: [], tuples: [], records: [] };
   capture = c;
   const handle = wasm.olaf_inspect_create(job.strategy, role);
   if (!handle) throw Error("Olaf could not initialize this preset.");
@@ -126,11 +107,10 @@ async function extract(wasm, job, id, role) {
     if (points.every(point => point !== undefined)) edges.push({ id, points });
   });
   edges.sort((a, b) => c.peaks[a.points[0]].frame - c.peaks[b.points[0]].frame || a.id - b.id);
-  const { hz, step, maxDb, tiles, overview, peaks } = c;
-  const visual = { hz, step, maxDb, tiles, overview, peaks, edges };
+  const { hz, step, peaks } = c;
+  const visual = { hz, step, peaks, edges };
   const records = Uint32Array.from(c.records);
-  const size = [...tiles, ...overview].reduce((sum, tile) => sum + (tile?.byteLength ?? 0), records.byteLength)
-    + peaks.length * 64 + edges.length * 112;
+  const size = records.byteLength + peaks.length * 64 + edges.length * 112;
   const data = { records, visual, size };
   if (inputs.has(id)) cache.set(key, data);
   while (cache.size > 1 && cacheBytes() > CACHE_BUDGET) cache.delete(cache.keys().next().value);

@@ -18,7 +18,7 @@
 <div class="hero">
 <h1>Hear how a computer recognises a song</h1>
 <p class="lead">Olaf names a recording from a few seconds of sound, and tells you where in it you are. These demos run olaf-rs, the Rust port from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">my post</a>, in your browser. Nothing you play or record leaves your device.</p>
-<div class="actions"><a class="button" href="inspector/?example">Try the example</a><a class="button line" href="https://blog.cashil.dev/posts/olaf-in-rust/">Read the post</a></div>
+<div class="actions"><a class="button" href="inspector/">Try the example</a><a class="button line" href="https://blog.cashil.dev/posts/olaf-in-rust/">Read the post</a></div>
 </div>
 </div>
 <main id="main">
@@ -26,16 +26,14 @@
 <h2 id="try">Three ways to try it</h2>
 <article class="idea has-fig">
 <div>
-<p class="when">Fingerprint inspector</p>
-<h3><a href="inspector/?example">See a match</a></h3>
-<p class="sub">Load a song and two clips of it: one buried in noise, one played 4% faster. Olaf marks the peaks it keeps, the fingerprints it builds from them, and the ones that agree on where each clip starts.</p>
-<div class="actions"><a class="button" href="inspector/?example">Open with the example</a><a class="text-link" href="inspector/">or use your own audio</a></div>
+<h3><a href="inspector/">See a match</a></h3>
+<p class="sub">Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from.</p>
 </div>
-<figure><img src="inspector-example.webp" width="1200" height="636" alt="The inspector with the song and two clips. The noisy clip lines up 20 seconds into the song, the faster clip 35 seconds in." loading="lazy"><figcaption>The noisy clip lands 20 seconds into the song. The yellow peaks are the fingerprints that agree on it.</figcaption></figure>
+<picture><source media="(max-width: 767px)" srcset="inspector-example-phone.webp" width="700" height="892"><img src="inspector-example.webp" width="1200" height="1022" alt="The loud tones of a clip as dots, above the same part of the song. The matching ones are yellow, from 0:20 to 0:30 in the song." loading="lazy"></picture>
+<div class="actions"><a class="button line" href="inspector/">Hear it and try your own</a></div>
 </article>
 <article class="idea">
 <div>
-<p class="when">Microphone match</p>
 <h3><a href="basic.html">Let it listen</a></h3>
 <p class="sub">Olaf has one recording built into this page: the opening of Brahms’s Hungarian Dance No. 5. Play it from your phone or your speakers, and Olaf follows along through your microphone, showing where in it you are.</p>
 <div class="actions"><a class="button line" href="basic.html">Start listening</a></div>
@@ -43,7 +41,6 @@
 </article>
 <article class="idea">
 <div>
-<p class="when">Live spectrogram</p>
 <h3><a href="spectrogram.html">Watch the peaks</a></h3>
 <p class="sub">A live picture of your microphone or any audio file, with every peak Olaf keeps marked. Whistle, clap or play music and see which points survive.</p>
 <div class="actions"><a class="button line" href="spectrogram.html">Open the spectrogram</a></div>
