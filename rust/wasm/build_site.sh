@@ -26,10 +26,10 @@ rm "$out/inspector/examples/make.sh"
 OLAF_FP_REF_MEM="$web/listen/reference.h" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/target}/site" \
 	"$here/build.sh" "$out/js/olaf.wasm"
 "$here/build.sh" "$out/js/olaf-next.wasm" "$root/rust/wasm-next"
-node --disable-warning=ExperimentalWarning --input-type=module - "$out/js" <<'JS'
+node --disable-warning=ExperimentalWarning --input-type=module - "$out/js" "$out/inspector" <<'JS'
 import { globSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-for (const source of globSync(process.argv[2] + "/*.ts")) {
+for (const source of process.argv.slice(2).flatMap((folder) => globSync(folder + "/*.ts"))) {
 	const script = stripTypeScriptTypes(readFileSync(source, "utf8")).replace(/(from "\.\/\w+)\.ts"/g, '$1.js"');
 	writeFileSync(source.replace(/\.ts$/, ".js"), script);
 	rmSync(source);
