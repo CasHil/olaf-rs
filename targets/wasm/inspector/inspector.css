@@ -3,7 +3,7 @@
    spectra are indigo panels (the only filled areas), and the marks use the brand's sunflower. */
 html { scrollbar-gutter: auto; }
 body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; font-size: 16px; line-height: 1.4; }
-body > .top { flex: none; width: 100%; }
+body > .top { flex: none; }
 [hidden], #status:empty, #tracks:empty { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -114,5 +114,4 @@ body:has(#workspace.focused) > .top { display: none; }
   #readout, .layers label { font-size: 13px; }
   .starters button { flex: 1 1 auto; }
 }
-/* The tool spans the window, so the header does too: the name lines up with the toolbar. */
-body > .top { max-width: none; }
+body { --page: 100%; }
