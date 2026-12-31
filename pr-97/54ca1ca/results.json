@@ -1,0 +1,586 @@
+{
+  "version": 4,
+  "sha": "54ca1ca3405a54422547c457c095248ed81ec0d0",
+  "baseSha": "32d9d9b8c1a3707f00986b9ab5ba1fcac1c3db38",
+  "preview": null,
+  "problems": [],
+  "none": null,
+  "criteria": [
+    {
+      "n": 1,
+      "title": "The noisy clip is found at 0:20",
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "Then see \"Found: 0:20 to 0:30\""
+      ],
+      "before": {
+        "clip": "1-before.webp",
+        "held": false,
+        "error": "Expected to see \"Found: 0:20 to 0:30\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "1-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 2,
+      "title": "The faster clip is found at 0:35",
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "When click \"Faster clip\"",
+        "Then see \"Found: 0:35 to 0:45\""
+      ],
+      "before": {
+        "clip": "2-before.webp",
+        "held": false,
+        "error": "Nothing on the page says \"Faster clip\"."
+      },
+      "after": {
+        "clip": "2-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 3,
+      "title": "The home page leads to the inspector",
+      "path": "/",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "When click \"Hear it and try your own\"",
+        "Then see \"Olaf hears the same tones twice\""
+      ],
+      "before": {
+        "clip": "3-before.webp",
+        "held": false,
+        "error": "Nothing on the page says \"Hear it and try your own\"."
+      },
+      "after": {
+        "clip": "3-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-1-before.png",
+      "after": "page-1-after.png",
+      "spots": [
+        {
+          "before": "page-1-spot-1-before.png",
+          "after": "page-1-spot-1-after.png"
+        },
+        {
+          "before": "page-1-spot-2-before.png",
+          "after": "page-1-spot-2-after.png"
+        },
+        {
+          "before": "page-1-spot-3-before.png",
+          "after": "page-1-spot-3-after.png"
+        },
+        {
+          "before": "page-1-spot-4-before.png",
+          "after": "page-1-spot-4-after.png"
+        },
+        {
+          "before": "page-1-spot-5-before.png",
+          "after": "page-1-spot-5-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Fingerprint inspector"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Load a song and two clips of it: one buried in noise, one played 4% faster. Olaf marks the peaks it keeps, the fingerprints it builds from them, and the ones that agree on where each clip starts."
+        },
+        {
+          "kind": "removed",
+          "text": "Open with the example"
+        },
+        {
+          "kind": "removed",
+          "text": "or use your own audio"
+        },
+        {
+          "kind": "removed",
+          "text": "The noisy clip lands 20 seconds into the song. The yellow peaks are the fingerprints that agree on it."
+        },
+        {
+          "kind": "removed",
+          "text": "Microphone match"
+        },
+        {
+          "kind": "added",
+          "text": "Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from."
+        },
+        {
+          "kind": "added",
+          "text": "Hear it and try your own"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Live spectrogram"
+        }
+      ],
+      "path": "/",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-2-before.png",
+      "after": "page-2-after.png",
+      "spots": [
+        {
+          "before": "page-2-spot-1-before.png",
+          "after": "page-2-spot-1-after.png"
+        },
+        {
+          "before": "page-2-spot-2-before.png",
+          "after": "page-2-spot-2-after.png"
+        },
+        {
+          "before": "page-2-spot-3-before.png",
+          "after": "page-2-spot-3-after.png"
+        },
+        {
+          "before": "page-2-spot-4-before.png",
+          "after": "page-2-spot-4-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Fingerprint inspector"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Load a song and two clips of it: one buried in noise, one played 4% faster. Olaf marks the peaks it keeps, the fingerprints it builds from them, and the ones that agree on where each clip starts."
+        },
+        {
+          "kind": "removed",
+          "text": "Open with the example"
+        },
+        {
+          "kind": "removed",
+          "text": "or use your own audio"
+        },
+        {
+          "kind": "removed",
+          "text": "The noisy clip lands 20 seconds into the song. The yellow peaks are the fingerprints that agree on it."
+        },
+        {
+          "kind": "removed",
+          "text": "Microphone match"
+        },
+        {
+          "kind": "added",
+          "text": "Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from."
+        },
+        {
+          "kind": "added",
+          "text": "Hear it and try your own"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "Live spectrogram"
+        }
+      ],
+      "path": "/",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/basic.html",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {}
+    },
+    {
+      "look": "same",
+      "reason": null,
+      "before": null,
+      "after": null,
+      "spots": [],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-7-before.png",
+      "after": "page-7-after.png",
+      "spots": [
+        {
+          "before": "page-7-spot-1-before.png",
+          "after": "page-7-spot-1-after.png"
+        },
+        {
+          "before": "page-7-spot-2-before.png",
+          "after": "page-7-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Strategy"
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf · FFT triplets"
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf Lite · FFT pairs"
+        },
+        {
+          "kind": "removed",
+          "text": "Gabor · pairs"
+        },
+        {
+          "kind": "removed",
+          "text": "Gabor · triplets"
+        },
+        {
+          "kind": "removed",
+          "text": "Robust · affine triplets"
+        },
+        {
+          "kind": "removed",
+          "text": "Reference"
+        },
+        {
+          "kind": "removed",
+          "text": "Event points"
+        },
+        {
+          "kind": "removed",
+          "text": "Connections"
+        },
+        {
+          "kind": "removed",
+          "text": "Log frequency"
+        },
+        {
+          "kind": "removed",
+          "text": "Record"
+        },
+        {
+          "kind": "removed",
+          "text": "+"
+        },
+        {
+          "kind": "removed",
+          "text": "Add audio"
+        },
+        {
+          "kind": "removed",
+          "text": "Fingerprint inspector"
+        },
+        {
+          "kind": "removed",
+          "text": "See a match"
+        },
+        {
+          "kind": "removed",
+          "text": "Give Olaf a song and a clip of it. It marks the peaks it keeps, joins them into fingerprints, and highlights the ones that agree on where the clip starts."
+        },
+        {
+          "kind": "removed",
+          "text": "Load the example"
+        },
+        {
+          "kind": "removed",
+          "text": "Record a clip"
+        },
+        {
+          "kind": "removed",
+          "text": "Or drop your own audio files here: the first one is the song, the rest are clips. Audio stays in this browser."
+        },
+        {
+          "kind": "removed",
+          "text": "Linear FFT bands, three-peak fingerprints, and fixed-offset matching."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf hears the same tones twice"
+        },
+        {
+          "kind": "added",
+          "text": "Every dot is a loud tone. Olaf finds the place in the song with the same pattern."
+        },
+        {
+          "kind": "added",
+          "text": "Clip"
+        },
+        {
+          "kind": "added",
+          "text": "Noisy clip"
+        },
+        {
+          "kind": "added",
+          "text": "Faster clip"
+        },
+        {
+          "kind": "added",
+          "text": "Your own"
+        },
+        {
+          "kind": "added",
+          "text": "The clip"
+        },
+        {
+          "kind": "added",
+          "text": "The song from 0:20"
+        },
+        {
+          "kind": "added",
+          "text": "Where that is in the whole song"
+        },
+        {
+          "kind": "added",
+          "text": "Found: 0:20 to 0:30"
+        },
+        {
+          "kind": "added",
+          "text": "The noise can’t hide the song’s loudest tones."
+        },
+        {
+          "kind": "added",
+          "text": "Music: Vibe Ace by Kevin MacLeod, CC BY 3.0, shortened, with noise added or sped up by 4%."
+        }
+      ],
+      "path": "/inspector/",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-8-before.png",
+      "after": "page-8-after.png",
+      "spots": [
+        {
+          "before": "page-8-spot-1-before.png",
+          "after": "page-8-spot-1-after.png"
+        },
+        {
+          "before": "page-8-spot-2-before.png",
+          "after": "page-8-spot-2-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "removed",
+          "text": "Strategy"
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf · FFT triplets"
+        },
+        {
+          "kind": "removed",
+          "text": "Olaf Lite · FFT pairs"
+        },
+        {
+          "kind": "removed",
+          "text": "Gabor · pairs"
+        },
+        {
+          "kind": "removed",
+          "text": "Gabor · triplets"
+        },
+        {
+          "kind": "removed",
+          "text": "Robust · affine triplets"
+        },
+        {
+          "kind": "removed",
+          "text": "Reference"
+        },
+        {
+          "kind": "removed",
+          "text": "Event points"
+        },
+        {
+          "kind": "removed",
+          "text": "Connections"
+        },
+        {
+          "kind": "removed",
+          "text": "Log frequency"
+        },
+        {
+          "kind": "removed",
+          "text": "Record"
+        },
+        {
+          "kind": "removed",
+          "text": "+"
+        },
+        {
+          "kind": "removed",
+          "text": "Add audio"
+        },
+        {
+          "kind": "removed",
+          "text": "Fingerprint inspector"
+        },
+        {
+          "kind": "removed",
+          "text": "See a match"
+        },
+        {
+          "kind": "removed",
+          "text": "Give Olaf a song and a clip of it. It marks the peaks it keeps, joins them into fingerprints, and highlights the ones that agree on where the clip starts."
+        },
+        {
+          "kind": "removed",
+          "text": "Load the example"
+        },
+        {
+          "kind": "removed",
+          "text": "Record a clip"
+        },
+        {
+          "kind": "removed",
+          "text": "Or drop your own audio files here: the first one is the song, the rest are clips. Audio stays in this browser."
+        },
+        {
+          "kind": "removed",
+          "text": "Linear FFT bands, three-peak fingerprints, and fixed-offset matching."
+        },
+        {
+          "kind": "added",
+          "text": "Olaf hears the same tones twice"
+        },
+        {
+          "kind": "added",
+          "text": "Every dot is a loud tone. Olaf finds the place in the song with the same pattern."
+        },
+        {
+          "kind": "added",
+          "text": "Clip"
+        },
+        {
+          "kind": "added",
+          "text": "Noisy clip"
+        },
+        {
+          "kind": "added",
+          "text": "Faster clip"
+        },
+        {
+          "kind": "added",
+          "text": "Your own"
+        },
+        {
+          "kind": "added",
+          "text": "The clip"
+        },
+        {
+          "kind": "added",
+          "text": "The song from 0:20"
+        },
+        {
+          "kind": "added",
+          "text": "Where that is in the whole song"
+        },
+        {
+          "kind": "added",
+          "text": "Found: 0:20 to 0:30"
+        },
+        {
+          "kind": "added",
+          "text": "The noise can’t hide the song’s loudest tones."
+        },
+        {
+          "kind": "added",
+          "text": "Music: Vibe Ace by Kevin MacLeod, CC BY 3.0, shortened, with noise added or sped up by 4%."
+        }
+      ],
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      }
+    }
+  ]
+}
