@@ -33,8 +33,7 @@
 //! - index bytes, peak heap and CPU time per second of audio.
 //!
 //! Usage: `olaf-embedded-bench <corpus/raw> [hours] [key=value]...`, where
-//! the keys override [`Config::esp_32`] (see `apply`). With `clip=FILE.raw`
-//! it plays only that clip and prints what the listener makes of it.
+//! the keys override [`Config::esp_32`] (see `apply`).
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -270,8 +269,7 @@ struct Outcome {
     correct: bool,
     wrong: bool,
     any: bool,
-    /// The best match: recording and seconds into it where the clip starts.
-    best: Option<(u32, f64)>,
+    recording_and_start_seconds: Option<(u32, f64)>,
     /// Seconds of audio heard when the right answer was first reported.
     latency: Option<f64>,
     /// Peak heap bytes the listener used.
@@ -316,14 +314,14 @@ fn listen(config: &Config, db: PackedDb<'_>, audio: &[f32], truth: Option<(u32, 
         correct,
         wrong: best.is_some() && !correct,
         any,
-        best: best.map(|(_, id, offset)| (id, offset)),
+        recording_and_start_seconds: best.map(|(_, id, offset)| (id, offset)),
         latency,
         heap,
     }
 }
 
 fn play_one(config: &Config, db: PackedDb<'_>, recordings: &[Recording<'_>], clip: &[f32]) {
-    let Some(truth) = listen(config, db, clip, None).best else {
+    let Some(truth) = listen(config, db, clip, None).recording_and_start_seconds else {
         println!("CLIP no answer after {:.1} s", clip.len() as f64 / RATE);
         return;
     };
