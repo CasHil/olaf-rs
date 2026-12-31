@@ -1,0 +1,317 @@
+{
+  "version": 4,
+  "sha": "c95bc0593bfd59c7594ed0871ccc1268f23e1d11",
+  "baseSha": "abc3efe8aeec861987b4fb273a86302f6c8340ef",
+  "preview": null,
+  "problems": [],
+  "none": null,
+  "criteria": [
+    {
+      "n": 1,
+      "title": "The phone menu fills the screen and marks this page",
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      },
+      "steps": [
+        "When click \"Menu\"",
+        "Then see \"Overview\"",
+        "And see \"Blog post\""
+      ],
+      "before": {
+        "clip": "1-before.webp",
+        "held": false,
+        "error": "Expected to see \"Overview\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "1-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 2,
+      "title": "A name in the menu opens that page",
+      "path": "/",
+      "options": {
+        "phone": true,
+        "kept": true
+      },
+      "steps": [
+        "When click \"Menu\"",
+        "And click \"Spectrogram\"",
+        "Then see \"Watch the peaks\""
+      ],
+      "before": {
+        "clip": "2-before.webp",
+        "held": true,
+        "error": null
+      },
+      "after": {
+        "clip": "2-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": {
+        "look": "different",
+        "reason": null,
+        "before": "2-end-before.png",
+        "after": "2-end-after.png",
+        "spots": [
+          {
+            "before": "2-end-spot-1-before.png",
+            "after": "2-end-spot-1-after.png"
+          }
+        ],
+        "moreSpots": 0
+      },
+      "verdict": "pass",
+      "reason": null
+    },
+    {
+      "n": 3,
+      "title": "The desktop menu shows all four pages",
+      "path": "/basic.html",
+      "options": {},
+      "steps": [
+        "Then see \"Overview\"",
+        "When click \"Spectrogram\"",
+        "Then see \"Watch the peaks\""
+      ],
+      "before": {
+        "clip": "3-before.webp",
+        "held": false,
+        "error": "Expected to see \"Overview\", but it isn't on the page."
+      },
+      "after": {
+        "clip": "3-after.webp",
+        "held": true,
+        "error": null
+      },
+      "end": null,
+      "verdict": "pass",
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-1-before.png",
+      "after": "page-1-after.png",
+      "spots": [
+        {
+          "before": "page-1-spot-1-before.png",
+          "after": "page-1-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "added",
+          "text": "Overview"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "The post"
+        },
+        {
+          "kind": "removed",
+          "text": "↗"
+        },
+        {
+          "kind": "added",
+          "text": "Blog post"
+        }
+      ],
+      "path": "/",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-2-before.png",
+      "after": "page-2-after.png",
+      "spots": [
+        {
+          "before": "page-2-spot-1-before.png",
+          "after": "page-2-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-3-before.png",
+      "after": "page-3-after.png",
+      "spots": [
+        {
+          "before": "page-3-spot-1-before.png",
+          "after": "page-3-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "added",
+          "text": "Overview"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "The post"
+        },
+        {
+          "kind": "added",
+          "text": "Blog post"
+        }
+      ],
+      "path": "/basic.html",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-4-before.png",
+      "after": "page-4-after.png",
+      "spots": [
+        {
+          "before": "page-4-spot-1-before.png",
+          "after": "page-4-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/basic.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-5-before.png",
+      "after": "page-5-after.png",
+      "spots": [
+        {
+          "before": "page-5-spot-1-before.png",
+          "after": "page-5-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "added",
+          "text": "Overview"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "The post"
+        },
+        {
+          "kind": "removed",
+          "text": "↗"
+        },
+        {
+          "kind": "added",
+          "text": "Blog post"
+        }
+      ],
+      "path": "/spectrogram.html",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-6-before.png",
+      "after": "page-6-after.png",
+      "spots": [
+        {
+          "before": "page-6-spot-1-before.png",
+          "after": "page-6-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/spectrogram.html",
+      "options": {
+        "phone": true
+      }
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-7-before.png",
+      "after": "page-7-after.png",
+      "spots": [
+        {
+          "before": "page-7-spot-1-before.png",
+          "after": "page-7-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [
+        {
+          "kind": "added",
+          "text": "Overview"
+        },
+        {
+          "kind": "gap",
+          "text": ""
+        },
+        {
+          "kind": "removed",
+          "text": "The post"
+        },
+        {
+          "kind": "removed",
+          "text": "↗"
+        },
+        {
+          "kind": "added",
+          "text": "Blog post"
+        }
+      ],
+      "path": "/inspector/",
+      "options": {}
+    },
+    {
+      "look": "different",
+      "reason": null,
+      "before": "page-8-before.png",
+      "after": "page-8-after.png",
+      "spots": [
+        {
+          "before": "page-8-spot-1-before.png",
+          "after": "page-8-spot-1-after.png"
+        }
+      ],
+      "moreSpots": 0,
+      "words": [],
+      "path": "/inspector/",
+      "options": {
+        "phone": true
+      }
+    }
+  ]
+}
