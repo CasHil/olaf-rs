@@ -14,10 +14,12 @@
 .figure canvas { position: absolute; top: 0; }
 #spectrogram { left: 48px; width: calc(100% - 48px); height: min(512px, 60vh); border: none; }
 #overlay { left: 0; width: 100%; height: 100%; pointer-events: none; }
-.legend { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 8px 0 0 48px; }
-.legend .ep { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--sunflower); border: 1px solid var(--indigo); vertical-align: -1px; margin-right: 4px; }
+.example { position: absolute; top: 0; left: 0; width: 100%; height: min(512px, 60vh); object-fit: cover; object-position: left bottom; }
+[hidden] { display: none !important; }
+.reports summary { padding: 12px 0; font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.legend { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 8px 0 0; }
+.legend .ep { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); vertical-align: -1px; margin-right: 4px; }
 .view { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 16px; }
-@media (max-width: 639px) { #spectrogram { left: 40px; width: calc(100% - 40px); } .legend { margin-left: 0; } }
 </style>
 </head>
 <body>
@@ -26,30 +28,31 @@
 <script src="js/menu.js"></script>
 <main id="main">
 <section class="intro-panel">
-<p class="meta">Live spectrogram</p>
 <h1>Watch the peaks</h1>
-<p class="lead">This is the picture Olaf works from: time runs left to right, pitch bottom to top, and louder is darker. The yellow dots are the peaks it keeps. Background noise changes the faint parts, but the peaks of the music mostly survive, and those are what become fingerprints.</p>
+<p class="lead">Time runs left to right, pitch bottom to top, and louder is darker. The blue dots are the peaks Olaf keeps.</p>
 </section>
 
 <div class="controls">
 <button id="mic">Use the microphone</button>
 <button id="query" class="secondary">Play the built-in recording</button>
 <label class="button line">Play a file…<input type="file" id="file" accept="audio/*"></label>
-<button id="stop" class="secondary">Stop</button>
-<span class="badge" id="badge" role="status"><span class="dot"></span><span id="badge_text">idle</span></span>
+<button id="stop" class="secondary" hidden>Stop</button>
+<span class="badge" id="badge" role="status" hidden><span class="dot"></span><span id="badge_text">idle</span></span>
 </div>
 
 <div class="figure">
 <canvas id="spectrogram"></canvas>
 <canvas id="overlay"></canvas>
+<img class="example" id="example" src="spectrogram-example.webp" width="952" height="408" alt="A spectrogram of music, with blue dots on the loudest tones.">
 </div>
-<p class="legend" id="legend">Start a source to see the spectrogram.</p>
+<p class="legend" id="legend">An example: the opening of Brahms’s Hungarian Dance No. 5.</p>
+<div id="live" hidden>
 <div class="view">
 <label>Zoom <select id="zoom">
-<option value="1">1 px per block</option>
-<option value="2" selected>2 px per block</option>
-<option value="3">3 px per block</option>
-<option value="4">4 px per block</option>
+<option value="1">1×</option>
+<option value="2" selected>2×</option>
+<option value="3">3×</option>
+<option value="4">4×</option>
 </select></label>
 <label><input type="checkbox" id="logscale"> Log frequency</label>
 </div>
@@ -60,8 +63,8 @@
 <div class="stat"><div class="label">Match in the built-in recording</div><div class="value" id="match">&ndash;</div></div>
 </div>
 
-<p class="log-title">What Olaf hears</p>
-<div id="log" class="log"></div>
+<details class="reports"><summary>Show every report</summary><div id="log" class="log"></div></details>
+</div>
 </main>
 <footer class="foot">
 <p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. Source under AGPL-3.0.</p>
@@ -92,6 +95,7 @@
 	function setBadge(state, text) {
 		$("badge").className = "badge" + (state ? " " + state : "");
 		$("badge_text").textContent = text;
+		$("badge").hidden = text === "idle";
 	}
 
 	let spectrogram;
@@ -111,8 +115,7 @@
 	function describeGrid(grid) {
 		const blockMs = 1000 * grid.stepSize / grid.sampleRate;
 		$("legend").innerHTML =
-			`<span class="ep"></span> A peak Olaf keeps, found ${grid.epLatencyBlocks * blockMs} ms after the sound. ` +
-			`Each column is ${blockMs} ms of audio (an FFT of ${grid.blockSize} samples at ${grid.sampleRate} Hz), each row ${grid.sampleRate / grid.blockSize} Hz.`;
+			`<span class="ep"></span> A peak Olaf keeps. Each column is ${blockMs} ms of sound.`;
 	}
 
 	async function stop() {
@@ -121,6 +124,7 @@
 		if (audioContext) await audioContext.close();
 		audioContext = null;
 		setBadge("", "idle");
+		$("stop").hidden = true;
 	}
 
 	// Starts a new stream: connect(audioContext, olafNode) wires the source
@@ -129,6 +133,9 @@
 		audioContext = new AudioContext();
 		const context = audioContext;
 		spectrogram.reset();
+		$("example").hidden = true;
+		$("live").hidden = false;
+		$("stop").hidden = false;
 		window.__olaf_alignment = spectrogram.alignment;
 		window.__olaf_matches = [];
 		window.__olaf_done = false;
@@ -179,6 +186,7 @@
 				if (audioContext !== context) return;
 				window.__olaf_done = true;
 				setBadge("", "finished");
+				$("stop").hidden = true;
 				log(`finished: ${eventPointCount} event points, ${window.__olaf_matches.length} match reports, ` +
 					`alignment ${spectrogram.alignment.checked - spectrogram.alignment.mismatches}/${spectrogram.alignment.checked} event points on their spectral peak`);
 			};
@@ -186,7 +194,7 @@
 		});
 	}
 
-	const guard = (fn) => () => fn().catch((err) => { log(String(err), "err"); setBadge("", "idle"); });
+	const guard = (fn) => () => fn().catch((err) => { log(String(err), "err"); setBadge("", "idle"); $("live").hidden = false; document.querySelector(".reports").open = true; });
 
 	$("mic").addEventListener("click", guard(async () => {
 		// Voice processing distorts the spectral peaks Olaf fingerprints: switch it off

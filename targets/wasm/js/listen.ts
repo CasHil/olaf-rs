@@ -4,7 +4,7 @@ import { colour, dot, openPage, sheet } from "./listen_page.ts";
 const WHOLE = LENGTH / SECONDS_PER_HOP;
 const SHOWN = 6 / SECONDS_PER_HOP;
 const song = new Song(await loadPeaks());
-const [paper, matched, kept, heardPart] = [colour("--panel"), colour("--sunflower"), colour("--known"), colour("--heard-part")];
+const [paper, matched, kept, heardPart] = [colour("--panel"), colour("--accent-on-ink"), colour("--quiet-on-ink"), colour("--heard-part")];
 const picture = document.createElement("canvas"), brush = picture.getContext("2d")!;
 const TALL = 160, WIDE = Math.round(SHOWN);
 [picture.width, picture.height] = [WIDE, TALL];
@@ -33,7 +33,7 @@ example.src = "listen/sound.webp";
 openPage({
 	idle: ["6.0 seconds into the song", "An example: the loudest tones are enough."],
 	comparing: ["Are these tones in the song?", "Olaf looks up only the loudest ones."],
-	found: "The yellow tones are at that spot in the song.",
+	found: "The blue tones are at that spot in the song.",
 }, (listening) => {
 	const { sound } = listening, idle = listening.phase === "idle", shift = idle ? 0 : listening.shift;
 	const hop = idle ? SHOWN : listening.hop, from = Math.max(0, hop - SHOWN);
