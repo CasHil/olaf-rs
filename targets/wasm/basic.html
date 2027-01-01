@@ -6,7 +6,7 @@
 <title>Let Olaf listen · Olaf demo</title>
 <meta name="description" content="Olaf listens through your microphone and follows a song as it plays, in your browser.">
 <link rel="icon" href="inspector/olaf.svg">
-<link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/gabarito-400-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="js/olaf-next.wasm" as="fetch" crossorigin>
 <link rel="stylesheet" href="olaf_demo.css">
 <link rel="stylesheet" href="menu.css">
@@ -23,9 +23,9 @@
 <div class="picture"><p class="label">What the microphone hears</p>
 <canvas id="sound" role="img" aria-label="The sound as a picture: time across, pitch up, louder is brighter."></canvas>
 <p class="label">What Olaf keeps</p>
-<canvas id="kept" role="img" aria-label="Only the loudest tones, as dots. The ones that are in the song are yellow."></canvas>
+<canvas id="kept" role="img" aria-label="Only the loudest tones, as dots. The ones that are in the song are white."></canvas>
 <p class="label">Where that is in the song</p>
-<canvas id="whole" role="img" aria-label="All 30 seconds of the song as dots. The part Olaf hears now is yellow."></canvas></div>
+<canvas id="whole" role="img" aria-label="All 30 seconds of the song as dots. The part Olaf hears now is white."></canvas></div>
 <section class="more">
 <fieldset><legend>Which Olaf listens?</legend>
 <label><input type="radio" name="matcher" value="next" checked> olaf-next, answers as soon as it is sure</label>
@@ -38,7 +38,8 @@
 </section>
 </main>
 <footer class="foot">
-<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port that gives the same results as Olaf’s own C on every test case. olaf-next is meant to differ. Source under AGPL-3.0. Made by <a href="https://cashil.dev">Casper Hildebrand</a>, who also has a <a href="https://blog.cashil.dev">blog</a> and a <a href="https://cashil.dev/privacy">privacy page</a>.</p>
+<p>Olaf is by <a href="https://github.com/JorenSix/Olaf">Joren Six</a>. These pages run <a href="https://github.com/CasHil/olaf-rs">olaf-rs</a>, a Rust port of it compiled to WebAssembly, which gives the same results as Olaf’s own C on every test case. olaf-next is meant to differ. Source under AGPL-3.0.</p>
+<p>By <a href="https://cashil.dev">Casper Hildebrand</a> · <a href="https://blog.cashil.dev">Blog</a> · <a href="https://cashil.dev/privacy">Privacy</a></p>
 </footer>
 <audio id="player" preload="metadata" src="listen/hungarian-dance-5.mp3"></audio>
 <script type="module" src="js/listen.js"></script>

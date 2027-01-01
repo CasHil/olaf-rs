@@ -12,7 +12,7 @@ your device.
 
 ## Fingerprint inspector
 
-The page shows a clip above the part of the song it comes from. Every dot is a loud tone, and the tones Olaf paired are yellow in both. The line at the bottom marks that part in the whole song.
+The page shows a clip above the part of the song it comes from. Every dot is a loud tone, and the tones Olaf paired are white in both. The line at the bottom marks that part in the whole song.
 
 Choose the noisy clip, the clip played 4% faster, or your own song and clip. A clip can also come from the microphone, up to 15 seconds. Files can be ten minutes long at most. Olaf analyzes the audio in WebAssembly in a worker with the Robust preset, which finds a clip that is faster, slower or higher too.
 

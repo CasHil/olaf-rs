@@ -31,22 +31,21 @@ uniform float minBin;       // lowest bin coordinate of the logarithmic axis
 uniform float minDb;
 uniform float maxDb;
 out vec4 color;
-// The page's colours (olaf_demo.css): silence is the cream page, loud is indigo.
-const vec3 CREAM = vec3(0.984, 0.969, 0.925);
-const vec3 INDIGO = vec3(0.122, 0.114, 0.322);
+const vec3 QUIET = vec3(0.169, 0.078, 0.031);
+const vec3 LOUD = vec3(0.74, 0.64, 0.58);
 void main() {
 	int block = int(floor(head - (size.x - gl_FragCoord.x) / pxPerBlock));
 	float f = gl_FragCoord.y / size.y;
 	float binCoordinate = logFrequency ? minBin * pow(float(bins) / minBin, f) : f * float(bins);
 	int bin = min(int(floor(binCoordinate)), bins - 1);
 	if (block < 0 || block > latestBlock || block <= latestBlock - ${RING}) {
-		color = vec4(CREAM, 1.0);
+		color = vec4(QUIET, 1.0);
 		return;
 	}
 	float magnitude = texelFetch(magnitudes, ivec2(block % ${RING}, bin), 0).r;
 	float db = 10.0 * log(max(magnitude, 1e-10)) / log(10.0);
 	float level = clamp((db - minDb) / (maxDb - minDb), 0.0, 1.0);
-	color = vec4(mix(CREAM, INDIGO, pow(level, 0.8)), 1.0);
+	color = vec4(mix(QUIET, LOUD, pow(level, 0.8)), 1.0);
 }`;
 
 export class OlafSpectrogram {
@@ -213,7 +212,7 @@ export class OlafSpectrogram {
 		const height = this.glCanvas.height;
 		gl.viewport(0, 0, width, height);
 		if (this.bins === 0) {
-			gl.clearColor(0.984, 0.969, 0.925, 1);
+			gl.clearColor(0.169, 0.078, 0.031, 1);
 			gl.clear(gl.COLOR_BUFFER_BIT);
 		} else {
 			gl.useProgram(this.program);
@@ -252,11 +251,10 @@ export class OlafSpectrogram {
 		ctx.beginPath();
 		ctx.rect(0, 0, width, height);
 		ctx.clip();
-		// event points: sunflower with an indigo ring, visible on cream and on indigo
-		ctx.fillStyle = "#f2b705";
-		ctx.strokeStyle = "#1f1d52";
+		ctx.fillStyle = "#ffffff";
+		ctx.strokeStyle = "#2b1408";
 		ctx.lineWidth = dpr;
-		const radius = Math.max(2.5, Math.min(5, this.zoom * 1.5)) * dpr;
+		const radius = Math.max(3.5, Math.min(6, this.zoom * 2)) * dpr;
 		for (const ep of this.eventPoints) {
 			const x = this.blockToX(ep.time_index + 0.5);
 			if (x < -radius) continue;
@@ -272,9 +270,9 @@ export class OlafSpectrogram {
 		const { sampleRate, blockSize, stepSize } = this.grid;
 		const blocksPerSecond = sampleRate / stepSize;
 		const binsPerHz = blockSize / sampleRate;
-		ctx.fillStyle = ctx.strokeStyle = "#5f5d84";
+		ctx.fillStyle = ctx.strokeStyle = "#6b564b";
 		ctx.lineWidth = dpr;
-		ctx.font = `${12 * dpr}px Figtree, system-ui, sans-serif`;
+		ctx.font = `${12 * dpr}px Gabarito, system-ui, sans-serif`;
 
 		ctx.textAlign = "right";
 		ctx.textBaseline = "middle";

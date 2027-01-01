@@ -24,7 +24,7 @@ export const picture: Picture = {
 		$("play-song").dataset.from = String(inSong(scene, 0));
 	},
 	draw(scene: Scene, { sound, time }) {
-		const bright = colour("--found"), quiet = colour("--quiet"), mark = colour("--mark");
+		const bright = colour("--found"), quiet = colour("--quiet-on-ink"), mark = colour("--mark");
 		const part = Math.min(1, (performance.now() - shownAt) / SEARCH_MS), arrived = part === 1, { found } = scene.answer;
 		const span = inSong(scene, scene.clip.duration) - inSong(scene, 0), end = found?.offset ?? 0;
 		const from = end * (1 - (1 - part) ** 3), to = Math.min(scene.song.duration, from + span);

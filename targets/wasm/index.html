@@ -6,18 +6,19 @@
 <title>Olaf in your browser · Casper Hildebrand</title>
 <meta name="description" content="Try Olaf, an audio fingerprinter, in your browser: match clips to a song, let it listen through your microphone, and watch the peaks it keeps.">
 <link rel="icon" href="inspector/olaf.svg">
-<link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/gabarito-400-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="olaf_demo.css">
 <link rel="stylesheet" href="menu.css">
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">Skip to the demo</a>
 <header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><span></span><span></span></span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="./" aria-current="page"><span class="menu-name">Overview</span></a><a href="inspector/"><span class="menu-name">Inspector</span></a><a href="basic.html"><span class="menu-name">Listen</span></a><a href="spectrogram.html"><span class="menu-name">Spectrogram</span></a><a class="menu-post" href="https://blog.cashil.dev/posts/olaf-in-rust/">Blog post<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a></nav></header>
 <script src="js/menu.js"></script>
 <div class="band">
+<picture class="snow"><source media="(max-width: 767px)" srcset="snowman-phone.webp" width="900" height="1960"><img src="snowman.webp" width="2400" height="1200" alt="A snowman’s face in the snow: two lumps of coal for eyes and a carrot for a nose."></picture>
 <div class="hero">
 <h1>Hear how a computer recognises a song</h1>
-<p class="lead">Olaf names a recording from a few seconds of sound, and tells you where in it you are. These demos run olaf-rs, the Rust port from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">my post</a>, in your browser. Nothing you play or record leaves your device.</p>
+<p class="lead">Olaf names a recording from a few seconds of sound. It runs in your browser, so nothing you play or record leaves your device.</p>
 <div class="actions"><a class="button" href="inspector/">Try the example</a><a class="button line" href="https://blog.cashil.dev/posts/olaf-in-rust/">Read the post</a></div>
 </div>
 </div>
@@ -27,24 +28,26 @@
 <article class="idea has-fig">
 <div>
 <h3><a href="inspector/">See a match</a></h3>
-<p class="sub">Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from.</p>
+<p class="sub">Every dot is a loud tone. The white ones are in both the clip and the song, so Olaf knows where the clip comes from.</p>
 </div>
-<picture><source media="(max-width: 767px)" srcset="inspector-example-phone.webp" width="700" height="892"><img src="inspector-example.webp" width="1200" height="1022" alt="The loud tones of a clip as dots, above the same part of the song. The matching ones are yellow, from 0:20 to 0:30 in the song." loading="lazy"></picture>
+<picture><source media="(max-width: 767px)" srcset="inspector-example-phone.webp" width="700" height="900"><img src="inspector-example.webp" width="1200" height="986" alt="The loud tones of a clip as dots, above the same part of the song. The matching ones are white, from 0:20 to 0:30 in the song." loading="lazy"></picture>
 <div class="actions"><a class="button line" href="inspector/">Hear it and try your own</a></div>
 </article>
-<article class="idea">
+<article class="idea has-fig">
 <div>
 <h3><a href="basic.html">Let it listen</a></h3>
-<p class="sub">Olaf has one recording built into this page: the opening of Brahms’s Hungarian Dance No. 5. Play it from your phone or your speakers, and Olaf follows along through your microphone, showing where in it you are.</p>
-<div class="actions"><a class="button line" href="basic.html">Start listening</a></div>
+<p class="sub">Play the opening of Brahms’s Hungarian Dance No. 5 out loud. Olaf hears it through your microphone and shows where in it you are.</p>
 </div>
+<picture><source media="(max-width: 767px)" srcset="listen-example-phone.webp" width="780" height="778"><img src="listen-example.webp" width="1248" height="1134" alt="Three pictures of the same six seconds: the sound, the loudest tones as dots, and where they are in the song." loading="lazy"></picture>
+<div class="actions"><a class="button line" href="basic.html">Start listening</a></div>
 </article>
-<article class="idea">
+<article class="idea has-fig">
 <div>
 <h3><a href="spectrogram.html">Watch the peaks</a></h3>
 <p class="sub">A live picture of your microphone or any audio file, with every peak Olaf keeps marked. Whistle, clap or play music and see which points survive.</p>
-<div class="actions"><a class="button line" href="spectrogram.html">Open the spectrogram</a></div>
 </div>
+<img src="spectrogram-example.webp" width="952" height="408" alt="A spectrogram of music, with white dots on the loudest tones." loading="lazy">
+<div class="actions"><a class="button line" href="spectrogram.html">Open the spectrogram</a></div>
 </article>
 </section>
 </main>
