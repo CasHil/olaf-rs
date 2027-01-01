@@ -75,9 +75,12 @@ mod tests {
     fn amplify_scales_each_sample_by_gain() {
         let mut out = [9.0f32; 3];
         amplify(&[16384, -16384, 0], 1, &mut out);
-        assert_eq!(out, [0.5, -0.5, 0.0]);
+        assert_eq!(out.map(f32::to_bits), [0.5f32, -0.5, 0.0].map(f32::to_bits));
         amplify(&[8192, -8192, 100], 2, &mut out);
-        assert_eq!(out, [0.5, -0.5, 200.0 / 32768.0]);
+        assert_eq!(
+            out.map(f32::to_bits),
+            [0.5f32, -0.5, 200.0 / 32768.0].map(f32::to_bits)
+        );
     }
 
     #[test]
