@@ -66,3 +66,37 @@ mod kernels {
 pub use kernels::amplify;
 #[cfg(any(lean_engine, test))]
 pub use kernels::block_tops;
+
+#[cfg(all(test, not(target_arch = "xtensa")))]
+mod tests {
+    use super::{amplify, block_tops};
+
+    #[test]
+    fn amplify_scales_each_sample_by_gain() {
+        let mut out = [9.0f32; 3];
+        amplify(&[16384, -16384, 0], 1, &mut out);
+        assert_eq!(out, [0.5, -0.5, 0.0]);
+        amplify(&[8192, -8192, 100], 2, &mut out);
+        assert_eq!(out, [0.5, -0.5, 200.0 / 32768.0]);
+    }
+
+    #[test]
+    fn block_tops_reports_each_block_maximum_and_the_highest() {
+        let mut blocks = [[0.0f32; 8]; 3];
+        blocks[0][3] = 2.0;
+        blocks[1][7] = 8.0;
+        blocks[1][0] = 4.0;
+        blocks[2][0] = 1.0;
+        let mut tops = [u32::MAX; 3];
+        let highest = block_tops(&blocks, &mut tops);
+        assert_eq!(tops, [2.0f32.to_bits(), 8.0f32.to_bits(), 1.0f32.to_bits()]);
+        assert_eq!(highest, 8.0f32.to_bits());
+    }
+
+    #[test]
+    fn block_tops_of_silent_blocks_is_zero() {
+        let mut tops = [u32::MAX; 2];
+        assert_eq!(block_tops(&[[0.0; 8]; 2], &mut tops), 0);
+        assert_eq!(tops, [0, 0]);
+    }
+}
