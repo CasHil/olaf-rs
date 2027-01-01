@@ -38,7 +38,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: since
-        uses: CasHil/cashil.dev/.github/actions/mutation-since@main
+        uses: CasHil/cashil.dev/.github/actions/mutation-since@33bc89049acd1765266f3b6fe6abd84c74a718f6 # main
       - id: changed
         env:
           BASE: ${{ steps.since.outputs.base }}
@@ -139,7 +139,7 @@ jobs:
           cat "$RUNNER_TEMP"/shards/*/{missed,timeout}.txt 2>/dev/null | sort > "$RUNNER_TEMP/missed.txt" || true
           test -s "$RUNNER_TEMP/missed.txt" || echo "No missed mutants in the results; see the run for what failed." > "$RUNNER_TEMP/missed.txt"
           cat "$RUNNER_TEMP/missed.txt"
-      - uses: CasHil/cashil.dev/.github/actions/mutation-issue@main
+      - uses: CasHil/cashil.dev/.github/actions/mutation-issue@33bc89049acd1765266f3b6fe6abd84c74a718f6 # main
         with:
           outcome: ${{ needs.mutants.result }}
           report: ${{ runner.temp }}/missed.txt
