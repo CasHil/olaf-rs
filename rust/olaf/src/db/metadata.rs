@@ -159,4 +159,24 @@ mod tests {
         assert_eq!(decoded.fingerprints, 7);
         assert_eq!(decoded.path, vec![b'x'; PATH_BYTES - 1]);
     }
+
+    #[test]
+    fn from_bytes_never_reads_the_last_byte_as_path() {
+        let row = [b'y'; METADATA_BYTES];
+        let decoded = Metadata::from_bytes(&row);
+        assert_eq!(decoded.path, vec![b'y'; PATH_BYTES - 1]);
+    }
+
+    #[test]
+    fn to_bytes_keeps_a_path_of_the_longest_allowed_length_whole() {
+        let meta = Metadata {
+            duration: 0.0,
+            fingerprints: 0,
+            path: vec![b'z'; PATH_BYTES - 1],
+        };
+        let bytes = meta.to_bytes();
+        assert_eq!(bytes[16 + PATH_BYTES - 2], b'z');
+        assert_eq!(bytes[METADATA_BYTES - 1], 0);
+        assert_eq!(Metadata::from_bytes(&bytes).path, meta.path);
+    }
 }
