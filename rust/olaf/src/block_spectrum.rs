@@ -167,3 +167,72 @@ mod lean {
         }
     }
 }
+
+#[cfg(all(test, lean_engine))]
+mod lean_tests {
+    use super::lean::LeanBlock;
+    use super::{BlockSpectrum, BINS, BLOCK};
+
+    fn signal(len: usize) -> Vec<f32> {
+        (0..len)
+            .map(|i| ((i * 37 % 211) as f32 - 100.0) / 100.0)
+            .collect()
+    }
+
+    fn power_of(block: &mut LeanBlock) -> [f32; BINS] {
+        let mut power = [0.0; BINS];
+        block.power(&mut power);
+        power
+    }
+
+    fn window_power(window: &[f32]) -> [f32; BINS] {
+        let mut block = LeanBlock::new(BLOCK).unwrap();
+        assert_eq!(block.fill(window, ()), BLOCK);
+        power_of(&mut block)
+    }
+
+    #[test]
+    fn fill_takes_only_what_fits() {
+        let mut block = LeanBlock::new(300).unwrap();
+        assert!(!block.is_full());
+        let samples = signal(1000);
+        assert_eq!(block.fill(&samples, ()), 300);
+        assert!(block.is_full());
+        assert_eq!(block.fill(&samples, ()), 0);
+    }
+
+    #[test]
+    fn fill_in_small_pieces_reaches_full_exactly() {
+        let mut block = LeanBlock::new(5).unwrap();
+        let samples = signal(10);
+        assert_eq!(block.fill(&samples[..4], ()), 4);
+        assert!(!block.is_full());
+        assert_eq!(block.fill(&samples[4..], ()), 1);
+        assert!(block.is_full());
+    }
+
+    #[test]
+    fn power_follows_the_sliding_window_for_every_hop() {
+        for hop in [100, 256, 300, 512, 768] {
+            let stream = signal(BLOCK * 6);
+            let mut block = LeanBlock::new(hop).unwrap();
+            let mut padded = vec![0.0; BLOCK - hop];
+            padded.extend_from_slice(&stream);
+            let mut consumed = 0;
+            for step in 0..6 {
+                consumed += block.fill(&stream[consumed..], ());
+                assert!(block.is_full(), "hop {hop} step {step}");
+                let expected = window_power(&padded[step * hop..step * hop + BLOCK]);
+                assert_eq!(power_of(&mut block), expected, "hop {hop} step {step}");
+                block.advance();
+                assert!(!block.is_full(), "hop {hop} step {step}");
+            }
+        }
+    }
+
+    #[test]
+    fn power_is_not_silence_for_a_loud_signal() {
+        let power = window_power(&signal(BLOCK));
+        assert!(power.iter().any(|&p| p > 0.0));
+    }
+}
