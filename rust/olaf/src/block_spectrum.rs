@@ -108,7 +108,7 @@ mod plain {
     }
 }
 
-#[cfg(lean_engine)]
+#[cfg(any(lean_engine, test))]
 mod lean {
     use super::{BlockSpectrum, Sample, BINS, BLOCK};
     use crate::lane_fft::LaneFft;
@@ -168,14 +168,14 @@ mod lean {
     }
 }
 
-#[cfg(all(test, lean_engine))]
+#[cfg(test)]
 mod lean_tests {
     use super::lean::LeanBlock;
     use super::{BlockSpectrum, BINS, BLOCK};
 
     fn signal(len: usize) -> Vec<f32> {
         (0..len)
-            .map(|i| ((i * 37 % 211) as f32 - 100.0) / 100.0)
+            .map(|i| (f32::from(u8::try_from(i * 37 % 211).unwrap()) - 100.0) / 100.0)
             .collect()
     }
 
@@ -223,7 +223,14 @@ mod lean_tests {
                 consumed += block.fill(&stream[consumed..], ());
                 assert!(block.is_full(), "hop {hop} step {step}");
                 let expected = window_power(&padded[step * hop..step * hop + BLOCK]);
-                assert_eq!(power_of(&mut block), expected, "hop {hop} step {step}");
+                let power = power_of(&mut block);
+                assert!(
+                    power
+                        .iter()
+                        .zip(&expected)
+                        .all(|(a, b)| a.to_bits() == b.to_bits()),
+                    "hop {hop} step {step}"
+                );
                 block.advance();
                 assert!(!block.is_full(), "hop {hop} step {step}");
             }
