@@ -25,6 +25,6 @@ features=(--enable-bulk-memory --enable-sign-ext --enable-mutable-globals
 if [ -n "${WASM_OPT:-}" ]; then
 	$WASM_OPT -Oz "${features[@]}" "$target/wasm32-unknown-unknown/release/$name.wasm" -o "$out"
 else
-	npx --yes -p binaryen@132.0.0 wasm-opt -Oz "${features[@]}" \
+	npx --yes -p binaryen@134.0.0 wasm-opt -Oz "${features[@]}" \
 		"$target/wasm32-unknown-unknown/release/$name.wasm" -o "$out"
 fi
