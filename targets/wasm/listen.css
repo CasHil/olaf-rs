@@ -1,15 +1,14 @@
-.listen { --cream: #fff; --rule: #dcdce6; --track: #f0f0f5; --panel: #1f1d52; --known: #9c9ac8; --heard-part: #3d3a7c; --ink: #1f1d52; }
-.listen main { padding-top: 24px; }
+.listen { --heard-part: #223868; }
+.words { padding: 24px 0 32px; background: var(--field); border-image: linear-gradient(var(--field) 0 0) fill 0 / 0 / 0 100vw; }
 .listen h1 { max-width: 12em; font-size: 60px; line-height: 1; letter-spacing: -0.025em; }
 .listen .lead { margin: 16px 0 0; max-width: 34em; font-size: 20px; line-height: 1.45; }
-.listen .foot { border-color: transparent; }
 .listen .controls { gap: 14px; }
-.listen .controls button { transition: none; min-width: 176px; box-shadow: inset 0 0 0 2px var(--line, var(--indigo)); background: none; color: var(--indigo); }
-.listen:is([data-phase=idle], [data-phase=blocked]) #toggle, .listen[data-next-is-play] #play { background: var(--indigo); color: var(--cream); }
-.listen .quiet { padding: 12px 0; background: none; color: var(--indigo); text-decoration: underline; text-decoration-color: var(--sunflower); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.says { margin-top: 24px; padding: 18px 28px 20px; background: var(--sunflower); font-variant-numeric: tabular-nums; }
-.says p { margin: 0; color: #1f1d52; }
-.says #status { font: 800 34px/1.15 var(--display); letter-spacing: -0.015em; }
+.listen .controls button { transition: none; min-width: 176px; background: var(--second); color: var(--on-second); }
+.listen:is([data-phase=idle], [data-phase=blocked]) #toggle, .listen[data-next-is-play] #play { background: var(--accent); color: var(--on-accent); }
+.listen .quiet { padding: 12px 0; background: none; color: var(--ink); text-decoration: underline; text-decoration-color: var(--underline); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.says { margin-top: 24px; padding: 24px 28px 0; background: var(--panel); font-variant-numeric: tabular-nums; }
+.says p { margin: 0; color: #fff; }
+.says #status { color: var(--accent-on-ink); font: 800 34px/1.15 var(--display); letter-spacing: -0.015em; }
 .says #found { min-height: 1.4em; margin-top: 4px; font-size: 18px; line-height: 1.4; }
 .picture { margin-top: 0; padding: 24px 28px 28px; background: var(--panel); }
 .picture canvas { display: block; width: 100%; }
@@ -18,41 +17,41 @@
 #sound { height: 104px; }
 #kept { height: 120px; }
 #whole { height: 150px; }
-.noise { display: grid; grid-template-columns: auto 1fr; max-width: 640px; margin-top: 20px; color: var(--indigo); }
+.noise { display: grid; grid-template-columns: auto 1fr; max-width: 640px; margin-top: 20px; color: var(--ink); }
 .noise label { grid-column: 1 / -1; font-size: 18px; font-weight: 600; }
 .noise small:last-child { justify-self: end; }
 .noise input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; background: none; appearance: none; }
-.noise input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--indigo); }
-.noise input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--indigo); }
-.noise input::-webkit-slider-thumb { appearance: none; width: 32px; height: 32px; margin-top: -14px; border: 0; border-radius: 50%; background: var(--thumb, var(--indigo)); }
-.noise input::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--thumb, var(--indigo)); }
+.noise input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--ink); }
+.noise input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--ink); }
+.noise input::-webkit-slider-thumb { appearance: none; width: 32px; height: 32px; margin-top: -14px; border: 0; border-radius: 50%; background: var(--thumb, var(--ink)); }
+.noise input::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--thumb, var(--ink)); }
 .noise:has(:disabled) { opacity: 0.45; }
 .noise small { font-size: 16px; font-weight: 400; color: var(--body); }
 .more { max-width: 40em; margin-top: 72px; font-size: 17px; }
 .more fieldset { margin: 0 0 24px; padding: 0; border: 0; }
-.more legend { margin-bottom: 8px; padding: 0; font: 800 24px/1.2 var(--display); color: var(--indigo); }
+.more legend { margin-bottom: 8px; padding: 0; font: 800 24px/1.2 var(--display); color: var(--ink); }
 .more label { display: flex; align-items: baseline; gap: 12px; padding: 7px 0; font-weight: 400; color: var(--body); font-size: 17px; }
 .more input { flex: none; width: 18px; height: 18px; margin: 0; transform: translateY(3px); }
 #log { max-height: 192px; overflow: auto; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 #log p { margin: 0; }
 @media (min-width: 1000px) {
   .listen main { display: grid; grid-template: "words says" "words picture" 1fr / 380px 1fr; column-gap: 56px; }
-  .listen { --page: 1240px; }
+  .listen { --wide: 1240px; }
   .listen :is(main, .foot) { max-width: 1240px; }
-  .words { grid-area: words; }
-  .says { grid-area: says; margin: 0; }
-  .picture { grid-area: picture; }
+  .words { grid-area: words; padding-bottom: 56px; }
+  .says { grid-area: says; margin: 24px 0 0; }
+  .picture { grid-area: picture; margin-bottom: 56px; }
   .more { grid-column: 1 / -1; }
   .listen .controls button { transition: none; min-width: 0; flex: 1; }
 }
 @media (max-width: 639px) {
-  .listen main { padding-top: 8px; }
+  .words { padding: 8px 0 16px; }
   .listen h1 { font-size: 38px; }
   .listen .lead { margin-top: 12px; font-size: 17px; }
   .listen .controls { margin-top: 18px; gap: 10px; }
   .listen .controls > button { flex: 1; min-width: 0; padding: 12px 8px; }
   .says { margin: 20px -20px 0; padding: 12px 20px 14px; }
-  .says #status { font-size: 23px; }
+  .says #status { color: var(--accent-on-ink); font-size: 23px; }
   .says #found { font-size: 16px; }
   .picture { margin: 0 -20px; padding: 16px 20px 20px; }
   #sound { height: 52px; }
@@ -63,5 +62,5 @@
   .noise { gap: 0 16px; align-items: center; margin-top: 10px; }
   .noise :is(label, input) { grid-column: auto; }
   .noise small { display: none; }
-  .says { margin-top: 10px; }
+  .says { margin-top: 0; }
 }

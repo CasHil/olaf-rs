@@ -6,17 +6,20 @@
 <title>Olaf in your browser · Casper Hildebrand</title>
 <meta name="description" content="Try Olaf, an audio fingerprinter, in your browser: match clips to a song, let it listen through your microphone, and watch the peaks it keeps.">
 <link rel="icon" href="inspector/olaf.svg">
-<link rel="preload" href="fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/gabarito-400-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="olaf_demo.css">
 <link rel="stylesheet" href="menu.css">
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">Skip to the demo</a>
 <header class="top"><a class="brand" href="./">Casper Hildebrand <span class="brand-sub">Olaf</span></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><span></span><span></span></span></button><nav class="top-nav" id="site-nav" aria-label="Site"><a href="./" aria-current="page"><span class="menu-name">Overview</span></a><a href="inspector/"><span class="menu-name">Inspector</span></a><a href="basic.html"><span class="menu-name">Listen</span></a><a href="spectrogram.html"><span class="menu-name">Spectrogram</span></a><a class="menu-post" href="https://blog.cashil.dev/posts/olaf-in-rust/">Blog post<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a></nav></header>
 <script src="js/menu.js"></script>
 <div class="band">
 <div class="hero">
+<div class="opening">
+<svg viewBox="0 0 488 206" role="img" aria-label="The loud tones of a clip as dots. The large light blue ones are in the song too."><path d="M468 18h0M176 56h0M32 56h0M77 60h0M276 60h0M468 58h0M78 68h0M177 68h0M276 68h0M374 68h0M176 88h0M468 88h0M177 132h0M194 132h0M342 132h0M389 132h0M450 132h0M476 132h0M228 146h0M180 163h0M401 166h0M72 170h0M462 170h0M42 176h0M432 176h0M8 188h0M401 189h0M116 191h0M76 194h0M469 194h0M435 196h0M77 384h0M176 384h0M274 384h0M468 382h0M78 392h0M177 392h0M276 392h0M396 454h0M174 456h0M342 456h0M478 456h0M401 490h0M72 494h0M11 512h0M398 514h0M120 515h0M79 518h0M472 518h0M45 520h0M432 520h0"/><path class="shared" d="M229 56h0M422 56h0M470 68h0M180 110h0M410 116h0M18 116h0M214 116h0M382 119h0M36 132h0M86 132h0M123 132h0M232 132h0M282 132h0M366 132h0M428 132h0M401 150h0M235 170h0M282 170h0M344 170h0M228 380h0M422 380h0M470 392h0M180 434h0M20 440h0M214 440h0M410 440h0M382 443h0M36 456h0M86 456h0M122 456h0M232 456h0M282 456h0M366 456h0M428 456h0M401 474h0M234 494h0M282 494h0M344 494h0"/></svg>
 <h1>Hear how a computer recognises a song</h1>
+</div>
 <p class="lead">Olaf names a recording from a few seconds of sound, and tells you where in it you are. These demos run olaf-rs, the Rust port from <a href="https://blog.cashil.dev/posts/olaf-in-rust/">my post</a>, in your browser. Nothing you play or record leaves your device.</p>
 <div class="actions"><a class="button" href="inspector/">Try the example</a><a class="button line" href="https://blog.cashil.dev/posts/olaf-in-rust/">Read the post</a></div>
 </div>
@@ -27,9 +30,9 @@
 <article class="idea has-fig">
 <div>
 <h3><a href="inspector/">See a match</a></h3>
-<p class="sub">Every dot is a loud tone. The yellow ones are in both the clip and the song, so Olaf knows where the clip comes from.</p>
+<p class="sub">Every dot is a loud tone. The light blue ones are in both the clip and the song, so Olaf knows where the clip comes from.</p>
 </div>
-<picture><source media="(max-width: 767px)" srcset="inspector-example-phone.webp" width="700" height="892"><img src="inspector-example.webp" width="1200" height="1022" alt="The loud tones of a clip as dots, above the same part of the song. The matching ones are yellow, from 0:20 to 0:30 in the song." loading="lazy"></picture>
+<picture><source media="(max-width: 767px)" srcset="inspector-example-phone.webp" width="700" height="900"><img src="inspector-example.webp" width="1200" height="986" alt="The loud tones of a clip as dots, above the same part of the song. The matching ones are light blue, from 0:20 to 0:30 in the song." loading="lazy"></picture>
 <div class="actions"><a class="button line" href="inspector/">Hear it and try your own</a></div>
 </article>
 <article class="idea">
