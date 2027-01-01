@@ -3,7 +3,7 @@
 :root {
   --page: #ffffff; --field: #ffffff; --field-rule: rgb(43 20 8 / 0.3); --ink: #2b1408; --body: #4a3429;
   --muted: #6b564b; --rule: #ddd6d2; --track: #f3f0ee; --bad: #b8322a;
-  --accent: #2b1408; --on-accent: #ffffff; --second: #dfd8d3; --on-second: #2b1408;
+  --accent: #2b1408; --on-accent: #ffffff; --second: #dcdcdb; --on-second: #2b1408;
   --underline: #8f7a6d; --panel: #2b1408; --accent-on-ink: #ffffff; --quiet-on-ink: #9a8073;
   --display: "Gabarito", system-ui, sans-serif;
   --sans: "Gabarito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -36,7 +36,8 @@ main { padding-bottom: 72px; }
 .foot :focus-visible { outline-color: #ffffff; }
 
 .band { position: relative; isolation: isolate; margin-bottom: 48px; color: var(--body); }
-.snow img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 76% 50%; mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+.band { --second: #ffffff; }
+.snow img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 76% 50%; }
 
 /* The opening of a page: the title in big type straight on the page. */
 .intro-panel { padding: 40px 0 48px; margin-bottom: 40px; }
