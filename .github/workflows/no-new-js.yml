@@ -17,16 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - run: python3 .github/scripts/no_new_js.py "origin/${{ github.base_ref }}" HEAD
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # Actions by commit, tools by version. A line that should follow the newest
       # release says "# latest on purpose: <reason>".
       - name: Everything installed has a fixed version
-        uses: CasHil/cashil.dev/.github/actions/pinned@57889c76b8804b686eebcfe7238774256e6ed6ed # main
+        uses: CasHil/cashil.dev/.github/actions/pinned@33bc89049acd1765266f3b6fe6abd84c74a718f6 # main
       - name: No new code comments
-        uses: CasHil/cashil.dev/.github/actions/no-new-comments@f1614b460f72eb8b3cef95b6b3c5ab41de133c58 # main
+        uses: CasHil/cashil.dev/.github/actions/no-new-comments@33bc89049acd1765266f3b6fe6abd84c74a718f6 # main
