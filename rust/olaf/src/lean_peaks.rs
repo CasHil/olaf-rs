@@ -339,7 +339,7 @@ mod tests {
         for bin in [100, 299, 300, 301, 447] {
             assert_eq!(
                 bins_found(&c, &flat(0.0, &[(bin, 1.0)])),
-                [bin as i32],
+                [i32::try_from(bin).unwrap()],
                 "bin {bin}"
             );
         }
