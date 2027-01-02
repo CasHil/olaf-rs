@@ -285,3 +285,129 @@ impl LeanExtractor {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{LeanExtractor, BINS};
+    use crate::config::Config;
+
+    const FRAMES: i32 = 24;
+
+    fn config(max_bin: i32) -> Config {
+        let mut c = Config::default_desktop();
+        c.max_frequency_bin = max_bin;
+        c
+    }
+
+    fn bins_found(c: &Config, spectrum: &[f32; BINS]) -> Vec<i32> {
+        let mut lean = LeanExtractor::new(c);
+        for frame in 0..FRAMES {
+            *lean.spectrum_mut() = *spectrum;
+            lean.extract(frame);
+        }
+        let mut bins: Vec<i32> = lean.event_points.iter().map(|p| p.frequency_bin).collect();
+        bins.sort_unstable();
+        bins
+    }
+
+    fn flat(level: f32, peaks: &[(usize, f32)]) -> [f32; BINS] {
+        let mut spectrum = [level; BINS];
+        for &(bin, value) in peaks {
+            spectrum[bin] = value;
+        }
+        spectrum
+    }
+
+    #[test]
+    fn a_lone_peak_in_the_near_region_is_found_once() {
+        let c = config(470);
+        let mut lean = LeanExtractor::new(&c);
+        for frame in 0..FRAMES {
+            *lean.spectrum_mut() = flat(0.0, &[(40, 1.0)]);
+            lean.extract(frame);
+        }
+        assert_eq!(lean.event_points.len(), 1);
+        let point = &lean.event_points[0];
+        assert_eq!(point.frequency_bin, 40);
+        assert_eq!(point.time_index, FRAMES - 1 - c.half_filter_size_time);
+        assert!((point.magnitude - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_lone_peak_in_the_far_region_is_found() {
+        let c = config(470);
+        for bin in [100, 299, 300, 301, 447] {
+            assert_eq!(
+                bins_found(&c, &flat(0.0, &[(bin, 1.0)])),
+                [i32::try_from(bin).unwrap()],
+                "bin {bin}"
+            );
+        }
+    }
+
+    #[test]
+    fn peaks_further_apart_than_the_filter_are_all_found() {
+        let c = config(470);
+        let spectrum = flat(0.0, &[(20, 1.0), (150, 2.0), (290, 1.5), (440, 3.0)]);
+        assert_eq!(bins_found(&c, &spectrum), [20, 150, 290, 440]);
+    }
+
+    #[test]
+    fn the_louder_peak_within_reach_wins() {
+        let c = config(470);
+        assert_eq!(bins_found(&c, &flat(0.0, &[(200, 1.0), (230, 2.0)])), [230]);
+        assert_eq!(bins_found(&c, &flat(0.0, &[(30, 1.0), (50, 2.0)])), [50]);
+    }
+
+    #[test]
+    fn equal_neighbours_across_a_block_edge_are_both_peaks() {
+        let c = config(470);
+        assert_eq!(
+            bins_found(&c, &flat(0.0, &[(303, 1.0), (304, 1.0)])),
+            [303, 304]
+        );
+    }
+
+    #[test]
+    fn the_last_bin_can_be_a_peak_in_the_near_region() {
+        let c = config(60);
+        let spectrum = flat(0.0, &[(60, 1.0), (61, 2.0), (62, 3.0)]);
+        assert_eq!(bins_found(&c, &spectrum), [60]);
+    }
+
+    #[test]
+    fn the_last_bin_can_be_a_peak_in_the_far_region() {
+        let c = config(300);
+        let spectrum = flat(0.0, &[(300, 1.0), (301, 2.0), (302, 3.0)]);
+        assert_eq!(bins_found(&c, &spectrum), [300]);
+    }
+
+    #[test]
+    fn a_peak_below_the_minimum_magnitude_is_ignored() {
+        let c = config(470);
+        let quiet = c.min_event_point_magnitude / 2.0;
+        assert!(bins_found(&c, &flat(0.0, &[(40, quiet), (300, quiet)])).is_empty());
+        let exact = c.min_event_point_magnitude;
+        assert_eq!(
+            bins_found(&c, &flat(0.0, &[(40, exact), (300, exact)])),
+            [40, 300]
+        );
+    }
+
+    #[test]
+    fn a_peak_that_is_not_loudest_over_time_is_dropped() {
+        let c = config(470);
+        let mut lean = LeanExtractor::new(&c);
+        for frame in 0..FRAMES {
+            let louder_later = frame == FRAMES - 1;
+            let spectrum = if louder_later {
+                flat(0.0, &[(300, 1.0), (301, 5.0)])
+            } else {
+                flat(0.0, &[(300, 1.0)])
+            };
+            *lean.spectrum_mut() = spectrum;
+            lean.extract(frame);
+        }
+        assert!(lean.event_points.is_empty());
+    }
+}
